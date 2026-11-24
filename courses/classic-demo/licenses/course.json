@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "lic_classic_demo",
+  "pack": "classic-demo",
+  "license": "CC-BY-4.0",
+  "author": "CodeQuest Contributors",
+  "source": "courses/classic-demo",
+  "evidence": "仓库内示例课程，作者声明以 CC-BY-4.0 提供。",
+  "registeredAt": "2026-11-29T00:00:00.000Z"
+}

@@ -1,0 +1,3901 @@
+{
+  "version": 1,
+  "pack": "kenney-roguelike-indoors",
+  "sheet": "assets/kenney/roguelike-indoors/tilesheets/roguelike-indoor-tilemap.png",
+  "tileWidth": 16,
+  "tileHeight": 16,
+  "spacingX": 1,
+  "spacingY": 1,
+  "columns": 27,
+  "rows": 18,
+  "frames": [
+    {
+      "id": "kenney/roguelike-indoors/tile-0000",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0000.png",
+      "x": 0,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0001",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0001.png",
+      "x": 17,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0002",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0002.png",
+      "x": 34,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0003",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0003.png",
+      "x": 51,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0004",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0004.png",
+      "x": 68,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0005",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0005.png",
+      "x": 85,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0006",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0006.png",
+      "x": 102,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0007",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0007.png",
+      "x": 119,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0008",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0008.png",
+      "x": 136,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0009",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0009.png",
+      "x": 153,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0010",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0010.png",
+      "x": 170,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0011",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0011.png",
+      "x": 187,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0012",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0012.png",
+      "x": 204,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0013",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0013.png",
+      "x": 221,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0014",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0014.png",
+      "x": 238,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0015",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0015.png",
+      "x": 255,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0016",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0016.png",
+      "x": 272,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0017",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0017.png",
+      "x": 289,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0018",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0018.png",
+      "x": 306,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0019",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0019.png",
+      "x": 323,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0020",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0020.png",
+      "x": 340,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0021",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0021.png",
+      "x": 357,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0022",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0022.png",
+      "x": 374,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0023",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0023.png",
+      "x": 391,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0024",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0024.png",
+      "x": 408,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0025",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0025.png",
+      "x": 425,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0026",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0026.png",
+      "x": 442,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0027",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0027.png",
+      "x": 0,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0028",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0028.png",
+      "x": 17,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0029",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0029.png",
+      "x": 34,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0030",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0030.png",
+      "x": 51,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0031",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0031.png",
+      "x": 68,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0032",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0032.png",
+      "x": 85,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0033",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0033.png",
+      "x": 102,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0034",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0034.png",
+      "x": 119,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0035",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0035.png",
+      "x": 136,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0036",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0036.png",
+      "x": 153,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0037",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0037.png",
+      "x": 170,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0038",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0038.png",
+      "x": 187,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0039",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0039.png",
+      "x": 204,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0040",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0040.png",
+      "x": 221,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0041",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0041.png",
+      "x": 238,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0042",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0042.png",
+      "x": 255,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0043",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0043.png",
+      "x": 272,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0044",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0044.png",
+      "x": 289,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0045",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0045.png",
+      "x": 306,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0046",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0046.png",
+      "x": 323,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0047",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0047.png",
+      "x": 340,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0048",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0048.png",
+      "x": 357,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0049",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0049.png",
+      "x": 374,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0050",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0050.png",
+      "x": 391,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0051",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0051.png",
+      "x": 408,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0052",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0052.png",
+      "x": 425,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0053",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0053.png",
+      "x": 442,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0054",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0054.png",
+      "x": 0,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0055",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0055.png",
+      "x": 17,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0056",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0056.png",
+      "x": 34,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0057",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0057.png",
+      "x": 51,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0058",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0058.png",
+      "x": 68,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0059",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0059.png",
+      "x": 85,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0060",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0060.png",
+      "x": 102,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0061",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0061.png",
+      "x": 119,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0062",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0062.png",
+      "x": 136,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0063",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0063.png",
+      "x": 153,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0064",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0064.png",
+      "x": 170,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0065",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0065.png",
+      "x": 187,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0066",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0066.png",
+      "x": 204,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0067",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0067.png",
+      "x": 221,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0068",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0068.png",
+      "x": 238,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0069",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0069.png",
+      "x": 255,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0070",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0070.png",
+      "x": 272,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0071",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0071.png",
+      "x": 289,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0072",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0072.png",
+      "x": 306,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0073",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0073.png",
+      "x": 323,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0074",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0074.png",
+      "x": 340,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0075",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0075.png",
+      "x": 357,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0076",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0076.png",
+      "x": 374,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0077",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0077.png",
+      "x": 391,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0078",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0078.png",
+      "x": 408,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0079",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0079.png",
+      "x": 425,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0080",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0080.png",
+      "x": 442,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0081",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0081.png",
+      "x": 0,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0082",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0082.png",
+      "x": 17,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0083",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0083.png",
+      "x": 34,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0084",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0084.png",
+      "x": 51,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0085",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0085.png",
+      "x": 68,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0086",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0086.png",
+      "x": 85,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0087",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0087.png",
+      "x": 102,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0088",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0088.png",
+      "x": 119,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0089",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0089.png",
+      "x": 136,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0090",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0090.png",
+      "x": 153,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0091",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0091.png",
+      "x": 170,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0092",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0092.png",
+      "x": 187,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0093",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0093.png",
+      "x": 204,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0094",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0094.png",
+      "x": 221,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0095",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0095.png",
+      "x": 238,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0096",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0096.png",
+      "x": 255,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0097",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0097.png",
+      "x": 272,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0098",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0098.png",
+      "x": 289,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0099",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0099.png",
+      "x": 306,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0100",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0100.png",
+      "x": 323,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0101",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0101.png",
+      "x": 340,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0102",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0102.png",
+      "x": 357,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0103",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0103.png",
+      "x": 374,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0104",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0104.png",
+      "x": 391,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0105",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0105.png",
+      "x": 408,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0106",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0106.png",
+      "x": 425,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0107",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0107.png",
+      "x": 442,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0108",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0108.png",
+      "x": 0,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0109",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0109.png",
+      "x": 17,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0110",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0110.png",
+      "x": 34,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0111",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0111.png",
+      "x": 51,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0112",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0112.png",
+      "x": 68,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0113",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0113.png",
+      "x": 85,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0114",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0114.png",
+      "x": 102,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0115",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0115.png",
+      "x": 119,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0116",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0116.png",
+      "x": 136,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0117",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0117.png",
+      "x": 153,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0118",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0118.png",
+      "x": 170,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0119",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0119.png",
+      "x": 187,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0120",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0120.png",
+      "x": 204,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0121",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0121.png",
+      "x": 221,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0122",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0122.png",
+      "x": 238,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0123",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0123.png",
+      "x": 255,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0124",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0124.png",
+      "x": 272,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0125",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0125.png",
+      "x": 289,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0126",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0126.png",
+      "x": 306,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0127",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0127.png",
+      "x": 323,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0128",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0128.png",
+      "x": 340,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0129",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0129.png",
+      "x": 357,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0130",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0130.png",
+      "x": 374,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0131",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0131.png",
+      "x": 391,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0132",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0132.png",
+      "x": 408,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0133",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0133.png",
+      "x": 425,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0134",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0134.png",
+      "x": 442,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0135",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0135.png",
+      "x": 0,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0136",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0136.png",
+      "x": 17,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0137",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0137.png",
+      "x": 34,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0138",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0138.png",
+      "x": 51,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0139",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0139.png",
+      "x": 68,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0140",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0140.png",
+      "x": 85,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0141",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0141.png",
+      "x": 102,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0142",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0142.png",
+      "x": 119,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0143",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0143.png",
+      "x": 136,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0144",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0144.png",
+      "x": 153,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0145",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0145.png",
+      "x": 170,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0146",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0146.png",
+      "x": 187,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0147",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0147.png",
+      "x": 204,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0148",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0148.png",
+      "x": 221,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0149",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0149.png",
+      "x": 238,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0150",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0150.png",
+      "x": 255,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0151",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0151.png",
+      "x": 272,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0152",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0152.png",
+      "x": 289,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0153",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0153.png",
+      "x": 306,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0154",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0154.png",
+      "x": 323,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0155",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0155.png",
+      "x": 340,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0156",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0156.png",
+      "x": 357,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0157",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0157.png",
+      "x": 374,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0158",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0158.png",
+      "x": 391,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0159",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0159.png",
+      "x": 408,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0160",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0160.png",
+      "x": 425,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0161",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0161.png",
+      "x": 442,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0162",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0162.png",
+      "x": 0,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0163",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0163.png",
+      "x": 17,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0164",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0164.png",
+      "x": 34,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0165",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0165.png",
+      "x": 51,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0166",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0166.png",
+      "x": 68,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0167",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0167.png",
+      "x": 85,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0168",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0168.png",
+      "x": 102,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0169",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0169.png",
+      "x": 119,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0170",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0170.png",
+      "x": 136,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0171",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0171.png",
+      "x": 153,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0172",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0172.png",
+      "x": 170,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0173",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0173.png",
+      "x": 187,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0174",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0174.png",
+      "x": 204,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0175",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0175.png",
+      "x": 221,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0176",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0176.png",
+      "x": 238,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0177",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0177.png",
+      "x": 255,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0178",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0178.png",
+      "x": 272,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0179",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0179.png",
+      "x": 289,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0180",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0180.png",
+      "x": 306,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0181",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0181.png",
+      "x": 323,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0182",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0182.png",
+      "x": 340,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0183",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0183.png",
+      "x": 357,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0184",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0184.png",
+      "x": 374,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0185",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0185.png",
+      "x": 391,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0186",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0186.png",
+      "x": 408,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0187",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0187.png",
+      "x": 425,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0188",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0188.png",
+      "x": 442,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0189",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0189.png",
+      "x": 0,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0190",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0190.png",
+      "x": 17,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0191",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0191.png",
+      "x": 34,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0192",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0192.png",
+      "x": 51,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0193",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0193.png",
+      "x": 68,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0194",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0194.png",
+      "x": 85,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0195",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0195.png",
+      "x": 102,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0196",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0196.png",
+      "x": 119,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0197",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0197.png",
+      "x": 136,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0198",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0198.png",
+      "x": 153,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0199",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0199.png",
+      "x": 170,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0200",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0200.png",
+      "x": 187,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0201",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0201.png",
+      "x": 204,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0202",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0202.png",
+      "x": 221,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0203",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0203.png",
+      "x": 238,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0204",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0204.png",
+      "x": 255,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0205",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0205.png",
+      "x": 272,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0206",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0206.png",
+      "x": 289,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0207",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0207.png",
+      "x": 306,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0208",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0208.png",
+      "x": 323,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0209",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0209.png",
+      "x": 340,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0210",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0210.png",
+      "x": 357,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0211",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0211.png",
+      "x": 374,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0212",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0212.png",
+      "x": 391,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0213",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0213.png",
+      "x": 408,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0214",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0214.png",
+      "x": 425,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0215",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0215.png",
+      "x": 442,
+      "y": 119,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0216",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0216.png",
+      "x": 0,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0217",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0217.png",
+      "x": 17,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0218",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0218.png",
+      "x": 34,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0219",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0219.png",
+      "x": 51,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0220",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0220.png",
+      "x": 68,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0221",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0221.png",
+      "x": 85,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0222",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0222.png",
+      "x": 102,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0223",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0223.png",
+      "x": 119,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0224",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0224.png",
+      "x": 136,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0225",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0225.png",
+      "x": 153,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0226",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0226.png",
+      "x": 170,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0227",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0227.png",
+      "x": 187,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0228",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0228.png",
+      "x": 204,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0229",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0229.png",
+      "x": 221,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0230",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0230.png",
+      "x": 238,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0231",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0231.png",
+      "x": 255,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0232",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0232.png",
+      "x": 272,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0233",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0233.png",
+      "x": 289,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0234",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0234.png",
+      "x": 306,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0235",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0235.png",
+      "x": 323,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0236",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0236.png",
+      "x": 340,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0237",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0237.png",
+      "x": 357,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0238",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0238.png",
+      "x": 374,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0239",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0239.png",
+      "x": 391,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0240",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0240.png",
+      "x": 408,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0241",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0241.png",
+      "x": 425,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0242",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0242.png",
+      "x": 442,
+      "y": 136,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0243",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0243.png",
+      "x": 0,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0244",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0244.png",
+      "x": 17,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0245",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0245.png",
+      "x": 34,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0246",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0246.png",
+      "x": 51,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0247",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0247.png",
+      "x": 68,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0248",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0248.png",
+      "x": 85,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0249",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0249.png",
+      "x": 102,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0250",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0250.png",
+      "x": 119,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0251",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0251.png",
+      "x": 136,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0252",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0252.png",
+      "x": 153,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0253",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0253.png",
+      "x": 170,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0254",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0254.png",
+      "x": 187,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0255",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0255.png",
+      "x": 204,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0256",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0256.png",
+      "x": 221,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0257",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0257.png",
+      "x": 238,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0258",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0258.png",
+      "x": 255,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0259",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0259.png",
+      "x": 272,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0260",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0260.png",
+      "x": 289,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0261",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0261.png",
+      "x": 306,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0262",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0262.png",
+      "x": 323,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0263",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0263.png",
+      "x": 340,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0264",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0264.png",
+      "x": 357,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0265",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0265.png",
+      "x": 374,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0266",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0266.png",
+      "x": 391,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0267",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0267.png",
+      "x": 408,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0268",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0268.png",
+      "x": 425,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0269",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0269.png",
+      "x": 442,
+      "y": 153,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0270",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0270.png",
+      "x": 0,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0271",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0271.png",
+      "x": 17,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0272",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0272.png",
+      "x": 34,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0273",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0273.png",
+      "x": 51,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0274",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0274.png",
+      "x": 68,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0275",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0275.png",
+      "x": 85,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0276",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0276.png",
+      "x": 102,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0277",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0277.png",
+      "x": 119,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0278",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0278.png",
+      "x": 136,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0279",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0279.png",
+      "x": 153,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0280",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0280.png",
+      "x": 170,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0281",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0281.png",
+      "x": 187,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0282",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0282.png",
+      "x": 204,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0283",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0283.png",
+      "x": 221,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0284",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0284.png",
+      "x": 238,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0285",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0285.png",
+      "x": 255,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0286",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0286.png",
+      "x": 272,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0287",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0287.png",
+      "x": 289,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0288",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0288.png",
+      "x": 306,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0289",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0289.png",
+      "x": 323,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0290",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0290.png",
+      "x": 340,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0291",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0291.png",
+      "x": 357,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0292",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0292.png",
+      "x": 374,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0293",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0293.png",
+      "x": 391,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0294",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0294.png",
+      "x": 408,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0295",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0295.png",
+      "x": 425,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0296",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0296.png",
+      "x": 442,
+      "y": 170,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0297",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0297.png",
+      "x": 0,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0298",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0298.png",
+      "x": 17,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0299",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0299.png",
+      "x": 34,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0300",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0300.png",
+      "x": 51,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0301",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0301.png",
+      "x": 68,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0302",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0302.png",
+      "x": 85,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0303",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0303.png",
+      "x": 102,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0304",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0304.png",
+      "x": 119,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0305",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0305.png",
+      "x": 136,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0306",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0306.png",
+      "x": 153,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0307",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0307.png",
+      "x": 170,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0308",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0308.png",
+      "x": 187,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0309",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0309.png",
+      "x": 204,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0310",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0310.png",
+      "x": 221,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0311",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0311.png",
+      "x": 238,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0312",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0312.png",
+      "x": 255,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0313",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0313.png",
+      "x": 272,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0314",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0314.png",
+      "x": 289,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0315",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0315.png",
+      "x": 306,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0316",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0316.png",
+      "x": 323,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0317",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0317.png",
+      "x": 340,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0318",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0318.png",
+      "x": 357,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0319",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0319.png",
+      "x": 374,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0320",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0320.png",
+      "x": 391,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0321",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0321.png",
+      "x": 408,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0322",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0322.png",
+      "x": 425,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0323",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0323.png",
+      "x": 442,
+      "y": 187,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0324",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0324.png",
+      "x": 0,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0325",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0325.png",
+      "x": 17,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0326",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0326.png",
+      "x": 34,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0327",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0327.png",
+      "x": 51,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0328",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0328.png",
+      "x": 68,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0329",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0329.png",
+      "x": 85,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0330",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0330.png",
+      "x": 102,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0331",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0331.png",
+      "x": 119,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0332",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0332.png",
+      "x": 136,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0333",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0333.png",
+      "x": 153,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0334",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0334.png",
+      "x": 170,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0335",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0335.png",
+      "x": 187,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0336",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0336.png",
+      "x": 204,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0337",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0337.png",
+      "x": 221,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0338",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0338.png",
+      "x": 238,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0339",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0339.png",
+      "x": 255,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0340",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0340.png",
+      "x": 272,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0341",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0341.png",
+      "x": 289,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0342",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0342.png",
+      "x": 306,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0343",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0343.png",
+      "x": 323,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0344",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0344.png",
+      "x": 340,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0345",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0345.png",
+      "x": 357,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0346",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0346.png",
+      "x": 374,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0347",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0347.png",
+      "x": 391,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0348",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0348.png",
+      "x": 408,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0349",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0349.png",
+      "x": 425,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0350",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0350.png",
+      "x": 442,
+      "y": 204,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0351",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0351.png",
+      "x": 0,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0352",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0352.png",
+      "x": 17,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0353",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0353.png",
+      "x": 34,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0354",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0354.png",
+      "x": 51,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0355",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0355.png",
+      "x": 68,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0356",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0356.png",
+      "x": 85,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0357",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0357.png",
+      "x": 102,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0358",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0358.png",
+      "x": 119,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0359",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0359.png",
+      "x": 136,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0360",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0360.png",
+      "x": 153,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0361",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0361.png",
+      "x": 170,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0362",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0362.png",
+      "x": 187,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0363",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0363.png",
+      "x": 204,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0364",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0364.png",
+      "x": 221,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0365",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0365.png",
+      "x": 238,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0366",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0366.png",
+      "x": 255,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0367",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0367.png",
+      "x": 272,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0368",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0368.png",
+      "x": 289,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0369",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0369.png",
+      "x": 306,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0370",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0370.png",
+      "x": 323,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0371",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0371.png",
+      "x": 340,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0372",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0372.png",
+      "x": 357,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0373",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0373.png",
+      "x": 374,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0374",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0374.png",
+      "x": 391,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0375",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0375.png",
+      "x": 408,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0376",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0376.png",
+      "x": 425,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0377",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0377.png",
+      "x": 442,
+      "y": 221,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0378",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0378.png",
+      "x": 0,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0379",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0379.png",
+      "x": 17,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0380",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0380.png",
+      "x": 34,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0381",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0381.png",
+      "x": 51,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0382",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0382.png",
+      "x": 68,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0383",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0383.png",
+      "x": 85,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0384",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0384.png",
+      "x": 102,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0385",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0385.png",
+      "x": 119,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0386",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0386.png",
+      "x": 136,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0387",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0387.png",
+      "x": 153,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0388",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0388.png",
+      "x": 170,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0389",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0389.png",
+      "x": 187,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0390",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0390.png",
+      "x": 204,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0391",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0391.png",
+      "x": 221,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0392",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0392.png",
+      "x": 238,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0393",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0393.png",
+      "x": 255,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0394",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0394.png",
+      "x": 272,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0395",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0395.png",
+      "x": 289,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0396",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0396.png",
+      "x": 306,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0397",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0397.png",
+      "x": 323,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0398",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0398.png",
+      "x": 340,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0399",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0399.png",
+      "x": 357,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0400",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0400.png",
+      "x": 374,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0401",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0401.png",
+      "x": 391,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0402",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0402.png",
+      "x": 408,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0403",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0403.png",
+      "x": 425,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0404",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0404.png",
+      "x": 442,
+      "y": 238,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0405",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0405.png",
+      "x": 0,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0406",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0406.png",
+      "x": 17,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0407",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0407.png",
+      "x": 34,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0408",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0408.png",
+      "x": 51,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0409",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0409.png",
+      "x": 68,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0410",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0410.png",
+      "x": 85,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0411",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0411.png",
+      "x": 102,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0412",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0412.png",
+      "x": 119,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0413",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0413.png",
+      "x": 136,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0414",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0414.png",
+      "x": 153,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0415",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0415.png",
+      "x": 170,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0416",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0416.png",
+      "x": 187,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0417",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0417.png",
+      "x": 204,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0418",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0418.png",
+      "x": 221,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0419",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0419.png",
+      "x": 238,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0420",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0420.png",
+      "x": 255,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0421",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0421.png",
+      "x": 272,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0422",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0422.png",
+      "x": 289,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0423",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0423.png",
+      "x": 306,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0424",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0424.png",
+      "x": 323,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0425",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0425.png",
+      "x": 340,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0426",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0426.png",
+      "x": 357,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0427",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0427.png",
+      "x": 374,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0428",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0428.png",
+      "x": 391,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0429",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0429.png",
+      "x": 408,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0430",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0430.png",
+      "x": 425,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0431",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0431.png",
+      "x": 442,
+      "y": 255,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0432",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0432.png",
+      "x": 0,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0433",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0433.png",
+      "x": 17,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0434",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0434.png",
+      "x": 34,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0435",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0435.png",
+      "x": 51,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0436",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0436.png",
+      "x": 68,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0437",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0437.png",
+      "x": 85,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0438",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0438.png",
+      "x": 102,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0439",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0439.png",
+      "x": 119,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0440",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0440.png",
+      "x": 136,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0441",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0441.png",
+      "x": 153,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0442",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0442.png",
+      "x": 170,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0443",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0443.png",
+      "x": 187,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0444",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0444.png",
+      "x": 204,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0445",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0445.png",
+      "x": 221,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0446",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0446.png",
+      "x": 238,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0447",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0447.png",
+      "x": 255,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0448",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0448.png",
+      "x": 272,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0449",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0449.png",
+      "x": 289,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0450",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0450.png",
+      "x": 306,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0451",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0451.png",
+      "x": 323,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0452",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0452.png",
+      "x": 340,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0453",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0453.png",
+      "x": 357,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0454",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0454.png",
+      "x": 374,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0455",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0455.png",
+      "x": 391,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0456",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0456.png",
+      "x": 408,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0457",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0457.png",
+      "x": 425,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0458",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0458.png",
+      "x": 442,
+      "y": 272,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0459",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0459.png",
+      "x": 0,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0460",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0460.png",
+      "x": 17,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0461",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0461.png",
+      "x": 34,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0462",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0462.png",
+      "x": 51,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0463",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0463.png",
+      "x": 68,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0464",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0464.png",
+      "x": 85,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0465",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0465.png",
+      "x": 102,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0466",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0466.png",
+      "x": 119,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0467",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0467.png",
+      "x": 136,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0468",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0468.png",
+      "x": 153,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0469",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0469.png",
+      "x": 170,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0470",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0470.png",
+      "x": 187,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0471",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0471.png",
+      "x": 204,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0472",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0472.png",
+      "x": 221,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0473",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0473.png",
+      "x": 238,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0474",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0474.png",
+      "x": 255,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0475",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0475.png",
+      "x": 272,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0476",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0476.png",
+      "x": 289,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0477",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0477.png",
+      "x": 306,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0478",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0478.png",
+      "x": 323,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0479",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0479.png",
+      "x": 340,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0480",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0480.png",
+      "x": 357,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0481",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0481.png",
+      "x": 374,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0482",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0482.png",
+      "x": 391,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0483",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0483.png",
+      "x": 408,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0484",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0484.png",
+      "x": 425,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/roguelike-indoors/tile-0485",
+      "path": "assets/kenney/roguelike-indoors/tiles/tile-0485.png",
+      "x": 442,
+      "y": 289,
+      "w": 16,
+      "h": 16
+    }
+  ]
+}

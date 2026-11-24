@@ -1,0 +1,10 @@
+{
+  "title": {
+    "message": "CodeQuest Documentation",
+    "description": "The title in the navbar"
+  },
+  "item.label.使用指南": {
+    "message": "User guide",
+    "description": "Navbar item with label 使用指南"
+  }
+}

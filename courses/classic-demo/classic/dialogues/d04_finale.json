@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "d04_finale",
+  "title": "课程通关",
+  "startNodeId": "b1",
+  "typewriter": { "enabled": true, "charsPerSecond": 30, "autoAdvanceMs": 0 },
+  "nodes": [
+    {
+      "id": "b1", "type": "branch",
+      "cases": [{ "condition": { "kind": "var", "key": "courseComplete", "op": "eq", "value": true }, "next": "n1" }],
+      "elseNext": "n2"
+    },
+    { "id": "n1", "type": "line", "speakerId": "mentor", "text": "四关全部完成！你已经能输出、读取输入、比较数值并编写循环。", "next": "n3" },
+    { "id": "n2", "type": "line", "speakerId": "mentor", "text": "完成记录正在同步。", "next": "n3" },
+    { "id": "n3", "type": "line", "speakerId": "mentor", "text": "可以随时重练任何一关；首次奖励不会重复发放。", "next": "n4" },
+    { "id": "n4", "type": "end" }
+  ]
+}

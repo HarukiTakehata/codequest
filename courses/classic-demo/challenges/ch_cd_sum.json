@@ -1,0 +1,65 @@
+{
+  "id": "ch_cd_sum",
+  "title": "JavaScript 求和",
+  "description": "**目标**：stdin 有两行，每行一个整数，输出它们的和。\n\n提示：`readline()` 每次返回一行字符串，用 `Number()` 转换。",
+  "lang": "javascript",
+  "mode": "code",
+  "template": "const a = Number(readline());\nconst b = Number(readline());\n// TODO: 输出 a + b\nconsole.log(\"TODO\");\n",
+  "goals": [
+    {
+      "id": "g_read",
+      "text": "使用 readline() 读取输入",
+      "check": {
+        "kind": "source-regex",
+        "pattern": "readline\\("
+      }
+    },
+    {
+      "id": "g_judge",
+      "text": "通过全部测试点",
+      "check": {
+        "kind": "testcase",
+        "all": true
+      }
+    }
+  ],
+  "requireAllGoals": false,
+  "testCases": [
+    {
+      "id": "t1",
+      "name": "正数",
+      "stdin": "2\n3\n",
+      "expected": "5\n",
+      "mode": "eol",
+      "visibility": "public",
+      "weight": 1
+    },
+    {
+      "id": "t2",
+      "name": "大数",
+      "stdin": "10\n20\n",
+      "expected": "30\n",
+      "mode": "eol",
+      "visibility": "public",
+      "weight": 2
+    },
+    {
+      "id": "t3",
+      "name": "负数",
+      "stdin": "-1\n1\n",
+      "expected": "0\n",
+      "mode": "eol",
+      "visibility": "title",
+      "weight": 1
+    },
+    {
+      "id": "t4",
+      "name": "零",
+      "stdin": "0\n0\n",
+      "expected": "0\n",
+      "mode": "eol",
+      "visibility": "hidden",
+      "weight": 1
+    }
+  ]
+}

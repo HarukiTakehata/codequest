@@ -1,0 +1,106 @@
+@import "katex/dist/katex.min.css";
+
+:root {
+  --ifm-color-primary: #4f46e5;
+  --ifm-color-primary-dark: #4338ca;
+  --ifm-color-primary-darker: #3730a3;
+  --ifm-color-primary-darkest: #312e81;
+  --ifm-color-primary-light: #6366f1;
+  --ifm-color-primary-lighter: #818cf8;
+  --ifm-color-primary-lightest: #c7d2fe;
+  --ifm-background-color: #f8fafc;
+  --ifm-background-surface-color: #ffffff;
+  --ifm-heading-color: #172033;
+  --ifm-font-color-base: #202a3d;
+  --ifm-color-emphasis-300: #64748b;
+  --ifm-code-font-size: 90%;
+  --ifm-table-border-color: #dbe2ea;
+  --ifm-table-stripe-background: #f1f5f9;
+  --ifm-table-head-background: #eef2ff;
+  --ifm-alert-border-radius: 0.75rem;
+  --ifm-card-border-radius: 0.75rem;
+  --ifm-navbar-background-color: #ffffff;
+  --ifm-footer-background-color: #172033;
+  --doc-sidebar-width: 280px;
+}
+
+[data-theme="dark"] {
+  --ifm-color-primary: #a5b4fc;
+  --ifm-color-primary-dark: #c7d2fe;
+  --ifm-color-primary-darker: #e0e7ff;
+  --ifm-color-primary-darkest: #eef2ff;
+  --ifm-color-primary-light: #818cf8;
+  --ifm-color-primary-lighter: #6366f1;
+  --ifm-color-primary-lightest: #4f46e5;
+  --ifm-background-color: #111827;
+  --ifm-background-surface-color: #182133;
+  --ifm-heading-color: #f1f5f9;
+  --ifm-font-color-base: #dbe3ef;
+  --ifm-color-emphasis-300: #a8b5c8;
+  --ifm-table-border-color: #344155;
+  --ifm-table-stripe-background: #1e293b;
+  --ifm-table-head-background: #263248;
+  --ifm-navbar-background-color: #111827;
+  --ifm-footer-background-color: #0b1120;
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+.theme-doc-markdown {
+  max-width: 52rem;
+}
+
+.theme-doc-markdown h1 {
+  font-size: clamp(1.9rem, 5vw, 2.55rem);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.theme-doc-markdown h2 {
+  margin-top: 2rem;
+  padding-top: 0.35rem;
+}
+
+.theme-doc-markdown a {
+  text-underline-offset: 0.2em;
+}
+
+.theme-doc-markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: 0.9rem;
+}
+
+.theme-doc-markdown .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+.theme-doc-markdown pre,
+.theme-doc-markdown code {
+  overflow-wrap: anywhere;
+}
+
+.menu__link {
+  border-radius: 0.5rem;
+}
+
+.navbar__search-input {
+  min-width: 11rem;
+}
+
+@media (max-width: 600px) {
+  .navbar__search-input { min-width: 0; width: 100%; }
+  .theme-doc-markdown { overflow-wrap: anywhere; }
+  .theme-doc-markdown pre { max-width: 100%; }
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "l02_sum",
+  "chapterId": "ch_basics",
+  "title": "读取两数求和",
+  "summary": "从 stdin 读取两个整数并输出它们的和。",
+  "objective": "使用 readline() 读取两行输入，用 Number() 转换后输出 a + b。",
+  "estimatedMinutes": 10,
+  "challenge": {
+    "challengeId": "ch_cd_sum"
+  },
+  "dialogue": {
+    "outroDialogueId": "d_level_outro"
+  },
+  "unlock": {
+    "kind": "sequential"
+  },
+  "rewards": {
+    "points": 20,
+    "variables": [
+      {
+        "key": "canCount",
+        "op": "set",
+        "value": true
+      }
+    ]
+  }
+}

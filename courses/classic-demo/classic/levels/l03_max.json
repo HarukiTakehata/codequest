@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "l03_max",
+  "chapterId": "ch_basics",
+  "title": "三个数的最大值",
+  "summary": "用条件比较找出三个整数中的最大值。",
+  "objective": "读取三个整数，使用 if 或条件表达式输出最大值，不改变输入顺序。",
+  "estimatedMinutes": 15,
+  "challenge": {
+    "challengeId": "ch_cd_max"
+  },
+  "dialogue": {
+    "outroDialogueId": "d_level_outro"
+  },
+  "unlock": {
+    "kind": "sequential"
+  },
+  "rewards": {
+    "points": 30
+  }
+}

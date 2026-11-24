@@ -1,0 +1,24 @@
+{
+  "$comment": "经典发布线的五语言验收夹具。取自原 courses/demo（RPGJS 课程）的 challenges/judges/sealed，去掉地图、事件、tileset 等 RPGJS 专属文件；本文件保留原 event-mentor 的接线语义，供 tests/acceptance 断言。",
+  "reachableChallenges": [
+    "ch01_js_hello",
+    "ch02_js_sum",
+    "ch03_js_fizzbuzz",
+    "ch02_py_sum",
+    "ch03_py_max",
+    "ch04_py_freq",
+    "ch01_java_hello",
+    "ch02_java_sum",
+    "ch01_c_hello",
+    "ch02_c_sum",
+    "ch03_c_template",
+    "sh02_script"
+  ],
+  "tokenGates": [
+    "sh01_explore",
+    "sh02_explore_l2",
+    "sh03_explore_l3",
+    "sh04_explore_l4",
+    "sh05_explore_l5"
+  ]
+}

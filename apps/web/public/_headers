@@ -1,0 +1,91 @@
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: SAMEORIGIN
+
+/admin/assets/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cache-Control: public, max-age=31536000, immutable
+
+/editor/assets/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cache-Control: public, max-age=31536000, immutable
+
+# Worker assets compile sandboxed user code. Matching rules merge headers, so each
+# worker block must detach the global strict CSP before re-adding 'unsafe-eval'.
+/assets/worker-:hash.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: no-cache
+  ! X-Content-Type-Options
+  X-Content-Type-Options: nosniff
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  ! X-Frame-Options
+  X-Frame-Options: DENY
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/assets/vm-worker-:hash.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: no-cache
+  ! X-Content-Type-Options
+  X-Content-Type-Options: nosniff
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  ! X-Frame-Options
+  X-Frame-Options: DENY
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/assets/ring-buffer-worker-:hash.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: no-cache
+  ! X-Content-Type-Options
+  X-Content-Type-Options: nosniff
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  ! X-Frame-Options
+  X-Frame-Options: DENY
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/assets/online-worker-:hash.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: no-cache
+  ! X-Content-Type-Options
+  X-Content-Type-Options: nosniff
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  ! X-Frame-Options
+  X-Frame-Options: DENY
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/assets/monaco-editor.worker-:hash.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: no-cache
+  ! X-Content-Type-Options
+  X-Content-Type-Options: nosniff
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  ! X-Frame-Options
+  X-Frame-Options: DENY
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

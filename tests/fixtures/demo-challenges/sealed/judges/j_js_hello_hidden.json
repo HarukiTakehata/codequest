@@ -1,0 +1,9 @@
+{
+  "id": "j_js_hello_hidden",
+  "kind": "oi",
+  "sealed": true,
+  "cases": [
+    { "id": "hidden-1", "name": "隐藏输出", "stdin": "", "expected": "hello\n", "mode": "eol" },
+    { "id": "hidden-2", "name": "隐藏输入忽略", "stdin": "secret\n", "expected": "hello\n", "mode": "eol" }
+  ]
+}

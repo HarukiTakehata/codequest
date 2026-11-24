@@ -1,0 +1,85 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "codequest",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"build": {
+		"command": "npm run build",
+		"watch_dir": [
+			"./src",
+			"./apps/web/src",
+			"./apps/web/public",
+			"./apps/admin/src",
+			"./apps/admin/public",
+			"./apps/editor/src",
+			"./apps/editor/public",
+			"./apps/docs/docs",
+			"./apps/docs/i18n",
+			"./apps/docs/src",
+			"./apps/docs/static",
+			"./apps/docs/docusaurus.config.ts",
+			"./apps/docs/sidebars.ts",
+			"./apps/docs/package.json",
+			"./packages"
+		]
+	},
+	"assets": {
+		"directory": "./apps/web/dist",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/",
+			"/setup",
+			"/login",
+			"/forgot",
+			"/reset",
+			"/password",
+			"/courses",
+			"/courses/*",
+			"/free",
+			"/container",
+			"/preview/classic",
+			"/admin",
+			"/admin/*",
+			"/editor",
+			"/editor/*",
+			"/api/*",
+			"/runtime/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "codequest_local",
+			"migrations_dir": "migrations"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "CQ_SHELL",
+			"bucket_name": "codequest-shell"
+		},
+		{
+			"binding": "CQ_CONTENT",
+			"bucket_name": "codequest-content"
+		},
+		{
+			"binding": "CQ_SEALED",
+			"bucket_name": "codequest-sealed"
+		}
+	],
+	"keep_vars": true,
+	"triggers": {
+		"crons": [
+			"23 * * * *"
+		]
+	},
+	"vars": {
+		"ENVIRONMENT": "production",
+		"AUTH_MODE": "session",
+		"REGISTRATION_ENABLED": "false"
+	}
+}
