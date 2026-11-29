@@ -1,0 +1,8 @@
+{
+  "extends": "@docusaurus/tsconfig",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowUnreachableCode": false
+  },
+  "include": ["src/**/*", "docusaurus.config.ts", "sidebars.ts"]
+}

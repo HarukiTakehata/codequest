@@ -5,15 +5,23 @@ import { executeJs } from "../../packages/runtime-js/src/exec";
 import { executePython, type PyodideLike } from "../../packages/runtime-pyodide/src/execute";
 import { builtin } from "../helpers/sqlite-d1";
 
-const fs = builtin<{ readFileSync(path: URL, encoding: string): string }>("node:fs");
+const fs = builtin<{
+  readFileSync(path: URL, encoding: string): string;
+  existsSync(path: URL): boolean;
+}>("node:fs");
 const root = new URL("../../courses/demo/", import.meta.url);
 const read = (path: string) => fs.readFileSync(new URL(path, root), "utf8");
 const readJson = <T>(path: string): T => JSON.parse(read(path)) as T;
+const readJudge = (id: string): JudgeFile => {
+  const sealed = `sealed/judges/${id}.json`;
+  return readJson<JudgeFile>(fs.existsSync(new URL(sealed, root)) ? sealed : `judges/${id}.json`);
+};
 
 interface Challenge {
   id: string; lang: Lang; judge?: string; goals?: Goal[];
 }
 interface JudgeFile extends JudgeConfig { id: string }
+interface EventFile { blocks: Array<{ type: string; challengeId?: string }> }
 
 const challenges = [
   "ch01_js_hello", "ch02_js_sum", "ch03_js_fizzbuzz",
@@ -47,17 +55,23 @@ describe("M2 验收：Python/JS 各 3 题（设计书 §8）", () => {
     expect(py).toHaveLength(3);
     for (const challenge of challenges) {
       expect(challenge.judge, `${challenge.id} 缺少 judge`).toBeTruthy();
-      const config = readJson<JudgeFile>(`judges/${challenge.judge}.json`);
+      const config = readJudge(challenge.judge!);
       expect(config.id).toBe(challenge.judge);
       expect(config.cases.length).toBeGreaterThanOrEqual(2);
     }
-    const script = read("start.txt");
-    for (const challenge of challenges) expect(script).toContain(`code:${challenge.id}`);
+    const event = readJson<EventFile>("events/event-mentor.json");
+    const reachable = new Set(event.blocks
+      .filter((block) => block.type === "challenge")
+      .map((block) => block.challengeId));
+    for (const challenge of challenges) {
+      expect(reachable.has(challenge.id), `${challenge.id} 未接入事件`).toBe(true);
+    }
   });
 
   it("6 道题的参考解全部通过真实运行时 + 判题器（加权分 100）", async () => {
     for (const challenge of challenges) {
-      const config = readJson<JudgeFile>(`judges/${challenge.judge}.json`);
+      expect(challenge.judge, `${challenge.id} 缺少 judge`).toBeTruthy();
+      const config = readJudge(challenge.judge!);
       const verdict = await judge(
         (stdin) => run(challenge.lang, solutions[challenge.id]!, stdin),
         config,

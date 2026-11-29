@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "event-script",
+  "name": "移动导师",
+  "trigger": { "on": "action" },
+  "mode": "shared",
+  "blocks": [
+    { "id": "b-invite", "type": "dialog", "speaker": "导师", "text": "试试向上移动四步。" },
+    { "id": "b-move", "type": "challenge", "challengeId": "script_move" }
+  ]
+}

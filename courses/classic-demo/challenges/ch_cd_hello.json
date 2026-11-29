@@ -1,0 +1,14 @@
+{
+  "id": "ch_cd_hello",
+  "title": "让程序说出 hello",
+  "description": "**目标**：让 stdout 恰好输出一行 `hello`。\n\n使用 `console.log()`，不要输出其他内容。",
+  "lang": "javascript",
+  "mode": "code",
+  "template": "// TODO: 用 console.log 输出 hello\nconsole.log(\"TODO\");\n",
+  "judge": "j_cd_hello",
+  "goals": [
+    { "id": "g_log", "text": "使用 console.log 输出", "check": { "kind": "source-regex", "pattern": "console\\.log" } },
+    { "id": "g_out", "text": "输出中包含 hello", "check": { "kind": "output-contains", "value": "hello" } }
+  ],
+  "requireAllGoals": false
+}

@@ -10,6 +10,7 @@ import { coursePath, LEARNER_PATHS } from "../router";
 import { useI18n } from "../i18n/I18nProvider";
 import type { MessageKey } from "../i18n";
 import { errorMessageKey, localizeError } from "../i18n/errors";
+import { validateEmail, validateNewPassword } from "../password";
 
 const LANGUAGE_LABELS: Record<string, string> = {
   javascript: "JavaScript", python: "Python", java: "Java", cpp: "C / C++", shell: "Shell",
@@ -20,7 +21,7 @@ const DIFFICULTY_KEYS: Record<string, MessageKey> = {
 
 interface AuthProps { onDone: (user: User | null, instanceName?: string) => void }
 
-export function LoginPage({ onDone, notice }: AuthProps & { notice?: MessageKey }) {
+export function LoginPage({ onDone, notice, onForgot }: AuthProps & { notice?: MessageKey; onForgot?: () => void }) {
   const { t } = useI18n();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -54,8 +55,14 @@ export function LoginPage({ onDone, notice }: AuthProps & { notice?: MessageKey 
           <button className="button button-primary button-wide" type="submit" disabled={busy}>
             {busy ? t("app.connecting") : t("login.submit")}<ArrowRight size={17} aria-hidden="true" />
           </button>
+          <a
+            className="auth-docs-link"
+            href={LEARNER_PATHS.forgot}
+            onClick={(event) => { if (!onForgot) return; followRoute(event, onForgot); }}
+          >{t("forgot.title")}<ArrowUpRight size={14} aria-hidden="true" /></a>
         </div>
         <p className="auth-notice"><LockKeyhole size={14} aria-hidden="true" />{t("login.notice")}</p>
+        <a className="auth-docs-link" href="/docs/">{t("docs.nav.fromLogin")}<ArrowUpRight size={14} aria-hidden="true" /></a>
       </form>
     </div>
   );
@@ -207,6 +214,121 @@ export function ChangePasswordPage({ user, onDone, onLoginNotice }: AuthProps & 
           </label>
           {error && <p className="form-message is-error" role="alert">{error}</p>}
           <button className="button button-primary button-wide" type="submit" disabled={busy}>{t("password.submit")}<ArrowRight size={17} aria-hidden="true" /></button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+interface RecoveryProps {
+  setupRequired?: boolean;
+  onBack: () => void;
+}
+
+export function ForgotPasswordPage({ setupRequired = false, onBack }: RecoveryProps) {
+  const { t } = useI18n();
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<MessageKey | null>(null);
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const invalid = validateEmail(email);
+    if (invalid) { setError(invalid); return; }
+    setBusy(true); setError(null);
+    try {
+      await api.forgotPassword(email.trim());
+      // 服务端对未知邮箱、限流和未配置邮件统一返回 ok，这里不区分结果。
+      setSent(true);
+    } catch (reason) {
+      setError(errorMessageKey(reason, "errors.network"));
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="auth-screen">
+      <form className="auth-card" onSubmit={submit}>
+        <div className="auth-emblem"><LockKeyhole size={24} aria-hidden="true" /></div>
+        <div className="auth-heading">
+          <span className="eyebrow">{t("forgot.eyebrow")}</span>
+          <h1>{t("forgot.title")}</h1>
+          <p className="muted">{t("forgot.subtitle")}</p>
+        </div>
+        <div className="form-stack">
+          {setupRequired && <p className="form-message is-error" role="alert">{t("forgot.setupRequired")}</p>}
+          <label htmlFor="forgot-email">{t("forgot.email")}
+            <input id="forgot-email" className="field" type="email" value={email}
+              onChange={(event) => { setEmail(event.target.value); setError(null); }}
+              placeholder={t("forgot.emailPlaceholder")} autoComplete="email" maxLength={254} required disabled={setupRequired} />
+          </label>
+          {error && <p className="form-message is-error" role="alert">{t(error)}</p>}
+          {sent && <p className="form-message is-success" role="status">{t("forgot.sent")}</p>}
+          <button className="button button-primary button-wide" type="submit" disabled={busy || setupRequired}>
+            {busy ? t("forgot.sending") : t("forgot.submit")}<ArrowRight size={17} aria-hidden="true" />
+          </button>
+          {setupRequired ? (
+            <a className="auth-docs-link" href={LEARNER_PATHS.setup}>{t("forgot.setupLink")}<ArrowUpRight size={14} aria-hidden="true" /></a>
+          ) : (
+            <a className="auth-docs-link" href={LEARNER_PATHS.login} onClick={(event) => followRoute(event, onBack)}>{t("forgot.backToLogin")}<ArrowUpRight size={14} aria-hidden="true" /></a>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export function ResetPasswordPage({ token, setupRequired = false, onBack, onDone }: RecoveryProps & {
+  token?: string;
+  onDone: () => void;
+}) {
+  const { t } = useI18n();
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState<MessageKey | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!token) { setError("reset.missingToken"); return; }
+    const invalid = validateNewPassword(newPassword, confirmPassword);
+    if (invalid) { setError(invalid); return; }
+    setBusy(true); setError(null);
+    try {
+      await api.resetPassword(token, newPassword);
+      onDone();
+    } catch (reason) {
+      setError(errorMessageKey(reason, "password.failed"));
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="auth-screen">
+      <form className="auth-card" onSubmit={submit}>
+        <div className="auth-emblem"><LockKeyhole size={24} aria-hidden="true" /></div>
+        <div className="auth-heading">
+          <span className="eyebrow">{t("reset.eyebrow")}</span>
+          <h1>{t("reset.title")}</h1>
+          <p className="muted">{t("reset.subtitle")}</p>
+        </div>
+        <div className="form-stack">
+          {setupRequired && <p className="form-message is-error" role="alert">{t("forgot.setupRequired")}</p>}
+          {!token && <p className="form-message is-error" role="alert">{t("reset.missingToken")}</p>}
+          <label htmlFor="reset-new-password">{t("reset.newPassword")}
+            <input id="reset-new-password" className="field" type="password" value={newPassword}
+              onChange={(event) => { setNewPassword(event.target.value); setError(null); }}
+              autoComplete="new-password" minLength={10} maxLength={200} required disabled={!token || setupRequired} />
+          </label>
+          <label htmlFor="reset-confirm-password">{t("reset.confirmPassword")}
+            <input id="reset-confirm-password" className="field" type="password" value={confirmPassword}
+              onChange={(event) => { setConfirmPassword(event.target.value); setError(null); }}
+              autoComplete="new-password" minLength={10} maxLength={200} required disabled={!token || setupRequired} />
+          </label>
+          {error && <p className="form-message is-error" role="alert">{t(error)}</p>}
+          <button className="button button-primary button-wide" type="submit" disabled={busy || !token || setupRequired}>
+            {busy ? t("reset.submitting") : t("reset.submit")}<ArrowRight size={17} aria-hidden="true" />
+          </button>
+          <a className="auth-docs-link" href={LEARNER_PATHS.forgot} onClick={(event) => followRoute(event, onBack)}>{t("reset.resend")}<ArrowUpRight size={14} aria-hidden="true" /></a>
         </div>
       </form>
     </div>

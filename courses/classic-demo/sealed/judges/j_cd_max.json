@@ -1,0 +1,10 @@
+{
+  "id": "j_cd_max",
+  "kind": "oi",
+  "sealed": true,
+  "cases": [
+    { "id": "t1", "name": "密封末尾最大值", "stdin": "1\n9\n4\n", "expected": "9\n", "mode": "eol", "weight": 1 },
+    { "id": "t2", "name": "密封开头最大值", "stdin": "8\n-2\n3\n", "expected": "8\n", "mode": "eol", "weight": 2 },
+    { "id": "t3", "name": "密封重复值", "stdin": "-5\n-5\n-8\n", "expected": "-5\n", "mode": "eol", "weight": 1 }
+  ]
+}

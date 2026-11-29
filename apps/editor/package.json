@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@codequest/event-runtime": "*",
     "@codequest/i18n": "*",
     "lucide-react": "^1.80.0",
     "react": "^19.0.0",

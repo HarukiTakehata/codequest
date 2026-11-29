@@ -228,8 +228,8 @@ export function FreeMode({ onBack }: Props) {
             {message && <p className={`workspace-message ${message === "free.draftSaved" ? "is-success" : "is-error"}`} role="status">{t(message)}</p>}
             <JudgePanel result={result} lastRun={lastRun} />
           </section>
-          <aside className="free-cases">
-            <div className="panel-heading"><h2>{t("free.testcases")}</h2><span className="count-badge">{cases.length}</span></div>
+          <section className="free-cases" aria-labelledby="free-cases-heading">
+            <div className="panel-heading"><h2 id="free-cases-heading">{t("free.testcases")}</h2><span className="count-badge">{cases.length}</span></div>
             <div className="case-list">
               {cases.map((test, index) => (
                 <div className="case-card" key={test.id}>
@@ -238,10 +238,12 @@ export function FreeMode({ onBack }: Props) {
                     <input className="field" value={test.name} onChange={(e) => patchCase(index, { name: e.target.value })} aria-label={t("free.caseName")} />
                     <button className="icon-button delete-case" onClick={() => setCases((prev) => prev.filter((_, i) => i !== index))} aria-label={`${t("common.delete")}: ${test.name}`} title={t("common.delete")}><Trash2 size={15} /></button>
                   </div>
-                  <label>stdin<textarea rows={2} value={test.stdin} spellCheck={false}
-                    onChange={(e) => patchCase(index, { stdin: e.target.value })} /></label>
-                  <label>{t("free.expected")}<textarea rows={2} value={test.expected} spellCheck={false}
-                    onChange={(e) => patchCase(index, { expected: e.target.value })} /></label>
+                  <div className="case-fields">
+                    <label>stdin<textarea rows={2} value={test.stdin} spellCheck={false}
+                      onChange={(e) => patchCase(index, { stdin: e.target.value })} /></label>
+                    <label>{t("free.expected")}<textarea rows={2} value={test.expected} spellCheck={false}
+                      onChange={(e) => patchCase(index, { expected: e.target.value })} /></label>
+                  </div>
                   <label>{t("free.compareMode")}
                     <select value={test.mode} onChange={(e) => patchCase(index, { mode: e.target.value as DiffMode })}>
                       {MODES.map((mode) => <option key={mode} value={mode}>{t(MODE_KEYS[mode])}</option>)}
@@ -254,7 +256,7 @@ export function FreeMode({ onBack }: Props) {
             <button className="button button-outline add-case" onClick={() => setCases((prev) => [...prev, {
               id: `t${prev.length + 1}`, name: t("free.caseDefaultName", { number: prev.length + 1 }), stdin: "", expected: "", mode: "eol",
             }])}><Plus size={15} />{t("free.addCase")}</button>
-          </aside>
+          </section>
         </div>
       </div>
       {lang === "shell" && progress && <ContainerStartupProgress progress={progress} />}

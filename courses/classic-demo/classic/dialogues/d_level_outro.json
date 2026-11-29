@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "d_level_outro",
+  "title": "关卡完成",
+  "startNodeId": "b1",
+  "speakers": [{ "id": "mentor", "name": "导师" }],
+  "typewriter": { "enabled": true, "charsPerSecond": 30, "autoAdvanceMs": 0 },
+  "nodes": [
+    {
+      "id": "b1", "type": "branch",
+      "cases": [{ "condition": { "kind": "var", "key": "greeted", "op": "eq", "value": true }, "next": "n1" }],
+      "elseNext": "n2"
+    },
+    { "id": "n1", "type": "line", "speakerId": "mentor", "text": "输出正确！你已经掌握用 stdout 和程序交流。", "next": "n3" },
+    { "id": "n2", "type": "line", "speakerId": "mentor", "text": "又完成一关，继续保持。", "next": "n3" },
+    {
+      "id": "n3", "type": "choice", "speakerId": "mentor", "prompt": "要继续吗？",
+      "options": [
+        { "id": "continue", "text": "继续", "next": "n4" },
+        { "id": "hint", "text": "记下这条提示", "conditions": [{ "kind": "var", "key": "askedHint", "op": "eq", "value": false }], "next": "n4" }
+      ]
+    },
+    { "id": "n4", "type": "line", "speakerId": "mentor", "text": "下一关会在这次收尾完成后解锁。", "next": "n5" },
+    { "id": "n5", "type": "end" }
+  ]
+}

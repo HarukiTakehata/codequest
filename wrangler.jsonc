@@ -16,6 +16,13 @@
 			"./apps/admin/public",
 			"./apps/editor/src",
 			"./apps/editor/public",
+			"./apps/docs/docs",
+			"./apps/docs/i18n",
+			"./apps/docs/src",
+			"./apps/docs/static",
+			"./apps/docs/docusaurus.config.ts",
+			"./apps/docs/sidebars.ts",
+			"./apps/docs/package.json",
 			"./packages"
 		]
 	},
@@ -52,6 +59,14 @@
 		{
 			"binding": "COURSE_PACKS",
 			"bucket_name": "codequest-course-packs"
+		},
+		{
+			"binding": "CQ_CONTENT",
+			"bucket_name": "codequest-content"
+		},
+		{
+			"binding": "CQ_SEALED",
+			"bucket_name": "codequest-sealed"
 		}
 	],
 	"keep_vars": true,

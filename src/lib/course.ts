@@ -1,120 +1,71 @@
-import { z } from "zod";
 import type { Database, DbStatement } from "../db";
+import {
+  challengeSchema, judgeSchema, licenseSchema, projectSchema,
+  type ChallengeJson, type JudgeJson, type LicenseEntry, type ProjectJson,
+} from "./course-format";
 import { sha256Hex } from "./crypto";
 import { newId } from "./ids";
 import { nowIso } from "./time";
 import type { CourseRow, Env } from "../types";
 import { HttpError } from "./http-error";
-
-const courseSchema = z.object({
-  id: z.string().min(1),
-  slug: z.string().min(1),
-  title: z.string().min(1),
-  summary: z.string().default(""),
-  langs: z.array(z.string()).default([]),
-  difficulty: z.string().default("beginner"),
-  entry: z.string().default("start.txt"),
-});
-
-const goalSchema = z.object({
-  id: z.string(), text: z.string(), hint: z.string().optional(), hidden: z.boolean().optional(),
-  check: z.object({
-    kind: z.string(), pattern: z.string().optional(), flags: z.string().optional(),
-    value: z.union([z.string(), z.number()]).optional(), path: z.string().optional(),
-    command: z.string().optional(), expect: z.string().optional(),
-    all: z.boolean().optional(), id: z.string().optional(),
-  }).passthrough(),
-});
-
-const challengeSchema = z.object({
-  id: z.string(), title: z.string(), description: z.string().default(""),
-  lang: z.enum(["javascript", "python", "cpp", "shell", "java"]),
-  mode: z.enum(["code", "term"]).default("code"),
-  template: z.string().default(""),
-  judge: z.string().optional(),
-  goals: z.array(goalSchema).default([]),
-  requireAllGoals: z.boolean().default(false),
-  presetFiles: z.record(z.string(), z.string()).default({}),
-  termMode: z.enum(["script", "explore"]).optional(),
-  token: z.string().optional(),
-  hint: z.string().optional(),
-});
-
-const scriptExpectationSchema = z.record(z.string(), z.unknown()).refine(
-  (expect) => Object.keys(expect).length > 0,
-  "脚本测试点至少需要一个 expect 断言",
-);
-
-const scriptCaseSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  weight: z.number().finite().positive().optional(),
-  call: z.object({ fn: z.string().min(1), args: z.array(z.unknown()).optional() }).optional(),
-  fire: z.string().min(1).optional(),
-  emit: z.object({ signal: z.string().min(1), payload: z.unknown().optional() }).optional(),
-  world: z.record(z.string(), z.unknown()).optional(),
-  dice: z.array(z.number()).optional(),
-  choices: z.array(z.number().int()).optional(),
-  expect: scriptExpectationSchema,
-}).strict().refine(
-  (test) => [test.call, test.fire, test.emit].filter((run) => run !== undefined).length === 1,
-  "脚本测试点必须且只能指定 call/fire/emit 之一",
-);
-
-const oiJudgeSchema = z.object({
-  id: z.string().min(1),
-  kind: z.literal("oi").default("oi"),
-  cases: z.array(z.object({
-    id: z.string(), name: z.string(), stdin: z.string(), expected: z.string(),
-    mode: z.enum(["exact", "eol", "ws", "regex-line", "numeric-tol"]).optional(),
-    weight: z.number().optional(), tolerance: z.number().optional(),
-  })).min(1),
-});
-
-const scriptJudgeSchema = z.object({
-  id: z.string().min(1),
-  kind: z.literal("script"),
-  init: z.record(z.string(), z.unknown()).default({}),
-  catalog: z.record(z.string(), z.array(z.string())).optional(),
-  requiredExports: z.array(z.string().min(1)).optional(),
-  limits: z.object({
-    steps: z.number().int().positive(),
-    iterations: z.number().int().positive(),
-    maxString: z.number().int().positive().optional(),
-    maxList: z.number().int().positive().optional(),
-    depth: z.number().int().positive().optional(),
-  }).strict().optional(),
-  cases: z.array(scriptCaseSchema).min(1),
-}).strict();
-
-const judgeSchema = z.discriminatedUnion("kind", [oiJudgeSchema, scriptJudgeSchema]);
+import { isMediaPath, mediaIdFromPath } from "./editor/bundle";
+import { assertValidClassicPack, type ValidatedClassicPack } from "./classic/validate";
 
 export type CoursePack = Record<string, string>;
 
+export type CoursePackMeta = Pick<ProjectJson, "id" | "slug" | "title" | "summary" | "langs" | "difficulty" | "version"> & {
+  start?: ProjectJson["start"];
+};
+
 export interface ValidatedPack {
-  meta: z.infer<typeof courseSchema>;
-  challenges: z.infer<typeof challengeSchema>[];
-  judges: z.infer<typeof judgeSchema>[];
+  kind: "rpgjs" | "classic";
+  meta: CoursePackMeta;
+  challenges: ChallengeJson[];
+  judges: JudgeJson[];
 }
 
-/** 管理端上传时的 schema 校验（M5 前置：格式先行）。 */
+function parseJudge(content: string, sealed: boolean): JudgeJson {
+  const value = JSON.parse(content) as unknown;
+  const marked = Boolean(value && typeof value === "object" && !Array.isArray(value) && "sealed" in value && (value as Record<string, unknown>).sealed === true);
+  if (marked !== sealed) throw new Error("sealed 标记必须与所在目录一致");
+  if (marked) {
+    const judge = { ...value as Record<string, unknown> };
+    delete judge.sealed;
+    return judgeSchema.parse(judge);
+  }
+  return judgeSchema.parse(value);
+}
+
+/** 管理端/初始化上传使用与编辑器相同的 project.json 课程格式。 */
 export function validatePack(pack: CoursePack): ValidatedPack {
   for (const path of Object.keys(pack)) {
     if (path.startsWith("/") || path.split("/").includes("..") || path.includes("\\")) {
       throw new HttpError(400, "INVALID_PACK_PATH", `非法课程包路径: ${path}`);
     }
+    if (path === "start.txt" || path === "course.json") {
+      throw new HttpError(400, "LEGACY_FORMAT_REMOVED", `${path} 已废除；请迁移为 project.json + events/*.json`);
+    }
   }
-  const rawCourse = pack["course.json"];
-  if (!rawCourse) throw new HttpError(400, "INVALID_PACK", "缺少 course.json");
-  let meta: z.infer<typeof courseSchema>;
+  const hasClassic = pack["classic/course.json"] !== undefined;
+  const hasRpgjs = pack["project.json"] !== undefined;
+  if (hasClassic && hasRpgjs) throw new HttpError(422, "MIXED_COURSE_KIND", "classic 与 RPGJS 入口不能同时存在");
+  if (hasClassic) {
+    const validated: ValidatedClassicPack = assertValidClassicPack(pack);
+    return { kind: "classic", meta: validated.course, challenges: validated.challenges, judges: validated.judges };
+  }
+  const rawProject = pack["project.json"];
+  if (!rawProject) throw new HttpError(400, "INVALID_PACK", "缺少 project.json 或 classic/course.json");
+  let meta: ProjectJson;
   try {
-    meta = courseSchema.parse(JSON.parse(rawCourse));
+    meta = projectSchema.parse(JSON.parse(rawProject));
   } catch (error) {
-    throw new HttpError(400, "INVALID_PACK", `course.json 校验失败: ${String(error)}`);
+    throw new HttpError(400, "INVALID_PACK", `project.json 校验失败: ${String(error)}`);
   }
-  if (!pack[meta.entry]) throw new HttpError(400, "INVALID_PACK", `缺少入口剧本 ${meta.entry}`);
+  for (const map of meta.maps) {
+    if (!pack[map.file]) throw new HttpError(400, "INVALID_PACK", `缺少地图文件 ${map.file}`);
+  }
 
-  const challenges: ValidatedPack["challenges"] = [];
+  const challenges: ChallengeJson[] = [];
   for (const [path, content] of Object.entries(pack)) {
     if (!/^challenges\/[^/]+\.json$/.test(path)) continue;
     try {
@@ -123,12 +74,12 @@ export function validatePack(pack: CoursePack): ValidatedPack {
       throw new HttpError(400, "INVALID_PACK", `${path} 校验失败: ${String(error)}`);
     }
   }
-  const judges: ValidatedPack["judges"] = [];
+  const judges: JudgeJson[] = [];
   const judgeIds = new Set<string>();
   for (const [path, content] of Object.entries(pack)) {
-    if (!/^judges\/[^/]+\.json$/.test(path)) continue;
+    if (!/^(?:judges|sealed\/judges)\/[^/]+\.json$/.test(path)) continue;
     try {
-      const judge = judgeSchema.parse(JSON.parse(content));
+      const judge = parseJudge(content, path.startsWith("sealed/"));
       if (judgeIds.has(judge.id)) throw new Error(`判题 id 重复: ${judge.id}`);
       judgeIds.add(judge.id);
       judges.push(judge);
@@ -137,15 +88,27 @@ export function validatePack(pack: CoursePack): ValidatedPack {
     }
   }
   for (const challenge of challenges) {
-    if (challenge.judge && !judges.some((j) => j.id === challenge.judge)) {
+    if (challenge.judge && !judges.some((judge) => judge.id === challenge.judge)) {
       throw new HttpError(400, "INVALID_PACK", `${challenge.id} 引用的判题配置不存在: ${challenge.judge}`);
     }
-    const judge = judges.find((candidate) => candidate.id === challenge.judge);
+    const judge = challenge.judge ? judges.find((candidate) => candidate.id === challenge.judge) : undefined;
     if (judge?.kind === "script" && (challenge.lang !== "javascript" || challenge.mode !== "code")) {
       throw new HttpError(400, "INVALID_PACK", `${challenge.id} 的脚本判题要求 lang=javascript、mode=code`);
     }
   }
-  return { meta, challenges, judges };
+
+  const licenses: LicenseEntry[] = [];
+  for (const [path, content] of Object.entries(pack)) {
+    if (!/^licenses\/[^/]+\.json$/.test(path)) continue;
+    try { licenses.push(licenseSchema.parse(JSON.parse(content))); }
+    catch (error) { throw new HttpError(400, "INVALID_PACK", `${path} 校验失败: ${String(error)}`); }
+  }
+  for (const path of Object.keys(pack).filter(isMediaPath)) {
+    const mediaId = mediaIdFromPath(path);
+    const covered = licenses.some((license) => license.asset === mediaId || (license.pack && mediaId.startsWith(`${license.pack}/`)));
+    if (!covered) throw new HttpError(400, "E_LICENSE_MISSING", `媒体缺少许可登记: ${path}`);
+  }
+  return { kind: "rpgjs", meta, challenges, judges };
 }
 
 export function packBytes(pack: CoursePack): number {
@@ -180,7 +143,13 @@ export async function prepareCoursePackWrite(
   existing: CourseRow | null, courseId = newId("crs"),
 ): Promise<PreparedCoursePackWrite> {
   assertCoursePackSize(pack);
-  const { meta } = validatePack(pack);
+  const { meta, kind } = validatePack(pack);
+  if (existing && existing.entry !== (kind === "classic" ? "classic/course.json" : "project.json")) {
+    throw new HttpError(409, "COURSE_KIND_CHANGED", "同一课程不能更改课程类型，请使用新的课程 id/slug");
+  }
+  if (existing && kind === "classic" && existing.id !== meta.id) {
+    throw new HttpError(409, "COURSE_KIND_CHANGED", "classic 课程 id 必须保持稳定");
+  }
   const now = nowIso();
   const packJson = JSON.stringify(pack);
   const bytes = new TextEncoder().encode(packJson).length;
@@ -189,7 +158,7 @@ export async function prepareCoursePackWrite(
   const row: CourseRow = {
     id: existing?.id ?? courseId,
     slug: meta.slug, title: meta.title, summary: meta.summary,
-    langs: meta.langs.join(","), difficulty: meta.difficulty, entry: meta.entry,
+    langs: meta.langs.join(","), difficulty: meta.difficulty, entry: kind === "classic" ? "classic/course.json" : "project.json",
     version: expectedVersion + 1,
     pack_json: env.COURSE_PACKS ? null : packJson,
     // 尝试唯一 key：并发失败方只能清理自己的对象，不能覆盖或删除获胜方正文。
@@ -233,7 +202,8 @@ export async function saveCoursePack(
   env: Env, db: Database, pack: CoursePack, adminId: string,
   additionalStatements?: (row: CourseRow) => DbStatement[],
 ): Promise<CourseRow> {
-  const courseId = newId("crs");
+  const initial = validatePack(pack);
+  const courseId = initial.kind === "classic" ? initial.meta.id : newId("crs");
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const { meta } = validatePack(pack);
     const existing = await db.prepare("SELECT * FROM courses WHERE slug = ?1").bind(meta.slug).first<CourseRow>();
@@ -301,6 +271,7 @@ export function publicCourse(row: CourseRow) {
   return {
     id: row.id, slug: row.slug, title: row.title, summary: row.summary,
     langs: row.langs.split(",").filter(Boolean), difficulty: row.difficulty,
-    entry: row.entry, version: row.version, bytes: row.bytes, sha256: row.sha256,
+    version: row.version, bytes: row.bytes, sha256: row.sha256,
+    kind: row.entry === "classic/course.json" ? "classic" : "rpgjs",
   };
 }

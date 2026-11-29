@@ -24,6 +24,7 @@ describe("学习端显式路由", () => {
   it("课程深链接解码课程 ID 并拒绝非法路径", () => {
     expect(routeFromPath("/courses/demo")).toEqual({ name: "course", courseId: "demo" });
     expect(routeFromPath("/courses/course%20one/")).toEqual({ name: "course", courseId: "course one" });
+    expect(routeFromPath("/courses/demo", "?level=l01_hello")).toEqual({ name: "course", courseId: "demo", level: "l01_hello" });
     expect(routeFromPath("/courses/%E0%A4%A")).toEqual({ name: "notfound" });
     expect(routeFromPath("/courses/demo/challenges/ch01")).toEqual({ name: "notfound" });
     expect(routeFromPath("/courses/a%2Fb")).toEqual({ name: "notfound" });
@@ -32,6 +33,8 @@ describe("学习端显式路由", () => {
   it("未知路径进入学习端 404，不静默回到课程页", () => {
     expect(routeFromPath("/missing")).toEqual({ name: "notfound" });
     expect(routeFromPath("/admin")).toEqual({ name: "notfound" });
+    expect(routeFromPath("/docs")).toEqual({ name: "notfound" });
+    expect(routeFromPath("/docs/editor/map")).toEqual({ name: "notfound" });
   });
 
   it("可为所有可导航页面生成稳定路径", () => {
@@ -43,6 +46,12 @@ describe("学习端显式路由", () => {
     expect(pathForRoute({ name: "container" })).toBe(LEARNER_PATHS.container);
     expect(pathForRoute({ name: "course", courseId: "course one" })).toBe("/courses/course%20one");
     expect(coursePath("demo")).toBe("/courses/demo");
+  });
+
+  it("文档路由不属于学习端 SPA，由独立静态站点处理", () => {
+    expect(routeFromPath("/docs")).toEqual({ name: "notfound" });
+    expect(routeFromPath("/docs/")).toEqual({ name: "notfound" });
+    expect("docs" in LEARNER_PATHS).toBe(false);
   });
 
   it("认证门禁只保护登录后页面", () => {

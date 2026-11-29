@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "l04_fizzbuzz",
+  "chapterId": "ch_basics",
+  "title": "FizzBuzz 循环",
+  "summary": "按规则遍历 1..n，完成最后的综合挑战。",
+  "objective": "读取 n，依次输出 1..n：3 的倍数输出 Fizz，5 的倍数输出 Buzz，15 的倍数输出 FizzBuzz。",
+  "estimatedMinutes": 20,
+  "challenge": {
+    "challengeId": "ch_cd_fizzbuzz",
+    "publicJudgeId": "j_cd_fizzbuzz_public"
+  },
+  "dialogue": { "outroDialogueId": "d04_finale" },
+  "unlock": {
+    "kind": "condition",
+    "conditions": [
+      { "kind": "levelPassed", "levelId": "l03_max" },
+      { "kind": "var", "key": "canCount", "op": "eq", "value": true }
+    ]
+  },
+  "rewards": {
+    "points": 40,
+    "variables": [{ "key": "courseComplete", "op": "set", "value": true }]
+  }
+}

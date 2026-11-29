@@ -58,6 +58,22 @@
   - 现状：`setup-page.test.ts` 只应用 0001/0002，`runtime-assets.test.ts` 只应用 0001，其他后端测试应用全部迁移。
   - 验收：共享“应用全部迁移”夹具；仅迁移兼容性测试保留显式旧版本迁移。
 
+- [x] **修复 M6d 编辑器事件重命名的 patch 缺陷**
+  - 现象：`C2W_BROWSER=/usr/bin/microsoft-edge npm run test:editor` 保存改名事件时报 `remove requires an array: /files/events%2Fevent-1.json`，页面随后消失导致 `export-map` 超时；本轮 W5 未改 `apps/**`。
+  - 根因：`apps/editor/src/App.tsx` 的 `setEvent` 对对象键发出数组语义 `remove`，`apps/editor/src/model/history.ts` 的 `applyPatches` 只支持数组 `remove`。
+  - 最小修复：为对象键删除增加独立 patch（保留 before 供撤销/反演），或在 bundle 层整体替换 `files`；修后重跑 `test:editor`。
+  - 实测证据：`apps/editor/src/model/history.ts` 新增 `removeKey` / `restoreKey` 对象键补丁（保留 before 供撤销/反演），`tests/editor/history.test.ts` 10 项通过；W6 实测 `C2W_BROWSER=/usr/bin/microsoft-edge npm run test:editor` 输出 `EDITOR_E2E_PASS`。
+
+- [x] **修复 `/admin`、`/editor` 刷新 200/404 交替（B1）**
+  - 根因：浏览器重验证携带 `If-None-Match` / `If-Modified-Since` 时 Assets 返回 304，Worker 误判为未构建并回退 404；产物本身存在。
+  - 处理：`src/index.ts` 的 `assetRequest()` 在访问 Assets 前剥离条件请求头；`/editor` 默认跳转同源 `/editor/`，管理端顶栏/侧栏/概览与学习端教师顶栏统一指向该入口。
+  - 实测证据：真实 Wrangler local + 隔离 D1 下 `/admin/`、`/editor/` 带真实 ETag 各 5 次条件请求与普通刷新各 5 次全为 HTTP 200 且 `codequest-app` 标记正确；Edge 下四处入口 href 均为 `/editor/`、学生不可见；`test:admin` 与 `test:web` 输出 `ADMIN_PANEL_E2E_PASS` / `LEARNER_ROUTES_E2E_PASS`。详见 `docs/任务状态.md` 的 B3 小节。
+
+- [x] **闭合单管理员自改密路径（B2）**
+  - 现象：实例只有一个管理员时成员管理页不提供可用改密入口，自重置 403 文案没有引导，强制改密缺少确认输入。
+  - 处理：账号行新增「修改我的密码」并聚焦当前密码；403 `CANNOT_RESET_OWN_PASSWORD` 文案指向账号页自助入口；强制改密页校验确认新密码。
+  - 实测证据：`self-password-change.test.ts` 2 项、`self-password-reset-by-other.test.ts` 1 项通过；`test:admin` 输出 `ADMIN_PANEL_E2E_PASS`，覆盖强制改密确认校验与账号页自助入口、密码区聚焦、改密后重新登录。
+
 - [x] **减少脆弱测试**
   - 现状：部分测试精确匹配 CSS、skill 文档或历史性能文字，例如 `container-shell-enabled.test.ts` 断言 `"2.02s"`。
   - 验收：功能测试验证行为，源码守卫仅保留不可替代的安全约束；文档内容不参与功能测试通过判定。
@@ -70,6 +86,10 @@
   - 初始化课程包超限。
 
 ## P2：文档、死代码与依赖清理
+
+- [x] **清理 WebGAL/Terre/Docker 过时代码与文档**
+  - 处理：`apps/web/src/engine/`、`apps/web/src/components/Stage.tsx`、`tests/engine/`、`engine/webgal/`、`docs/WebGAL魔改检查.md`、`docs/创作端-PC与Docker.md` 已删除；`apps/web/src/App.tsx` 移除 Stage 引用并清理课程 pack/progress 状态；根 `tsconfig.json` 移除 engine include。
+  - 验收：受影响 typecheck / vitest 与 `npm run validate:course` 通过。
 
 - [x] **更新已实现模块的 README**
   - `apps/web/README.md`。

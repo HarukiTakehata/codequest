@@ -177,12 +177,4 @@ describe("RPGJS 工作台源码守卫", () => {
     expect(source).not.toMatch(/(?<!\.)\b(?:checkScript|judgeScript|simulate|runTests)\s*\(/);
     expect(source).not.toMatch(/\beval\s*\(|new\s+Function\s*\(/);
   });
-
-  it("Stage 按 judge.kind 选择 ScriptWorkbench，旧 OI 仍进入 Workbench", () => {
-    const source = read("apps/web/src/components/Stage.tsx");
-    expect(source).toContain('active.judge?.kind === "script"');
-    expect(source).toContain("<ScriptWorkbench");
-    expect(source).toContain("<Workbench");
-    expect(source).toContain("scriptRunSpec(active.judge.cases[0], active.judge)");
-  });
 });

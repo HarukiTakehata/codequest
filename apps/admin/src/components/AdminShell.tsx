@@ -18,10 +18,11 @@ import { useI18n, type MessageKey } from "@codequest/i18n";
 import type { AdminConfig, AdminUser } from "../api";
 import { errorMessage } from "../api";
 import { displayNameOf } from "../lib/display-name";
-import { initials, safeExternalUrl } from "../lib/format";
+import { editorHref, initials, safeExternalUrl } from "../lib/format";
 import type { AdminRoute } from "../lib/router";
 import { Modal } from "./ui";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { ThemeToggle } from "./ThemeToggle";
 
 const navItems = [
   { route: "overview" as const, href: "/overview", labelKey: "admin.nav.overview" as const, icon: LayoutDashboard },
@@ -29,6 +30,7 @@ const navItems = [
   { route: "accounts" as const, href: "/accounts", labelKey: "admin.nav.accounts" as const, icon: Users },
   { route: "courses" as const, href: "/courses", labelKey: "admin.nav.courses" as const, icon: BookOpen },
   { route: "audit" as const, href: "/audit", labelKey: "admin.nav.audit" as const, icon: FileClock },
+  { route: "settings" as const, href: "/settings", labelKey: "admin.nav.settings" as const, icon: Settings2 },
 ];
 
 const roleMessageKeys: Record<AdminUser["role"], MessageKey> = {
@@ -43,6 +45,7 @@ const routeMessageKeys: Record<AdminRoute, MessageKey> = {
   accounts: "admin.nav.accounts",
   courses: "admin.nav.courses",
   audit: "admin.nav.audit",
+  settings: "admin.nav.settings",
   notfound: "admin.nav.notfound",
 };
 
@@ -69,11 +72,11 @@ interface ShellProps {
 export function AdminShell(props: ShellProps) {
   const { t } = useI18n();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const editorUrl = safeExternalUrl(props.config?.editor_url ?? null);
-  const learnerUrl = safeExternalUrl(props.config?.learner_url ?? null);
+  const editorUrl = editorHref(props.config?.editor_url);
+  const learnerUrl = safeExternalUrl(props.config?.learner_url);
   const instanceName = props.configLoading ? t("admin.nav.loadingInstance") : props.config?.instance_name?.trim() || "CodeQuest";
   const invalidConfig = Boolean(props.config?.editor_url && !editorUrl);
-  const visibleNavItems = navItems.filter((item) => item.route !== "audit" || props.user.role === "admin");
+  const visibleNavItems = navItems.filter((item) => (item.route !== "audit" && item.route !== "settings") || props.user.role === "admin");
   const roleLabel = t(roleMessageKeys[props.user.role]);
   const accountName = displayNameOf(props.user);
 
@@ -110,6 +113,19 @@ export function AdminShell(props: ShellProps) {
           );
         })}
       </nav>
+      {editorUrl && (
+        <nav className="sidebar-nav sidebar-editor-nav" aria-label={t("admin.nav.openEditor")}>
+          <a
+            href={editorUrl}
+            target="_blank"
+            rel="noreferrer"
+            data-testid="sidebar-editor-link"
+          >
+            <ExternalLink size={19} strokeWidth={1.9} />
+            <span>{t("admin.nav.openEditor")}</span>
+          </a>
+        </nav>
+      )}
       <div className="sidebar-bottom">
         <div className="security-note">
           <span className="security-note-icon"><CircleAlert size={17} /></span>
@@ -159,6 +175,7 @@ export function AdminShell(props: ShellProps) {
             )}
             <span className="topbar-divider" />
             <LanguageSwitcher />
+            <ThemeToggle />
             {props.onProfile ? (
               <button type="button" className="topbar-profile" onClick={props.onProfile} title={t("profile.title")}>
                 <span className="topbar-avatar avatar">{initials(props.user.display_name, props.user.username, props.user.email)}</span>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type AdminRoute = "overview" | "batches" | "accounts" | "courses" | "audit" | "notfound";
+export type AdminRoute = "overview" | "batches" | "accounts" | "courses" | "audit" | "settings" | "notfound";
 
 const paths: Record<AdminRoute, string> = {
   overview: "/overview",
@@ -8,6 +8,7 @@ const paths: Record<AdminRoute, string> = {
   accounts: "/accounts",
   courses: "/courses",
   audit: "/audit",
+  settings: "/settings",
   notfound: "/overview",
 };
 
@@ -30,6 +31,7 @@ export function routeFromPath(pathname: string): AdminRoute {
   if (path === "/accounts") return "accounts";
   if (path === "/courses") return "courses";
   if (path === "/audit") return "audit";
+  if (path === "/settings") return "settings";
   return "notfound";
 }
 

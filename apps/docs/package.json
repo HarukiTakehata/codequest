@@ -1,0 +1,27 @@
+{
+  "name": "@codequest/docs",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "docusaurus build --out-dir ../web/dist/docs && node ../../scripts/package-docs.mjs",
+    "clear": "docusaurus clear",
+    "dev": "docusaurus start",
+    "serve": "docusaurus serve --dir ../web/dist/docs",
+    "typecheck": "tsc --noEmit",
+    "swizzle": "docusaurus swizzle"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@docusaurus/core": "3.10.2",
+    "@docusaurus/preset-classic": "3.10.2",
+    "@docusaurus/tsconfig": "3.10.2",
+    "@easyops-cn/docusaurus-search-local": "0.55.3",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

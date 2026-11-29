@@ -1,0 +1,9 @@
+{
+  "id": "j_cd_hello",
+  "kind": "oi",
+  "sealed": true,
+  "cases": [
+    { "id": "t1", "name": "密封输出断言", "stdin": "", "expected": "hello\n", "mode": "eol", "weight": 3 },
+    { "id": "t2", "name": "密封忽略输入断言", "stdin": "ignored\n", "expected": "hello\n", "mode": "eol", "weight": 1 }
+  ]
+}

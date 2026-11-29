@@ -5,17 +5,13 @@ import { getCourseProvider } from "../../src/lib/course-provider";
 import type { CourseRow, Env } from "../../src/types";
 import { applyAllMigrations, builtin, SqliteD1 } from "../helpers/sqlite-d1";
 import { MemoryR2 } from "../helpers/memory-r2";
+import { rpgjsPack } from "./course-fixtures";
 
 const fs = builtin<{ readFileSync(path: URL, encoding: string): string }>("node:fs");
 const dbs: SqliteD1[] = [];
 afterEach(() => { for (const db of dbs.splice(0)) db.sqlite.close(); });
 
-const demoPack = {
-  "course.json": JSON.stringify({
-    id: "storage", slug: "storage", title: "课程存储", langs: ["javascript"], entry: "start.txt",
-  }),
-  "start.txt": "say:导师:R2 主存储;end;",
-};
+const demoPack = rpgjsPack({ id: "storage", slug: "storage", title: "课程存储" });
 
 function fixture(r2?: MemoryR2) {
   const db = new SqliteD1();
@@ -59,7 +55,7 @@ describe("学习端课程 provider", () => {
     expect(await provider.list()).toEqual([]);
     expect(await provider.get("any")).toBeNull();
     expect(await provider.pack("any")).toBeNull();
-    expect(await provider.file("any", "start.txt")).toBeNull();
+    expect(await provider.file("any", "maps/map-demo.tmx")).toBeNull();
 
     const route = fs.readFileSync(new URL("../../src/routes/courses.ts", import.meta.url), "utf8");
     expect(route).toContain("getCourseProvider");
@@ -83,12 +79,12 @@ describe("课程包 R2 主存储与 D1 回读", () => {
 
     // 学习端路由当前固定返回空课程；这里直接验证底层存储契约仍可复用。
     expect(await readCoursePack(f.env, firstRow)).toEqual(demoPack);
-    expect((await readCoursePack(f.env, firstRow))["start.txt"]).toBe(demoPack["start.txt"]);
+    expect((await readCoursePack(f.env, firstRow))["maps/map-demo.tmx"]).toBe(demoPack["maps/map-demo.tmx"]);
     expect(r2.gets).toEqual([firstRow.pack_key, firstRow.pack_key]);
 
     const replacement = structuredClone(demoPack);
-    replacement["course.json"] = JSON.stringify({
-      id: "storage", slug: "storage", title: "课程存储 v2", langs: ["javascript"], entry: "start.txt",
+    replacement["project.json"] = JSON.stringify({
+      ...JSON.parse(demoPack["project.json"]!), id: "storage", slug: "storage", title: "课程存储 v2",
     });
     const second = await upload(f, admin, replacement);
     const secondRow = storedCourse(f);
@@ -164,8 +160,8 @@ describe("课程包 R2 主存储与 D1 回读", () => {
     await upload(f, admin);
     const firstRow = storedCourse(f);
     const replacement = structuredClone(demoPack);
-    replacement["course.json"] = JSON.stringify({
-      id: "storage", slug: "storage", title: "课程存储 v2", langs: ["javascript"], entry: "start.txt",
+    replacement["project.json"] = JSON.stringify({
+      ...JSON.parse(demoPack["project.json"]!), id: "storage", slug: "storage", title: "课程存储 v2",
     });
 
     r2.putError = new Error("R2 unavailable");
@@ -206,7 +202,7 @@ describe("课程包 R2 主存储与 D1 回读", () => {
     const admin = await setup(f);
     const makePack = (title: string) => ({
       ...demoPack,
-      "course.json": JSON.stringify({ id: "storage", slug: "storage", title, entry: "start.txt" }),
+      "project.json": JSON.stringify({ ...JSON.parse(demoPack["project.json"]!), id: "storage", slug: "storage", title }),
     });
     const responses = await Promise.all([
       f.call("/api/v1/admin/courses", { pack: makePack("并发 A") }, admin),
@@ -224,6 +220,33 @@ describe("课程包 R2 主存储与 D1 回读", () => {
     expect(r2.deletes).toHaveLength(r2.puts.length - 2);
     expect(r2.objects.get(row.pack_key)?.body).toBe(JSON.stringify(makePack(row.title)));
     expect(f.db.sqlite.prepare("SELECT COUNT(*) n FROM admin_audit_events").get()?.n).toBe(2);
+  });
+
+  it("0002 从已有 0001 数据迁移入口与指针，并保留 progress 外键", () => {
+    const db = new SqliteD1();
+    dbs.push(db);
+    db.sqlite.exec(fs.readFileSync(new URL("../../migrations/0001_init.sql", import.meta.url), "utf8"));
+    const now = "2026-11-28T00:00:00.000Z";
+    db.sqlite.prepare("INSERT INTO users (id, username, role, status, created_at) VALUES ('usr_admin','admin','admin','active',?)").run(now);
+    db.sqlite.prepare(`INSERT INTO courses
+      (id, slug, title, entry, pack_json, pack_key, bytes, sha256, created_by, created_at, updated_at)
+      VALUES ('crs_old','old','旧课程','start.txt',NULL,'courses/old/1.json',10,'hash','usr_admin',?,?)`).run(now, now);
+    db.sqlite.prepare("INSERT INTO progress (user_id, course_id, data_json, updated_at) VALUES ('usr_admin','crs_old','{}',?)").run(now);
+    db.sqlite.exec(fs.readFileSync(new URL("../../migrations/0002_editor_publish.sql", import.meta.url), "utf8"));
+    expect(db.sqlite.prepare("SELECT entry, current_version_id FROM courses WHERE id='crs_old'").get())
+      .toEqual({ entry: "project.json", current_version_id: null });
+    expect(db.sqlite.prepare("SELECT course_id FROM progress").get()?.course_id).toBe("crs_old");
+    expect(db.sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+
+  it("db/schema.sql 当前快照可直接应用并包含编辑器发布指针", () => {
+    const db = new SqliteD1();
+    dbs.push(db);
+    db.sqlite.exec(fs.readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8"));
+    const columns = db.sqlite.prepare("PRAGMA table_info(courses)").all();
+    expect(columns.some((column) => column.name === "current_version_id")).toBe(true);
+    expect(db.sqlite.prepare("SELECT name FROM sqlite_master WHERE name='course_one_published'").get()?.name).toBe("course_one_published");
+    expect(db.sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 
   it("0001 基线直接支持可空 pack_json 与 progress 外键", () => {

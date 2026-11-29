@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider, en, zh } from "@codequest/i18n";
 import { describe, expect, it } from "vitest";
 import App from "../../apps/editor/src/App";
+import { ThemeProvider } from "../../apps/editor/src/theme/ThemeProvider";
 import {
   DEFAULT_MAP_HEIGHT,
   DEFAULT_MAP_WIDTH,
@@ -278,7 +279,8 @@ describe("M6d Tiled JSON 导入/导出", () => {
 
 describe("M6d 编辑器界面与 i18n", () => {
   it("服务端渲染包含默认地图、四种 tile、三层切换和导入导出入口", () => {
-    const html = renderToStaticMarkup(createElement(I18nProvider, { initialLocale: "zh" }, createElement(App)));
+    const html = renderToStaticMarkup(createElement(I18nProvider, { initialLocale: "zh" },
+      createElement(ThemeProvider, { defaultTheme: "light" }, createElement(App))));
     expect(html).toContain('data-testid="map-canvas"');
     expect(html).toContain('width="640"');
     expect(html).toContain('height="480"');
@@ -291,7 +293,8 @@ describe("M6d 编辑器界面与 i18n", () => {
   });
 
   it("英文文案齐全，语言切换按钮只包含单个图标且保留菜单 ARIA", () => {
-    const html = renderToStaticMarkup(createElement(I18nProvider, { initialLocale: "en" }, createElement(App)));
+    const html = renderToStaticMarkup(createElement(I18nProvider, { initialLocale: "en" },
+      createElement(ThemeProvider, { defaultTheme: "light" }, createElement(App))));
     expect(html).toContain("Placeholder tileset");
     expect(html).toContain("Import JSON");
     const toggle = /<button[^>]*data-testid="language-switcher"[^>]*>([\s\S]*?)<\/button>/.exec(html)?.[1] ?? "";

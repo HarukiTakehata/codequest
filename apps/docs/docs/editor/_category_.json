@@ -1,0 +1,9 @@
+{
+  "label": "编辑器操作",
+  "position": 2,
+  "link": {
+    "type": "generated-index",
+    "title": "地图编辑器操作",
+    "description": "RPGJS 地图编辑器的九个常用主题。"
+  }
+}

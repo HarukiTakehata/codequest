@@ -7,11 +7,15 @@ import { ChangePasswordPage, ForbiddenPage, LoginPage } from "../../apps/admin/s
 import { AdminShell } from "../../apps/admin/src/components/AdminShell";
 import { BatchWizard } from "../../apps/admin/src/components/BatchWizard";
 import { ToastProvider } from "../../apps/admin/src/components/Toast";
+import { ThemeToggle } from "../../apps/admin/src/components/ThemeToggle";
+import { ThemeProvider } from "../../apps/admin/src/theme/ThemeProvider";
+import { applyTheme, isTheme, readSavedTheme, resolveTheme, saveTheme, THEME_STORAGE_KEY } from "../../apps/admin/src/theme/theme";
 import { AccountsPage } from "../../apps/admin/src/pages/AccountsPage";
 import { AuditPage } from "../../apps/admin/src/pages/AuditPage";
 import { BatchesPage } from "../../apps/admin/src/pages/BatchesPage";
 import { CoursesPage } from "../../apps/admin/src/pages/CoursesPage";
 import { OverviewPage } from "../../apps/admin/src/pages/OverviewPage";
+import { SettingsPage } from "../../apps/admin/src/pages/SettingsPage";
 import { useAsyncData } from "../../apps/admin/src/hooks/useAsyncData";
 import { auditActionLabel, auditTargetLabel, batchStatusLabel, formatDate, formatNumber, initials, safeExternalUrl } from "../../apps/admin/src/lib/format";
 import { routeFromPath } from "../../apps/admin/src/lib/router";
@@ -20,7 +24,7 @@ import { builtin } from "../helpers/sqlite-d1";
 
 const fs = builtin<{ readFileSync(path: URL, encoding: string): string }>("node:fs");
 const renderWithI18n = (element: ReactElement, locale: "zh" | "en" = "zh") => renderToStaticMarkup(
-  createElement(I18nProvider, { initialLocale: locale }, element),
+  createElement(I18nProvider, { initialLocale: locale }, createElement(ThemeProvider, { defaultTheme: "light" }, element)),
 );
 
 vi.mock("../../apps/admin/src/hooks/useAsyncData", async (importOriginal) => {
@@ -37,6 +41,19 @@ const teacherUser: AdminUser = {
 const studentUser: AdminUser = {
   id: "usr_student", username: "student", email: null, display_name: null, role: "student", must_change_password: false,
 };
+const settingsResponse = {
+  settings: {
+    instance_name: "共享教研空间", registration_enabled: false, maintenance_mode: false,
+    download_link_ttl_hours: 24, editor_url: "/editor/", learner_url: "",
+    smtp_host: "", smtp_port: 587, smtp_secure: "starttls" as const, smtp_user: "", smtp_from: "",
+  },
+  locks: {
+    instance_name: null, registration_enabled: null, maintenance_mode: null, download_link_ttl_hours: null,
+    editor_url: "EDITOR_URL", learner_url: null, smtp_host: "SMTP_HOST", smtp_port: null,
+    smtp_secure: null, smtp_user: null, smtp_password: null, smtp_from: null,
+  },
+  secrets: { smtpPasswordSet: true }, envNames: ["EDITOR_URL", "SMTP_HOST", "SMTP_PASS"],
+};
 
 describe("M6.1 管理面板前端", () => {
   it("登录页服务端渲染包含管理员入口与安全说明", () => {
@@ -51,7 +68,7 @@ describe("M6.1 管理面板前端", () => {
     expect(html).toContain('autoComplete="current-password"');
   });
 
-  it("临时密码会话可渲染改密页并显示当前账号", () => {
+  it("临时密码会话可渲染改密页、确认输入并显示当前账号", () => {
     const html = renderWithI18n(createElement(ChangePasswordPage, {
       user: {
         id: "usr_temporary", username: "temporary", email: null, display_name: null,
@@ -64,6 +81,11 @@ describe("M6.1 管理面板前端", () => {
     expect(html).not.toContain("null");
     expect(html).toContain('id="current-password"');
     expect(html).toContain('id="new-password"');
+    expect(html).toContain('id="confirm-password"');
+    expect(html).toContain("确认新密码");
+    const source = fs.readFileSync(new URL("../../apps/admin/src/components/Auth.tsx", import.meta.url), "utf8");
+    expect(source).toContain("validatePasswordChange(current, next, confirm)");
+    expect(source).toContain("new LocalizedError(validationKey)");
   });
 
   it("个人资料弹窗提供管理员自助改密表单", () => {
@@ -87,6 +109,40 @@ describe("M6.1 管理面板前端", () => {
     expect(validatePasswordChange("old-password-123", "new-password-123", "different-password")).toBe("admin.errors.passwordMismatch");
     expect(validatePasswordChange("same-password-123", "same-password-123", "same-password-123")).toBe("admin.errors.passwordSameAsCurrent");
     expect(validatePasswordChange("old-password-123", "new-password-123", "new-password-123")).toBeNull();
+  });
+
+  it("账号页当前用户行提供可发现的自助改密入口，本人不提供重置入口", () => {
+    const shared = {
+      status: "active" as const, must_change_password: false,
+      created_at: "2026-11-27T08:00:00.000Z", last_seen_at: null, password_updated_at: null,
+      batch_id: null, batch_filename: null,
+    };
+    const self: AdminAccount = { ...shared, ...adminUser, role: "admin" };
+    const other: AdminAccount = {
+      ...shared, id: "usr_second", username: "second", email: "second@example.test",
+      display_name: "Second", role: "admin",
+    };
+    vi.mocked(useAsyncData).mockReturnValueOnce({
+      data: { accounts: [self, other], total: 2, limit: 20, offset: 0 },
+      loading: false, error: null, reload: vi.fn(), updateData: vi.fn(),
+    } as never);
+    const html = renderWithI18n(createElement(ToastProvider, null,
+      createElement(AccountsPage, {
+        role: "admin", currentUserId: adminUser.id, onChangeOwnPassword: () => undefined,
+      }),
+    ));
+    expect(html).toContain("修改我的密码");
+    expect(html).toContain("self-password-action");
+    expect(html.match(/>重置密码</g)).toHaveLength(1);
+    expect(getTranslator("en")("accounts.changeMyPassword")).toBe("Change my password");
+    expect(getTranslator("zh")("admin.errors.cannotResetOwnPassword")).toContain("修改我的密码");
+    expect(getTranslator("en")("admin.errors.cannotResetOwnPassword")).toContain("Change my password");
+
+    const appSource = fs.readFileSync(new URL("../../apps/admin/src/App.tsx", import.meta.url), "utf8");
+    expect(appSource).toContain("onChangeOwnPassword={() => openProfile(true)}");
+    expect(appSource).toContain("focusPassword={profileFocusPassword}");
+    const profileSource = fs.readFileSync(new URL("../../apps/admin/src/components/ProfileDialog.tsx", import.meta.url), "utf8");
+    expect(profileSource).toContain("data-autofocus={focusPassword ? true : undefined}");
   });
 
   it("管理面板工作区显示真实实例名，配置加载时显示加载状态", () => {
@@ -160,6 +216,99 @@ describe("M6.1 管理面板前端", () => {
     expect(corrupted).not.toContain("?????");
   });
 
+  it("editor_url 缺失时仍渲染同源编辑器入口，显式非法值保留错误提示", () => {
+    const props = {
+      user: adminUser,
+      route: "overview" as const,
+      navigate: () => undefined,
+      onLogout: () => undefined,
+      loggingOut: false,
+      configError: null,
+      onReloadConfig: () => undefined,
+      children: null,
+      configLoading: false,
+    };
+    const fallback = renderWithI18n(createElement(AdminShell, {
+      ...props,
+      config: { instance_name: "CodeQuest", editor_url: null, learner_url: null, download_link_ttl_hours: 24 },
+    }));
+    expect(fallback).toMatch(/class="button button-outline button-small editor-link" href="\/editor\/"/);
+    expect(fallback).toMatch(/href="\/editor\/"[^>]*data-testid="sidebar-editor-link"/);
+    expect(fallback).toContain("打开编辑器");
+    expect(fallback).not.toContain("编辑器未配置");
+    expect(fallback).not.toContain("尚未配置 editor_url");
+
+    const explicit = renderWithI18n(createElement(AdminShell, {
+      ...props,
+      config: { instance_name: "CodeQuest", editor_url: "https://editor.example.test", learner_url: null, download_link_ttl_hours: 24 },
+    }));
+    expect(explicit).toContain('href="https://editor.example.test/"');
+    expect(fallback).not.toContain('href="https://editor.example.test/"');
+
+    const invalid = renderWithI18n(createElement(AdminShell, {
+      ...props,
+      config: { instance_name: "CodeQuest", editor_url: "javascript:alert(1)", learner_url: null, download_link_ttl_hours: 24 },
+    }));
+    expect(invalid).not.toContain('href="javascript:');
+    expect(invalid).toContain("editor_url 格式无效");
+    expect(invalid).toContain("已配置的 editor_url 不是有效的 HTTP(S) 地址");
+  });
+
+  it("概览集成面板在没有 editor_url 时显示已配置与打开按钮", () => {
+    vi.mocked(useAsyncData).mockReturnValueOnce({
+      data: {
+        accounts: { total: 0, active: 0, disabled: 0, password_change_required: 0 },
+        teachers: { total: 0, active: 0, disabled: 0, password_change_required: 0 },
+        courses: { total: 0, enabled: 0 },
+        batches: { pending: 0, downloaded: 0, expired: 0, revoked: 0 },
+        recent_batches: [], recent_audit: [],
+      },
+      loading: false,
+      error: null,
+      reload: vi.fn(),
+      updateData: vi.fn(),
+    } as never);
+    const html = renderWithI18n(createElement(OverviewPage, {
+      role: "admin",
+      config: { instance_name: "CodeQuest", editor_url: null, learner_url: null, download_link_ttl_hours: 24 },
+      configLoading: false,
+      configError: null,
+      onReloadConfig: () => undefined,
+      navigate: () => undefined,
+    }));
+    expect(html).toContain('href="/editor/"');
+    expect(html).toContain("打开编辑器");
+    expect(html).not.toContain("尚未配置 EDITOR_URL");
+    expect(html).not.toContain(">未配置<");
+  });
+
+  it("维护环境页显示 env 锁定、密码已设置且从不回显密钥", () => {
+    vi.mocked(useAsyncData).mockReturnValueOnce({
+      data: settingsResponse, loading: false, error: null, reload: vi.fn(), updateData: vi.fn(),
+    } as never);
+    const html = renderWithI18n(createElement(SettingsPage, { adminEmail: adminUser.email, onUpdated: () => undefined }));
+    expect(html).toContain("维护环境");
+    expect(html).toContain("来自环境变量 SMTP_HOST · 已锁定");
+    expect(html).toMatch(/<input[^>]*id="settings-smtp-host"[^>]*disabled=""/);
+    expect(html).toMatch(/<input[^>]*id="settings-editor-url"[^>]*disabled=""/);
+    expect(html).toMatch(/<input[^>]*type="password"[^>]*id="settings-smtp-password"[^>]*value=""/);
+    expect(html).toContain("已设置");
+    expect(html).toContain("留空保持当前密码");
+    expect(html).toContain("尚未接入请求拦截");
+    expect(html).not.toContain("stored-smtp-secret");
+  });
+
+  it("维护环境页主要文案支持英文", () => {
+    vi.mocked(useAsyncData).mockReturnValueOnce({
+      data: settingsResponse, loading: false, error: null, reload: vi.fn(), updateData: vi.fn(),
+    } as never);
+    const html = renderWithI18n(createElement(SettingsPage, { adminEmail: adminUser.email, onUpdated: () => undefined }), "en");
+    expect(html).toContain("Environment &amp; settings");
+    expect(html).toContain("From environment variable SMTP_HOST · Locked");
+    expect(html).toContain("Send test email");
+    expect(html).not.toContain("维护环境");
+  });
+
   it("教师工作台隐藏审计并显示当前角色，管理员保留审计入口", () => {
     const props = {
       route: "overview" as const,
@@ -176,11 +325,15 @@ describe("M6.1 管理面板前端", () => {
     expect(teacher).toContain("教师");
     expect(teacher).not.toContain('href="/audit"');
     expect(teacher).not.toContain("审计记录");
+    expect(teacher).not.toContain('href="/settings"');
+    expect(teacher).not.toContain("维护环境");
 
     const admin = renderWithI18n(createElement(AdminShell, { ...props, user: adminUser }));
     expect(admin).toContain("管理员");
     expect(admin).toContain('href="/audit"');
     expect(admin).toContain("审计记录");
+    expect(admin).toContain('href="/settings"');
+    expect(admin).toContain("维护环境");
   });
 
   it("禁止页区分学生与教师权限说明", () => {
@@ -362,7 +515,7 @@ describe("M6.1 管理面板前端", () => {
     const mainSource = fs.readFileSync(new URL("../../apps/admin/src/main.tsx", import.meta.url), "utf8");
     const apiSource = fs.readFileSync(new URL("../../apps/admin/src/api.ts", import.meta.url), "utf8");
     expect(mainSource).toContain('<I18nProvider defaultLocale="zh">');
-    expect(appSource).toContain("<AccountsPage role={user.role} currentUserId={user.id} />");
+    expect(appSource).toContain("<AccountsPage role={user.role} currentUserId={user.id} onChangeOwnPassword={() => openProfile(true)} />");
     expect(appSource).toContain("<ProfileDialog");
     expect(accountsSource).toContain('from "@codequest/i18n"');
     expect(accountsSource).toContain('t("role.admin")');
@@ -500,17 +653,23 @@ describe("M6.1 管理面板前端", () => {
     expect(routeFromPath("/admin/overview")).toBe("overview");
     expect(routeFromPath("/admin/accounts")).toBe("accounts");
     expect(routeFromPath("/admin/audit")).toBe("audit");
+    expect(routeFromPath("/settings")).toBe("settings");
+    expect(routeFromPath("/admin/settings")).toBe("settings");
+    expect(routeFromPath("/admin/settings/")).toBe("settings");
   });
 
-  it("外部编辑器链接只允许 HTTP(S)，拒绝脚本协议", () => {
+  it("编辑器链接允许同源相对路径与 HTTP(S)，拒绝脚本协议和外部协议相对地址", () => {
     expect(safeExternalUrl("https://editor.example.test")).toBe("https://editor.example.test/");
     expect(safeExternalUrl("http://localhost:3001")).toBe("http://localhost:3001/");
+    expect(safeExternalUrl("/editor/")).toBe("/editor/");
+    expect(safeExternalUrl("//evil.example/editor/")).toBeNull();
+    expect(safeExternalUrl("/\\evil.example/editor/")).toBeNull();
     expect(safeExternalUrl("javascript:alert(1)")).toBeNull();
     expect(safeExternalUrl("not a url")).toBeNull();
   });
 
   it("管理端不写浏览器存储、不注入原始 HTML，并发布安全响应头", () => {
-    const files = ["App.tsx", "api.ts", "components/BatchWizard.tsx", "components/Auth.tsx", "pages/AccountsPage.tsx"];
+    const files = ["App.tsx", "api.ts", "components/BatchWizard.tsx", "components/Auth.tsx", "pages/AccountsPage.tsx", "pages/SettingsPage.tsx"];
     for (const file of files) {
       const source = fs.readFileSync(new URL(`../../apps/admin/src/${file}`, import.meta.url), "utf8");
       expect(source).not.toMatch(/(?:localStorage|sessionStorage)\.setItem/);
@@ -521,6 +680,85 @@ describe("M6.1 管理面板前端", () => {
     expect(headers).toContain("Referrer-Policy: no-referrer");
     expect(headers).toContain("X-Frame-Options: DENY");
     expect(headers).toContain("Content-Security-Policy:");
+    expect(headers).toContain("script-src 'self'");
+    expect(headers).not.toContain("script-src 'self' 'unsafe-inline'");
+    expect(fs.readFileSync(new URL("../../src/index.ts", import.meta.url), "utf8"))
+      .toContain("script-src 'self'");
     expect(headers).toContain("Cache-Control: no-store");
+  });
+});
+
+describe("管理面板深色模式", () => {
+  it("主题存储键与系统偏好解析遵循显式选择优先", () => {
+    expect(THEME_STORAGE_KEY).toBe("codequest-theme");
+    expect(isTheme("dark")).toBe(true);
+    expect(isTheme("sepia")).toBe(false);
+    expect(resolveTheme(null, true)).toBe("dark");
+    expect(resolveTheme(null, false)).toBe("light");
+    expect(resolveTheme("light", true)).toBe("light");
+    expect(resolveTheme("dark", false)).toBe("dark");
+    const source = fs.readFileSync(new URL("../../apps/admin/src/theme/ThemeProvider.tsx", import.meta.url), "utf8");
+    expect(source).toContain('window.matchMedia?.("(prefers-color-scheme: dark)")');
+    expect(source).toContain("if (!isTheme(readSavedTheme())) setThemeState(media.matches ? \"dark\" : \"light\")");
+  });
+
+  it("applyTheme 在 html 上写入 data-theme 与 color-scheme", () => {
+    const root = { dataset: {} as Record<string, string | undefined>, style: { colorScheme: "" } };
+    applyTheme("dark", root);
+    expect(root.dataset.theme).toBe("dark");
+    expect(root.style.colorScheme).toBe("dark");
+    applyTheme("light", root);
+    expect(root.dataset.theme).toBe("light");
+    expect(root.style.colorScheme).toBe("light");
+    // 根路径指向 public/ 文件：Vite 识别为静态资源（不告警），嵌入构建自动改写 base；
+    // 保持经典脚本同步执行，主题在首帧前生效且 CSP 只需 script-src 'self'。
+    const html = fs.readFileSync(new URL("../../apps/admin/index.html", import.meta.url), "utf8");
+    expect(html).toContain('<script src="/theme-init.js"></script>');
+    expect(html).not.toContain('type="module" src="/theme-init.js"');
+    const editorHtml = fs.readFileSync(new URL("../../apps/editor/index.html", import.meta.url), "utf8");
+    expect(editorHtml).toContain('<script src="/theme-init.js"></script>');
+    expect(editorHtml).not.toContain('type="module" src="/theme-init.js"');
+    const init = fs.readFileSync(new URL("../../apps/admin/public/theme-init.js", import.meta.url), "utf8");
+    expect(init).toContain('localStorage.getItem("codequest-theme")');
+    expect(init).toContain("root.dataset.theme = mode");
+  });
+
+  it("显式切换持久化到 localStorage，系统变化前读取已保存值", () => {
+    const values = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => { values.set(key, value); },
+      },
+    });
+    try {
+      expect(readSavedTheme()).toBeNull();
+      saveTheme("dark");
+      expect(values.get(THEME_STORAGE_KEY)).toBe("dark");
+      expect(readSavedTheme()).toBe("dark");
+      expect(resolveTheme(readSavedTheme(), false)).toBe("dark");
+      saveTheme("light");
+      expect(readSavedTheme()).toBe("light");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("切换按钮按主题显示双语标签、图标与 aria-pressed", () => {
+    const light = renderWithI18n(createElement(ThemeToggle));
+    expect(light).toContain('data-testid="theme-toggle"');
+    expect(light).toContain('aria-pressed="false"');
+    expect(light).toContain('aria-label="切换到深色模式"');
+    expect(light).toContain("lucide-moon");
+
+    const dark = renderToStaticMarkup(
+      createElement(I18nProvider, { initialLocale: "en" },
+        createElement(ThemeProvider, { defaultTheme: "dark" }, createElement(ThemeToggle))),
+    );
+    expect(dark).toContain('aria-pressed="true"');
+    expect(dark).toContain('aria-label="Switch to light mode"');
+    expect(dark).toContain("lucide-sun");
+    expect(getTranslator("zh")("theme.switchToDark")).toBe("切换到深色模式");
+    expect(getTranslator("en")("theme.switchToLight")).toBe("Switch to light mode");
   });
 });

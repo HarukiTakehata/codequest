@@ -1,8 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, Braces, CheckCircle2, KeyRound, LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
 import { useI18n, type MessageKey } from "@codequest/i18n";
-import { api, errorMessage, requestIdOf, type AdminUser } from "../api";
+import { api, errorMessage, LocalizedError, requestIdOf, type AdminUser } from "../api";
 import { displayNameOf } from "../lib/display-name";
+import { MIN_ADMIN_PASSWORD_LENGTH, validatePasswordChange } from "../lib/password";
 import { Button } from "./ui";
 
 const roleMessageKeys: Record<AdminUser["role"], MessageKey> = {
@@ -86,11 +87,17 @@ export function ChangePasswordPage({ user, onDone }: { user: AdminUser; onDone: 
   const { t } = useI18n();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const validationKey = validatePasswordChange(current, next, confirm);
+    if (validationKey) {
+      setError(new LocalizedError(validationKey));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -101,6 +108,7 @@ export function ChangePasswordPage({ user, onDone }: { user: AdminUser; onDone: 
     } finally {
       setCurrent("");
       setNext("");
+      setConfirm("");
       setBusy(false);
     }
   };
@@ -117,7 +125,10 @@ export function ChangePasswordPage({ user, onDone }: { user: AdminUser; onDone: 
             <input id="current-password" className="field" type="password" value={current} onChange={(event) => setCurrent(event.target.value)} autoComplete="current-password" required disabled={busy} />
           </label>
           <label htmlFor="new-password">{t("password.next")}
-            <input id="new-password" className="field" type="password" value={next} onChange={(event) => setNext(event.target.value)} autoComplete="new-password" minLength={10} maxLength={200} required disabled={busy} />
+            <input id="new-password" className="field" type="password" value={next} onChange={(event) => { setNext(event.target.value); setError(null); }} autoComplete="new-password" minLength={MIN_ADMIN_PASSWORD_LENGTH} maxLength={200} required disabled={busy} />
+          </label>
+          <label htmlFor="confirm-password">{t("admin.profile.password.confirm")}
+            <input id="confirm-password" className="field" type="password" value={confirm} onChange={(event) => { setConfirm(event.target.value); setError(null); }} autoComplete="new-password" minLength={MIN_ADMIN_PASSWORD_LENGTH} maxLength={200} required disabled={busy} />
           </label>
           <p className="field-hint">{t("admin.auth.passwordHint")}</p>
           {error != null && <div className="form-message error" role="alert">{errorMessage(error, t)}</div>}

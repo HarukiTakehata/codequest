@@ -12,17 +12,20 @@ const { spawnSync } = builtin<{
   };
 }>("node:child_process");
 const fixtureRoot = new URL("../fixtures/rpgjs-script/", import.meta.url);
+const solutionRoot = new URL("../fixtures/rpgjs-script-solutions/", import.meta.url);
 const read = (path: string) => fs.readFileSync(new URL(path, fixtureRoot), "utf8");
+const readSolution = (name: string) => fs.readFileSync(new URL(name, solutionRoot), "utf8");
 const judge = JSON.parse(read("judges/j_script_move.json")) as Omit<JudgeScriptInput, "source"> & {
   id: string;
   kind: "script";
 };
-const reference = read("solutions/reference.rpgjs.txt");
+const reference = readSolution("reference.rpgjs.txt");
 
 function pack(): CoursePack {
   return {
-    "course.json": read("course.json"),
-    "start.txt": read("start.txt"),
+    "project.json": read("project.json"),
+    "maps/map-script.tmx": read("maps/map-script.tmx"),
+    "events/event-script.json": read("events/event-script.json"),
     "challenges/script_move.json": read("challenges/script_move.json"),
     "judges/j_script_move.json": read("judges/j_script_move.json"),
   };
@@ -30,7 +33,13 @@ function pack(): CoursePack {
 
 describe("RPGJS 脚本课程可复现验收", () => {
   it("挑战与 script judge 通过服务端 schema 和 CLI 校验", () => {
-    expect(validatePack(pack()).judges[0]).toMatchObject({ id: "j_script_move", kind: "script" });
+    const validated = validatePack(pack());
+    expect(validated.judges[0]).toMatchObject({ id: "j_script_move", kind: "script" });
+    expect(validated.meta.start).toMatchObject({ mapId: "map-script", spawn: { x: 1, y: 1 } });
+    const event = JSON.parse(read("events/event-script.json")) as {
+      blocks: Array<{ type: string; challengeId?: string }>;
+    };
+    expect(event.blocks.some((block) => block.type === "challenge" && block.challengeId === "script_move")).toBe(true);
     const cli = spawnSync(execPath, ["scripts/validate-course.mjs", fileURLToPath(fixtureRoot)], {
       encoding: "utf8", timeout: 10_000,
     });
@@ -50,7 +59,7 @@ describe("RPGJS 脚本课程可复现验收", () => {
   });
 
   it("SUBTLE_BAD 已扣 gold 且发出错误移动效果，失败后重放仍得到干净结果", async () => {
-    const failed = await judgeScript({ ...judge, source: read("solutions/subtle-bad.rpgjs.txt") });
+    const failed = await judgeScript({ ...judge, source: readSolution("subtle-bad.rpgjs.txt") });
     expect(failed.passed).toBe(false);
     expect(failed.results[0]?.failures.join(" ")).toContain("args.0.0.up=2 expected 4");
     expect(failed.results[0]?.result.state?.player.gold).toBe(5);
@@ -63,7 +72,7 @@ describe("RPGJS 脚本课程可复现验收", () => {
   });
 
   it("非法方向在宿主执行期拒绝，拼错 API 在编译期拒绝", async () => {
-    const illegal = await judgeScript({ ...judge, source: read("solutions/illegal-way.rpgjs.txt") });
+    const illegal = await judgeScript({ ...judge, source: readSolution("illegal-way.rpgjs.txt") });
     expect(illegal.ok).toBe(true);
     expect(illegal.passed).toBe(false);
     expect(illegal.results[0]?.result.error).toContain("bad way: diagonal");

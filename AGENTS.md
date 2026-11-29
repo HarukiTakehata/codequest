@@ -24,13 +24,15 @@ npm run dev                               # 构建学习端 + Wrangler：http://
 npm run dev:api                           # Worker API：http://localhost:8787
 npm run dev:web                           # 学习端 Vite：http://localhost:5173，代理 /api 与 /runtime
 npm run dev:admin                         # 管理面板：http://localhost:5174，代理 /api 到 8787
+npm run dev:docs                          # Docusaurus 文档热更新：http://localhost:3000/docs/
 ```
 
 ### 构建、测试与课程验收
 
 ```bash
 npm run typecheck
-npm run build                             # 学习端 + 管理面板 + /admin 嵌入产物 + c2w worker patch
+npm run build:docs                        # Docusaurus → apps/web/dist/docs（中文默认、英文第二语言）
+npm run build                             # 学习端 + 管理面板 + 编辑器 + Docusaurus + 构建校验
 npm test                                  # 判题、运行时、后端、剧情与前端守卫
 npm run validate:course
 npm run test:admin                        # 管理面板 Chromium 交互验收；可用 CHROMIUM_PATH 指定浏览器
@@ -69,12 +71,12 @@ ADMIN_SMOKE_ALLOW_WRITE=1 npm run smoke:admin
 
 脚本拒绝非本地 `ADMIN_API_URL`；不要把该写入开关用于远端或已有数据的数据库。
 
-发布基线说明：`migrations/` 仅保留 `0001_init.sql`，与 `db/schema.sql` 完全一致。已应用旧 `0001`–`0004` 的本地开发库需先执行 `npm run db:reset`，再应用新基线；新库直接执行 `npm run db:migrate`。
+发布基线说明：`migrations/0001_init.sql` 是不可变的初始化基线；`0002_editor_publish.sql` 起为按顺序应用的增量迁移，不回改已发布迁移。新库直接执行 `npm run db:migrate`；仅需重建本地开发库时使用 `npm run db:reset`。
 
 ## 边界与红线
 
 1. **不修改第三方技能/上游仓库**：RPGJS / CanvasEngine / PixiJS / container2wasm 等上游统一直接依赖，不 fork、不 patch `node_modules`；适配层写在主仓库。
-2. **RPGJS 是唯一课程引擎**：WebGAL/Terre、`start.txt` 剧本兼容层、PC 客户端、Docker 服务器版和 VPS 部署均已废除；课程格式使用 TMX/TSX + 事件/数据库 + `artifact.json`。
+2. **RPGJS 是 RPG 剧情课程唯一引擎**：WebGAL/Terre、`start.txt` 剧本兼容层、PC 客户端、Docker 服务器版和 VPS 部署均已废除；RPG 剧情课程格式使用 TMX/TSX + 事件/数据库 + `artifact.json`。**`classic` 按关课程（2026-11-29 用户批准的例外）是独立传统格式**，只有选关/对话/判题区，不含地图、事件或 Durable Object 房间，不初始化 RPGJS，也不引入第二套 RPG 引擎；与 RPGJS 包互斥，规则见设计书 §2.6 与 `docs/按关挑战课程设计.md`。
 3. **判题器是纯 TS 纯函数**：不引入浏览器/Node 专属 API，保证前端与 Worker 侧（防作弊回放）复用同一实现。
 4. **用户代码只在浏览器 Worker/WASM 沙箱执行**：任何把学生代码放到主线程或 Cloudflare 服务端执行的改动直接拒绝。
 5. **部署边界只允许 Cloudflare 与用户浏览器**：不得引入安装客户端、独立服务器、远程编辑器 SaaS 或运行时第三方热链。

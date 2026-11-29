@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "lic-demo-mentor",
+  "asset": "mentor",
+  "license": "CC0-1.0",
+  "author": "CodeQuest",
+  "source": "courses/demo/media/mentor.svg",
+  "evidence": "仓库内自制示例素材",
+  "registeredAt": "2026-11-28T00:00:00.000Z"
+}

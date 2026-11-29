@@ -1,0 +1,84 @@
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
+const docsRoot = join(repositoryRoot, "apps/docs");
+const guideIds = [
+  "start", "setup", "admin", "editor", "course-format", "classic", "learner", "free",
+  "container", "accounts", "assets", "faq", "limits",
+];
+const editorIds = ["new", "map", "tools", "collision", "events", "assets", "save", "publish", "preview"];
+
+function read(relativePath: string): string {
+  return readFileSync(join(docsRoot, relativePath), "utf8");
+}
+
+function readRepositoryFile(relativePath: string): string {
+  return readFileSync(join(repositoryRoot, relativePath), "utf8");
+}
+
+function markdownFiles(root: string): string[] {
+  return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(root, entry.name);
+    return entry.isDirectory() ? markdownFiles(path) : entry.name.endsWith(".md") ? [path] : [];
+  });
+}
+
+describe("独立 Docusaurus 文档站", () => {
+  it("中文指南覆盖旧十章、classic、课程包格式与素材，编辑器包含九个主题", () => {
+    expect(readdirSync(join(docsRoot, "docs/guide")).filter((name) => name.endsWith(".md")).sort())
+      .toEqual(guideIds.map((id) => `${id}.md`).sort());
+    expect(readdirSync(join(docsRoot, "docs/editor")).filter((name) => name.endsWith(".md")).sort())
+      .toEqual(editorIds.map((id) => `${id}.md`).sort());
+    expect(existsSync(join(docsRoot, "docs/index.md"))).toBe(true);
+  });
+
+  it("每个中英文页面都有 front matter 标题和正文", () => {
+    const zhFiles = markdownFiles(join(docsRoot, "docs"));
+    const enRoot = join(docsRoot, "i18n/en/docusaurus-plugin-content-docs/current");
+    const enFiles = markdownFiles(enRoot);
+    expect(enFiles).toHaveLength(zhFiles.length);
+    for (const file of [...zhFiles, ...enFiles]) {
+      const source = readFileSync(file, "utf8");
+      expect(source, file).toMatch(/^---\n/);
+      expect(source, file).toMatch(/\ntitle: .+\n/);
+      expect(source, file).toContain("\n---\n\n# ");
+      expect(source.trim().length, file).toBeGreaterThan(150);
+      expect(source, file).not.toMatch(/\/home\/|SECRET\s*=|token\s*=/i);
+    }
+  });
+
+  it("英文是第二语言且主要页面已翻译", () => {
+    expect(read("i18n/en/docusaurus-plugin-content-docs/current/guide/classic.md"))
+      .toContain("level selection, dialogue, and the judging workbench");
+    expect(read("i18n/en/docusaurus-plugin-content-docs/current/editor/map.md"))
+      .toContain("# Maps and layers");
+    expect(read("i18n/en/docusaurus-theme-classic/navbar.json")).toContain("User guide");
+    expect(read("docusaurus.config.ts")).toContain('defaultLocale: "zh-Hans"');
+    expect(read("docusaurus.config.ts")).toContain('locales: ["zh-Hans", "en"]');
+  });
+
+  it("站点使用 /docs/、静态输出、严格链接检查和本地搜索", () => {
+    const config = read("docusaurus.config.ts");
+    expect(config).toContain('baseUrl: "/docs/"');
+    expect(config).toContain('trailingSlash: true');
+    expect(config).toContain('onBrokenLinks: "throw"');
+    expect(config).toContain('routeBasePath: "/"');
+    expect(config).toContain('@easyops-cn/docusaurus-search-local');
+    expect(read("package.json")).toContain('docusaurus build --out-dir ../web/dist/docs');
+    expect(read("package.json")).toContain("package-docs.mjs");
+    expect(readRepositoryFile("scripts/package-docs.mjs")).toContain('/docs/* /docs/404/ 200');
+  });
+
+  it("学习端旧文档实现已删除，导航只保留静态站入口", () => {
+    for (const path of [
+      "apps/web/src/docs", "apps/web/src/components/DocsPage.tsx",
+      "apps/web/src/i18n/docs-en.ts", "apps/web/src/i18n/docs-zh.ts",
+    ]) expect(existsSync(join(repositoryRoot, path)), path).toBe(false);
+    expect(readRepositoryFile("apps/web/src/components/AppShell.tsx")).toContain('href="/docs/"');
+    expect(readRepositoryFile("apps/web/src/components/Screens.tsx")).toContain('href="/docs/"');
+    expect(readRepositoryFile("apps/web/src/router.ts")).not.toContain('name: "docs"');
+  });
+});

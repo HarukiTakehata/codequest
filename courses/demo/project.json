@@ -1,0 +1,40 @@
+{
+  "editorSchema": 1,
+  "id": "codequest-demo",
+  "slug": "demo",
+  "title": "CodeQuest 演示课程",
+  "summary": "RPGJS 地图、教师事件与五语言挑战的最小示例",
+  "langs": ["zh-CN", "en"],
+  "difficulty": "beginner",
+  "version": "0.1.0",
+  "engine": { "rpgjs": "5.x", "tiledmap": "5.0.3" },
+  "start": {
+    "mapId": "map-demo",
+    "spawn": { "x": 3, "y": 4 },
+    "spawnDirection": "down"
+  },
+  "maps": [
+    {
+      "id": "map-demo",
+      "name": "启程广场",
+      "file": "maps/map-demo.tmx",
+      "width": 20,
+      "height": 15,
+      "entrances": [{ "name": "from-town", "x": 18, "y": 7 }]
+    }
+  ],
+  "tilesets": [
+    {
+      "id": "ts-demo",
+      "name": "演示图块",
+      "file": "tilesets/ts-demo.tsx",
+      "tileWidth": 16,
+      "tileHeight": 16,
+      "imageMediaId": "tile"
+    }
+  ],
+  "variables": [{ "key": "quest.demo", "default": 0, "description": "示例课程进度" }],
+  "quests": [{ "id": "quest-demo", "name": "完成入门挑战", "steps": ["与导师对话", "完成挑战"] }],
+  "createdAt": "2026-11-28T00:00:00.000Z",
+  "updatedAt": "2026-11-28T00:00:00.000Z"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "j_cd_max_public",
+  "kind": "oi",
+  "cases": [
+    { "id": "t1", "name": "最大在末尾", "stdin": "1\n9\n4\n", "expected": "9\n", "mode": "eol" },
+    { "id": "t2", "name": "最大在开头", "stdin": "8\n-2\n3\n", "expected": "8\n", "mode": "eol" },
+    { "id": "t3", "name": "重复值", "stdin": "-5\n-5\n-8\n", "expected": "-5\n", "mode": "eol" }
+  ]
+}

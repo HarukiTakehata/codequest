@@ -30,6 +30,21 @@
 | Pyodide | MPL-2.0 | Python 运行时 |
 | Monaco Editor | MIT | 代码编辑器 |
 | React / Vite / Hono / zod / ulid | MIT | 前端与后端框架 |
+| driver.js 1.4.x | MIT | 学习端首次进入经典课程引导浮层（`apps/web/src/tour/`） |
+
+### 独立文档站（`apps/docs/`）
+
+| 组件 | 许可 | 用途 |
+|---|---|---|
+| Docusaurus 3.10.2（core、preset-classic、theme-classic、content-docs/pages/blog、sitemap 等官方包） | MIT | 生成 `/docs/` 双语静态站点 |
+| `@easyops-cn/docusaurus-search-local@0.55.3` | MIT | 构建时生成本地搜索索引，不依赖 Algolia 或外部搜索服务 |
+| Lunr / `@node-rs/jieba` / autocomplete.js / mark.js | MIT | 英文与中文分词、搜索建议和结果高亮 |
+| `lunr-languages` | MPL-1.1 | Lunr 语言分析器 |
+| webpack / Babel / MDX / Prism React Renderer | MIT | 客户端与服务端静态渲染、Markdown/MDX 与代码高亮 |
+| comlink | Apache-2.0 | 本地搜索 Worker 通信 |
+| React / React DOM | MIT | Docusaurus 页面渲染（与学习端共用许可类别） |
+
+这些组件通过 npm 安装并随构建产物分发，不修改其源码。Docusaurus 产物含首帧主题与 baseUrl 检查所需的内联脚本；`/docs/` 由 Static Assets 直接托管，不应用学习端/管理端 Worker 的 CSP。
 
 Java 进阶篇若后来采用 container2wasm JDK 镜像，按补充选型文档 §7 使用 Eclipse Temurin/Adoptium（MIT-style）JDK，并继续排除 CheerpJ。
 

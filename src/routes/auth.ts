@@ -6,6 +6,8 @@ import { parseBody } from "../lib/http";
 import { emailSchema, identifierSchema, identityConflict, usernameSchema } from "../lib/identity";
 import { newId } from "../lib/ids";
 import { instanceUserCount } from "../lib/instance-setup";
+import { resolveLearnerUrl, resolveRegistrationEnabled } from "../lib/config";
+import { readSettings } from "../lib/settings";
 import { hashPassword, validatePassword, verifyPassword } from "../lib/password";
 import {
   createSession, hashIp, readSession, recordAuthEvent, requestFingerprint,
@@ -37,18 +39,19 @@ async function authEvent(c: Parameters<typeof parseBody>[0], userId: string | nu
 }
 
 authRoutes.get("/auth/status", async (c) => {
-  const learnerUrl = c.env.LEARNER_URL?.trim();
+  const settings = await readSettings(c.get("db"));
+  const learnerUrl = resolveLearnerUrl(c.env, settings);
   return c.json({
     needs_bootstrap: (await instanceUserCount(c.get("db"))) === 0,
     setup_url: learnerUrl ? `${learnerUrl.replace(/\/+$/, "")}/setup` : "/setup",
     auth_mode: c.env.AUTH_MODE ?? "session",
-    registration_enabled: c.env.REGISTRATION_ENABLED === true || c.env.REGISTRATION_ENABLED === "true",
+    registration_enabled: resolveRegistrationEnabled(c.env, settings),
   });
 });
 
 /** 注册接口保留实现，默认关闭（v0.2：账号由教师/管理员批量发放）。 */
 authRoutes.post("/auth/register", async (c) => {
-  const enabled = c.env.REGISTRATION_ENABLED === true || c.env.REGISTRATION_ENABLED === "true";
+  const enabled = resolveRegistrationEnabled(c.env, await readSettings(c.get("db")));
   if (!enabled) throw new HttpError(403, "REGISTRATION_DISABLED", "注册未开放，请联系教师或管理员领取账号");
   const body = await parseBody(c, registerSchema);
   const passwordError = validatePassword(body.password);

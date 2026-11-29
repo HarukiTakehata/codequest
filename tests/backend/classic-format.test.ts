@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import { replayClassicDialogue } from "../../src/lib/classic/dialogue-runtime.ts";
+import { assertValidClassicPack, validateClassicPack } from "../../src/lib/classic/validate.ts";
+import { classicDemoPack, classicJson, putClassicJson } from "./classic-fixtures";
+
+function editJson(
+  pack: Record<string, string>, path: string, edit: (value: Record<string, unknown>) => void,
+): void {
+  const value = classicJson<Record<string, unknown>>(pack, path);
+  edit(value);
+  putClassicJson(pack, path, value);
+}
+
+function codes(pack: Record<string, string>): string[] {
+  return validateClassicPack(pack).issues.map((issue) => issue.code);
+}
+
+describe("classic 课程格式校验", () => {
+  it("接受四关示例并汇总隐藏用例", () => {
+    const result = validateClassicPack(classicDemoPack());
+    expect(result.ok).toBe(true);
+    expect(result.stats).toMatchObject({ levels: 4, dialogues: 3, challenges: 4, hiddenCases: 13 });
+  });
+
+  it("拒绝缺失关卡、重复顺序、未知字段和超长对话文本", () => {
+    const missing = classicDemoPack();
+    delete missing["classic/levels/l02_sum.json"];
+    expect(codes(missing)).toContain("CLASSIC_LEVEL_ORDER_INVALID");
+
+    const duplicate = classicDemoPack();
+    editJson(duplicate, "classic/course.json", (course) => {
+      (course.levelOrder as string[]).push("l01_hello");
+    });
+    expect(codes(duplicate)).toContain("CLASSIC_SCHEMA_INVALID");
+
+    const unknown = classicDemoPack();
+    editJson(unknown, "classic/levels/l01_hello.json", (level) => { level.passed = true; });
+    expect(codes(unknown)).toContain("CLASSIC_SCHEMA_INVALID");
+
+    const long = classicDemoPack();
+    editJson(long, "classic/dialogues/d01_intro.json", (dialogue) => {
+      ((dialogue.nodes as Array<Record<string, unknown>>)[0]!).text = "x".repeat(4001);
+    });
+    expect(codes(long)).toContain("CLASSIC_SCHEMA_INVALID");
+
+    const challenge = classicDemoPack();
+    editJson(challenge, "classic/levels/l01_hello.json", (level) => {
+      (level.challenge as Record<string, unknown>).challengeId = "missing";
+    });
+    expect(codes(challenge)).toContain("CHALLENGE_INVALID");
+  });
+
+  it("拒绝对话环、孤立节点、缺失引用和缺少无条件选项", () => {
+    const cycle = classicDemoPack();
+    editJson(cycle, "classic/dialogues/d01_intro.json", (dialogue) => {
+      ((dialogue.nodes as Array<Record<string, unknown>>)[3]!).next = "n2";
+    });
+    expect(codes(cycle)).toContain("CLASSIC_DIALOGUE_GRAPH_INVALID");
+
+    const isolated = classicDemoPack();
+    editJson(isolated, "classic/dialogues/d01_intro.json", (dialogue) => {
+      (dialogue.nodes as unknown[]).push({ id: "orphan", type: "line", text: "孤立", next: "n5" });
+    });
+    expect(codes(isolated)).toContain("CLASSIC_DIALOGUE_GRAPH_INVALID");
+
+    const broken = classicDemoPack();
+    editJson(broken, "classic/levels/l01_hello.json", (level) => {
+      (level.dialogue as Record<string, unknown>).introDialogueId = "missing";
+    });
+    expect(codes(broken)).toContain("CLASSIC_DIALOGUE_GRAPH_INVALID");
+
+    const conditional = classicDemoPack();
+    editJson(conditional, "classic/dialogues/d01_intro.json", (dialogue) => {
+      const choice = (dialogue.nodes as Array<{ type: string; options?: unknown[] }>).find((node) => node.type === "choice")!;
+      choice.options = [{ id: "only", text: "唯一", conditions: [{ kind: "var", key: "greeted", op: "eq", value: true }], next: "n4" }];
+    });
+    expect(codes(conditional)).toContain("CLASSIC_DIALOGUE_GRAPH_INVALID");
+  });
+
+  it("拒绝未知变量、无 levelPassed 的条件解锁和超深条件", () => {
+    const variable = classicDemoPack();
+    editJson(variable, "classic/dialogues/d01_intro.json", (dialogue) => {
+      const set = (dialogue.nodes as Array<Record<string, unknown>>).find((node) => node.type === "set")!;
+      (set.writes as Array<Record<string, unknown>>)[0]!.key = "missing";
+    });
+    expect(codes(variable)).toContain("CLASSIC_VARIABLE_INVALID");
+
+    const unlock = classicDemoPack();
+    editJson(unlock, "classic/levels/l04_fizzbuzz.json", (level) => {
+      (level.unlock as Record<string, unknown>).conditions = [{ kind: "var", key: "canCount", op: "eq", value: true }];
+    });
+    expect(codes(unlock)).toContain("CLASSIC_UNLOCK_INVALID");
+
+    const deep = classicDemoPack();
+    editJson(deep, "classic/levels/l04_fizzbuzz.json", (level) => {
+      let condition: unknown = { kind: "levelPassed", levelId: "l03_max" };
+      for (let index = 0; index < 8; index += 1) condition = { kind: "not", condition };
+      (level.unlock as Record<string, unknown>).conditions = [condition];
+    });
+    expect(codes(deep)).toContain("CLASSIC_VARIABLE_INVALID");
+  });
+
+  it("拒绝混装、遗留入口、judge 不配对和缺许可媒体", () => {
+    const mixed = { ...classicDemoPack(), "project.json": "{}" };
+    expect(codes(mixed)).toContain("MIXED_COURSE_KIND");
+    expect(codes({ ...classicDemoPack(), "course.json": "{}" })).toContain("LEGACY_FORMAT_REMOVED");
+
+    const mismatch = classicDemoPack();
+    editJson(mismatch, "sealed/judges/j_cd_hello.json", (judge) => {
+      ((judge.cases as Array<Record<string, unknown>>)[0]!).stdin = "different\n";
+    });
+    expect(codes(mismatch)).toContain("CLASSIC_JUDGE_MISMATCH");
+
+    const media = { ...classicDemoPack(), "media/mentor.svg": "<svg/>" };
+    expect(codes(media)).toContain("E_LICENSE_MISSING");
+  });
+
+  it("接受公开 OI judge 与 term/script，拒绝 explore", () => {
+    const publicJudge = classicDemoPack();
+    editJson(publicJudge, "challenges/ch_cd_hello.json", (challenge) => {
+      challenge.judge = "j_cd_hello_public";
+    });
+    editJson(publicJudge, "classic/levels/l01_hello.json", (level) => {
+      (level.challenge as Record<string, unknown>).publicJudgeId = "j_cd_hello_public";
+    });
+    expect(validateClassicPack(publicJudge).ok).toBe(true);
+
+    const script = classicDemoPack();
+    editJson(script, "classic/course.json", (course) => { (course.langs as string[]).push("shell"); });
+    editJson(script, "challenges/ch_cd_hello.json", (challenge) => {
+      challenge.lang = "shell"; challenge.mode = "term"; challenge.termMode = "script";
+    });
+    expect(validateClassicPack(script).ok).toBe(true);
+    editJson(script, "challenges/ch_cd_hello.json", (challenge) => { challenge.termMode = "explore"; });
+    expect(codes(script)).toContain("CHALLENGE_INVALID");
+  });
+});
+
+describe("classic 对话权威重放", () => {
+  it("按选项轨迹执行 set，并拒绝跳节点、伪造不可见选项和多余轨迹", () => {
+    const pack = assertValidClassicPack(classicDemoPack());
+    const intro = pack.dialogues.d01_intro!;
+    expect(replayClassicDialogue(intro, pack.course.variables, [{ nodeId: "n2", optionId: "explain" }], () => false).askedHint).toBe(true);
+    expect(() => replayClassicDialogue(intro, pack.course.variables, [], () => false)).toThrow(/选项轨迹/);
+    expect(() => replayClassicDialogue(intro, pack.course.variables, [{ nodeId: "n2", optionId: "missing" }], () => false)).toThrow(/未知选项/);
+
+    const outro = pack.dialogues.d_level_outro!;
+    const variables = { ...pack.course.variables, greeted: true, askedHint: true };
+    expect(() => replayClassicDialogue(outro, variables, [{ nodeId: "n3", optionId: "hint" }], () => true)).toThrow(/不可见/);
+    expect(() => replayClassicDialogue(intro, pack.course.variables, [
+      { nodeId: "n2", optionId: "ready" }, { nodeId: "n2", optionId: "ready" },
+    ], () => false)).toThrow(/多余/);
+  });
+});

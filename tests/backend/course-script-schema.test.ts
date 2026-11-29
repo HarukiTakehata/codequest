@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { validatePack, type CoursePack } from "../../src/lib/course";
+import { rpgjsPack } from "./course-fixtures";
 
 function packWithJudge(judge: unknown, challenge: Record<string, unknown> = {}): CoursePack {
   return {
-    "course.json": JSON.stringify({
-      id: "script-course", slug: "script-course", title: "脚本课程",
-      langs: ["javascript"], entry: "start.txt",
-    }),
-    "start.txt": "code:script_move;end;",
+    ...rpgjsPack({ id: "script-course", slug: "script-course", title: "脚本课程" }),
     "challenges/script_move.json": JSON.stringify({
       id: "script_move", title: "移动", description: "向上移动", lang: "javascript", mode: "code",
       template: "export function move() { game.player.move(\"up\", 4); }",

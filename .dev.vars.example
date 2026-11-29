@@ -9,6 +9,21 @@ ADMIN_URL=http://localhost:5174
 # ADMIN_URL=https://admin.example.com
 # 独立子域部署时设置父域 Cookie（例如 admin.example.com + editor.example.com）：
 # SESSION_COOKIE_DOMAIN=.example.com
-# 管理面板「打开编辑器 / 学员端」链接（生产部署必填）：
+# 管理面板「打开编辑器 / 学员端」链接。
+# EDITOR_URL 未设置时 /api/v1/admin/config 默认返回同源 /editor/（构建产物已内嵌编辑器）；
+# 仅在编辑器独立部署到另一个域名时才需要显式配置：
 # EDITOR_URL=https://editor.example.com
 # LEARNER_URL=https://learn.example.com
+# 可选部署覆盖；设置后管理端对应字段只读锁定，环境变量优先于 D1。
+# INSTANCE_NAME=CodeQuest
+# DOWNLOAD_LINK_TTL_HOURS=24
+# 忘记密码 SMTP（Workers sockets 直连）。生产使用 465/587；Cloudflare 封禁出站 25。
+# SMTP_SECURE=tls 用于 465 隐式 TLS；starttls 用于 587；none 仅限显式本地中继。
+# SMTP_PASS 是密钥，不要提交真实值；USER/PASS 要么都填，要么都留空。
+# SMTP_HOST=smtp.example.com
+# SMTP_PORT=587
+# SMTP_SECURE=starttls
+# SMTP_USER=no-reply@example.com
+# SMTP_PASS=replace-with-smtp-secret
+# SMTP_FROM=CodeQuest <no-reply@example.com>
+# 未完整配置 SMTP 时，忘记密码仍返回 {ok:true}，但不生成 reset token。

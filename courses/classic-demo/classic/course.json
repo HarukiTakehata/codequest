@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "courseKind": "classic",
+  "id": "classic-demo",
+  "slug": "classic-demo",
+  "title": "第一行代码：JavaScript 四关挑战",
+  "summary": "从输出一行文字，到处理输入、比较数值和编写循环。",
+  "langs": ["javascript"],
+  "difficulty": "beginner",
+  "version": "1.0.0",
+  "chapters": [
+    { "id": "ch_basics", "title": "基础语法", "summary": "输出、输入、条件与循环" }
+  ],
+  "levelOrder": ["l01_hello", "l02_sum", "l03_max", "l04_fizzbuzz"],
+  "variables": {
+    "greeted": false,
+    "canCount": false,
+    "askedHint": false,
+    "courseComplete": false
+  },
+  "createdAt": "2026-11-29T00:00:00.000Z",
+  "updatedAt": "2026-11-29T00:00:00.000Z"
+}

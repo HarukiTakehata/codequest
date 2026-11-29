@@ -14,6 +14,7 @@ import { BatchesPage } from "./pages/BatchesPage";
 import { AccountsPage } from "./pages/AccountsPage";
 import { CoursesPage } from "./pages/CoursesPage";
 import { AuditPage } from "./pages/AuditPage";
+import { SettingsPage } from "./pages/SettingsPage";
 
 type AuthView = "loading" | "login" | "password" | "forbidden" | "error" | "ready";
 
@@ -23,6 +24,7 @@ const routeTitleKeys: Record<string, MessageKey> = {
   accounts: "admin.nav.accounts",
   courses: "admin.nav.courses",
   audit: "admin.nav.audit",
+  settings: "admin.nav.settings",
   notfound: "admin.nav.notfound",
 };
 
@@ -38,7 +40,13 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profileFocusPassword, setProfileFocusPassword] = useState(false);
   const authRequest = useRef(0);
+
+  const openProfile = (focusPassword = false) => {
+    setProfileFocusPassword(focusPassword);
+    setProfileOpen(true);
+  };
 
   const acceptUser = useCallback((nextUser: AdminUser) => {
     setUser(nextUser);
@@ -54,7 +62,7 @@ export default function App() {
     }
     setAuthView("ready");
     const requestedRoute = routeRef.current === "notfound" ? "overview" : routeRef.current;
-    const destination = nextUser.role === "teacher" && requestedRoute === "audit" ? "overview" : requestedRoute;
+    const destination = nextUser.role === "teacher" && (requestedRoute === "audit" || requestedRoute === "settings") ? "overview" : requestedRoute;
     navigate(destination, true);
   }, [navigate]);
 
@@ -101,7 +109,7 @@ export default function App() {
   useEffect(() => { void checkSession(); }, [checkSession]);
 
   useEffect(() => {
-    if (authView === "ready" && user?.role === "teacher" && route === "audit") {
+    if (authView === "ready" && user?.role === "teacher" && (route === "audit" || route === "settings")) {
       navigate("overview", true);
     }
   }, [authView, navigate, route, user?.role]);
@@ -153,6 +161,7 @@ export default function App() {
 
   const passwordChanged = () => {
     setProfileOpen(false);
+    setProfileFocusPassword(false);
     setUser(null);
     setAuthView("login");
     setAuthNotice(t("admin.auth.passwordChanged"));
@@ -167,14 +176,14 @@ export default function App() {
   if (authView === "password" && user) return <ChangePasswordPage user={user} onDone={passwordChanged} />;
   if (authView === "forbidden" && user) return <ForbiddenPage user={user} onLogout={() => void logout()} loggingOut={loggingOut} />;
   if (authView !== "ready" || !user) return null;
-  const shellRoute = user.role === "teacher" && route === "audit" ? "overview" : route;
+  const shellRoute = user.role === "teacher" && (route === "audit" || route === "settings") ? "overview" : route;
 
   return (
     <AdminShell
       user={user}
       route={shellRoute}
       navigate={navigate}
-      onProfile={() => setProfileOpen(true)}
+      onProfile={() => openProfile()}
       onLogout={() => void logout()}
       loggingOut={loggingOut}
       config={config.data}
@@ -185,6 +194,7 @@ export default function App() {
       {profileOpen && (
         <ProfileDialog
           user={user}
+          focusPassword={profileFocusPassword}
           onClose={() => setProfileOpen(false)}
           onUpdated={(nextUser) => setUser(nextUser)}
           onPasswordChanged={passwordChanged}
@@ -193,9 +203,10 @@ export default function App() {
       <a className="skip-link" href="#main-content">{t("admin.auth.skipToContent")}</a>
       {shellRoute === "overview" && <OverviewPage role={user.role} config={config.data} configLoading={config.loading} configError={config.error} onReloadConfig={config.reload} navigate={navigate} />}
       {shellRoute === "batches" && <BatchesPage role={user.role} ttlHours={config.data?.download_link_ttl_hours ?? 24} />}
-      {shellRoute === "accounts" && <AccountsPage role={user.role} currentUserId={user.id} />}
+      {shellRoute === "accounts" && <AccountsPage role={user.role} currentUserId={user.id} onChangeOwnPassword={() => openProfile(true)} />}
       {shellRoute === "courses" && <CoursesPage />}
       {shellRoute === "audit" && <AuditPage />}
+      {shellRoute === "settings" && user.role === "admin" && <SettingsPage adminEmail={user.email} onUpdated={config.reload} />}
       {shellRoute === "notfound" && (
         <section className="not-found panel" role="alert">
           <p className="eyebrow">{t("admin.auth.notFoundEyebrow")}</p><h1>{t("admin.auth.notFoundTitle")}</h1><p>{t("admin.auth.notFoundDescription")}</p>

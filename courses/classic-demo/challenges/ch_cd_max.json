@@ -1,0 +1,14 @@
+{
+  "id": "ch_cd_max",
+  "title": "三个数的最大值",
+  "description": "**目标**：读取三个整数，输出其中最大的一个。\n\n请使用条件比较，负数、重复值和不同输入顺序都要正确。",
+  "lang": "javascript",
+  "mode": "code",
+  "template": "const a = Number(readline());\nconst b = Number(readline());\nconst c = Number(readline());\n// TODO: 用条件比较输出最大值\nconsole.log(\"TODO\");\n",
+  "judge": "j_cd_max",
+  "goals": [
+    { "id": "g_if", "text": "使用条件比较", "check": { "kind": "source-regex", "pattern": "if\\s*\\(" } },
+    { "id": "g_judge", "text": "通过全部测试点", "check": { "kind": "testcase", "all": true } }
+  ],
+  "requireAllGoals": false
+}

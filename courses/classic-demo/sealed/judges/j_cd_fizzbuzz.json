@@ -1,0 +1,15 @@
+{
+  "id": "j_cd_fizzbuzz",
+  "kind": "oi",
+  "sealed": true,
+  "cases": [
+    { "id": "t1", "name": "密封 n=1", "stdin": "1\n", "expected": "1\n", "mode": "eol", "weight": 1 },
+    { "id": "t2", "name": "密封 n=3", "stdin": "3\n", "expected": "1\n2\nFizz\n", "mode": "eol", "weight": 1 },
+    { "id": "t3", "name": "密封 n=5", "stdin": "5\n", "expected": "1\n2\nFizz\n4\nBuzz\n", "mode": "eol", "weight": 1 },
+    {
+      "id": "t4", "name": "密封 n=15", "stdin": "15\n",
+      "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n",
+      "mode": "eol", "weight": 2
+    }
+  ]
+}

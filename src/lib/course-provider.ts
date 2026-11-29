@@ -14,6 +14,7 @@ export interface CourseSummary {
   langs: string[];
   difficulty: string;
   version: number;
+  kind: "rpgjs" | "classic";
 }
 
 export interface CourseFile {

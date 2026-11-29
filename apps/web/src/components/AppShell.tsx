@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from "react";
-import { Code2, LogOut, ShieldCheck } from "lucide-react";
+import { BookOpen, Code2, LogOut, Map as MapIcon, ShieldCheck } from "lucide-react";
 import type { User } from "../api";
 import { displayNameOf } from "../display-name";
 import { useI18n } from "../i18n/I18nProvider";
@@ -10,6 +10,7 @@ interface AppShellProps extends PropsWithChildren {
   appName?: string;
   user?: User | null;
   adminUrl?: string | null;
+  editorUrl?: string | null;
   homeHref?: string;
   onProfile?: () => void;
   onLogout?: () => void;
@@ -17,13 +18,13 @@ interface AppShellProps extends PropsWithChildren {
 
 const RELATIVE_URL_BASE = "https://codequest.invalid";
 
-function safeAdminUrl(value: string | null | undefined): string | null {
+function safeSameOriginUrl(value: string | null | undefined): string | null {
   const candidate = value?.trim();
   if (!candidate) return null;
   try {
     if (candidate.startsWith("/")) {
       const parsed = new URL(candidate, RELATIVE_URL_BASE);
-      return parsed.origin === RELATIVE_URL_BASE ? candidate : null;
+      return parsed.origin === RELATIVE_URL_BASE ? `${parsed.pathname}${parsed.search}${parsed.hash}` : null;
     }
     const parsed = new URL(candidate);
     return parsed.protocol === "http:" || parsed.protocol === "https:" ? candidate : null;
@@ -32,13 +33,14 @@ function safeAdminUrl(value: string | null | undefined): string | null {
   }
 }
 
-export function AppShell({ children, appName = "CodeQuest", user, adminUrl, homeHref, onProfile, onLogout }: AppShellProps) {
+export function AppShell({ children, appName = "CodeQuest", user, adminUrl, editorUrl = "/editor/", homeHref, onProfile, onLogout }: AppShellProps) {
   const { t } = useI18n();
   const accountName = displayNameOf(user);
   const initial = accountName.trim().charAt(0).toUpperCase() || "CQ";
   const roleLabel = user ? t(`role.${user.role}`) : "";
   const canManage = user?.role === "teacher" || user?.role === "admin";
-  const adminHref = canManage ? safeAdminUrl(adminUrl) : null;
+  const adminHref = canManage ? safeSameOriginUrl(adminUrl) : null;
+  const editorLink = canManage ? safeSameOriginUrl(editorUrl) : null;
   const brand = <>
     <span className="brand-mark"><Code2 size={21} strokeWidth={2.2} aria-hidden="true" /></span>
     <span className="brand-copy">
@@ -78,6 +80,16 @@ export function AppShell({ children, appName = "CodeQuest", user, adminUrl, home
                 <span className="admin-workspace-label">{t("nav.adminWorkspace")}</span>
               </a>
             )}
+            {editorLink && (
+              <a className="map-editor-link" href={editorLink} target="_blank" rel="noreferrer" aria-label={t("nav.mapEditor")}>
+                <MapIcon size={17} aria-hidden="true" />
+                <span className="admin-workspace-label">{t("nav.mapEditor")}</span>
+              </a>
+            )}
+            <a className="docs-workspace-link" href="/docs/" aria-label={t("nav.docs")}>
+              <BookOpen size={17} aria-hidden="true" />
+              <span className="docs-workspace-label">{t("nav.docs")}</span>
+            </a>
             <LanguageSwitcher />
             <ThemeToggle />
             {user && onLogout && (

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "d01_intro",
+  "title": "第一关开场",
+  "startNodeId": "n1",
+  "speakers": [{ "id": "mentor", "name": "导师" }],
+  "typewriter": { "enabled": true, "charsPerSecond": 30, "autoAdvanceMs": 0 },
+  "nodes": [
+    { "id": "n1", "type": "line", "speakerId": "mentor", "text": "程序也可以和人说话。先从一行输出开始。", "next": "n2" },
+    {
+      "id": "n2", "type": "choice", "speakerId": "mentor", "prompt": "准备好了吗？",
+      "options": [
+        { "id": "ready", "text": "直接挑战", "next": "n4" },
+        { "id": "explain", "text": "先解释 stdout", "next": "n3" }
+      ]
+    },
+    { "id": "n3", "type": "set", "writes": [{ "key": "askedHint", "op": "set", "value": true }], "next": "n4" },
+    { "id": "n4", "type": "line", "speakerId": "mentor", "text": "console.log 会把内容写到标准输出，也就是判题读取的 stdout。", "next": "n5" },
+    { "id": "n5", "type": "end" }
+  ]
+}

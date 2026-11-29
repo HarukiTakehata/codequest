@@ -168,8 +168,20 @@ assert.equal(tempLoginEnabled.status, 200);
 assert.equal((await json(tempLoginEnabled)).must_change_password, true);
 
 const pack = {
-  "course.json": JSON.stringify({ id: "smoke", slug: "smoke", title: "真实 D1 烟测课程", langs: ["javascript"], entry: "start.txt" }),
-  "start.txt": "say:导师:真实 Worker 验收;end;",
+  "project.json": JSON.stringify({
+    editorSchema: 1, id: "smoke", slug: "smoke", title: "真实 D1 烟测课程", summary: "",
+    langs: ["zh-CN"], difficulty: "beginner", version: "0.1.0",
+    engine: { rpgjs: "5.x", tiledmap: "5.0.3" },
+    start: { mapId: "map-smoke", spawn: { x: 1, y: 1 }, spawnDirection: "down" },
+    maps: [{ id: "map-smoke", name: "烟测地图", file: "maps/map-smoke.tmx", width: 5, height: 5 }],
+    tilesets: [],
+    createdAt: "2026-11-28T00:00:00.000Z", updatedAt: "2026-11-28T00:00:00.000Z",
+  }),
+  "maps/map-smoke.tmx": `<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" orientation="orthogonal" width="5" height="5" tilewidth="16" tileheight="16">
+ <layer id="1" name="ground" width="5" height="5"><data encoding="csv">${Array(25).fill(0).join(",")}</data></layer>
+</map>
+`,
 };
 const uploaded = await call("/api/v1/admin/courses", { method: "POST", body: { pack }, cookie: admin });
 assert.equal(uploaded.status, 201);

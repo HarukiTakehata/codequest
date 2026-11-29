@@ -36,6 +36,7 @@ const errorMessageKeys: Record<string, MessageKey> = {
   UNAUTHENTICATED: "errors.unauthenticated",
   FORBIDDEN: "errors.forbidden",
   INVALID_PACK: "errors.invalidPack",
+  LEGACY_FORMAT_REMOVED: "coursePack.legacyRemoved",
   COURSE_NOT_FOUND: "errors.courseNotFound",
   INVALID_LANG: "errors.invalidLang",
   NETWORK_ERROR: "errors.network",
@@ -50,6 +51,14 @@ const errorMessageKeys: Record<string, MessageKey> = {
   BATCH_NOT_PENDING: "admin.errors.batchNotPending",
   CANNOT_RESET_OWN_PASSWORD: "admin.errors.cannotResetOwnPassword",
   PASSWORD_CHANGE_REQUIRED: "admin.errors.passwordChangeRequired",
+  ADMIN_EMAIL_REQUIRED: "settings.errors.adminEmailRequired",
+  SMTP_CONFIGURATION: "settings.errors.smtpConfiguration",
+  SMTP_CONNECTION: "settings.errors.smtpConnection",
+  SMTP_TIMEOUT: "settings.errors.smtpTimeout",
+  SMTP_AUTHENTICATION: "settings.errors.smtpAuthentication",
+  SMTP_RECIPIENT_REJECTED: "settings.errors.smtpRecipient",
+  SMTP_STARTTLS: "settings.errors.smtpStarttls",
+  SMTP_PROTOCOL: "settings.errors.smtpProtocol",
 };
 
 const statusMessageKeys: Record<number, MessageKey> = {
@@ -125,6 +134,28 @@ export interface AdminConfig {
   editor_url: string | null;
   learner_url: string | null;
   download_link_ttl_hours: number;
+}
+
+export interface AdminSettings {
+  instance_name: string;
+  registration_enabled: boolean;
+  maintenance_mode: boolean;
+  download_link_ttl_hours: number;
+  editor_url: string;
+  learner_url: string;
+  smtp_host: string;
+  smtp_port: number;
+  smtp_secure: "tls" | "starttls" | "none";
+  smtp_user: string;
+  smtp_from: string;
+}
+export type SettingsField = keyof AdminSettings | "smtp_password";
+export type SettingsPatch = Partial<AdminSettings> & { smtp_password?: string };
+export interface AdminSettingsResponse {
+  settings: AdminSettings;
+  locks: Record<SettingsField, string | null>;
+  secrets: { smtpPasswordSet: boolean };
+  envNames: string[];
 }
 
 export interface IssuedBatch {
@@ -260,6 +291,11 @@ export const api = {
   }),
 
   config: () => request<AdminConfig>(`${admin}/config`),
+  settings: () => request<AdminSettingsResponse>(`${admin}/settings`),
+  saveSettings: (patch: SettingsPatch) => request<AdminSettingsResponse>(`${admin}/settings`, {
+    method: "PUT", body: JSON.stringify(patch),
+  }),
+  testMail: () => request<{ ok: true }>(`${admin}/settings/test-mail`, { method: "POST" }),
   overview: () => request<AdminOverview>(`${admin}/overview`),
 
   previewBatch: (csv: string, filename?: string, role: AccountRole = "student") => request<BatchPreview>(`${admin}/accounts/batch/preview`, {

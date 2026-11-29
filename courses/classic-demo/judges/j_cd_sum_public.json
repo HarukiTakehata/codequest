@@ -1,0 +1,10 @@
+{
+  "id": "j_cd_sum_public",
+  "kind": "oi",
+  "cases": [
+    { "id": "t1", "name": "正数", "stdin": "2\n3\n", "expected": "5\n", "mode": "eol" },
+    { "id": "t2", "name": "大数", "stdin": "10\n20\n", "expected": "30\n", "mode": "eol" },
+    { "id": "t3", "name": "负数与零", "stdin": "-1\n1\n", "expected": "0\n", "mode": "eol" },
+    { "id": "t4", "name": "两个零", "stdin": "0\n0\n", "expected": "0\n", "mode": "eol" }
+  ]
+}

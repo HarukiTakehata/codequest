@@ -63,4 +63,14 @@ describe("深色模式", () => {
     expect(html).toContain("document.documentElement.classList.toggle");
     expect(html.indexOf("localStorage.getItem")).toBeLessThan(html.indexOf("/src/main.tsx"));
   });
+
+  it("品牌链接与 strong/small tagline 都不继承锚点下划线", () => {
+    const styles = read("apps/web/src/styles.css");
+    for (const selector of [".brand", ".brand-copy", ".brand-copy strong", ".brand-copy small"]) {
+      expect(styles, selector).toMatch(new RegExp(`${selector.replace(".", "\\.")} \\{[^}]*text-decoration: none;`));
+    }
+    expect(styles).toContain(".brand:hover, .brand:focus-visible { text-decoration: none; }");
+    expect(read("apps/web/src/components/AppShell.tsx")).toContain('<a className="brand"');
+    expect(read("apps/admin/src/styles.css")).toMatch(/\.auth-brand \{[^}]*text-decoration: none;/);
+  });
 });

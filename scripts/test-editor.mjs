@@ -92,6 +92,25 @@ try {
   await page.waitForFunction(() => document.title === "CodeQuest · RPGJS 地图编辑器");
   assert.equal(await canvas.getAttribute("width"), "640");
   assert.equal(await canvas.getAttribute("height"), "480");
+  const mediaIndex = JSON.parse(await readFile(resolve(dist, "editor/assets/media-index.json"), "utf8"));
+
+  async function assertDocsHelp(testId, path) {
+    const link = page.getByTestId(testId).first();
+    await link.waitFor({ state: "visible" });
+    assert.equal(await link.evaluate((node) => node.tagName), "A");
+    assert.equal(await link.getAttribute("href"), path);
+    assert.equal(await link.getAttribute("target"), "_blank");
+    assert.match(await link.getAttribute("rel") ?? "", /\bnoreferrer\b/);
+    const labelled = `${await link.getAttribute("aria-label") ?? ""} ${await link.getAttribute("title") ?? ""}`;
+    assert.match(labelled, /使用文档|User guide/);
+  }
+
+  for (const [testId, path] of [
+    ["help-editor", "/docs/guide/editor"], ["help-editor-map", "/docs/editor/map"],
+    ["help-editor-collision", "/docs/editor/collision"], ["help-editor-tools", "/docs/editor/tools"],
+    ["help-editor-save", "/docs/editor/save"],
+  ]) await assertDocsHelp(testId, path);
+  console.log("PASS 编辑器公共帮助入口：Docusaurus 深链接新标签打开");
 
   async function clickCell(x, y) {
     const box = await canvas.boundingBox();
@@ -109,6 +128,131 @@ try {
     return JSON.parse(await readFile(path, "utf8"));
   }
 
+  async function canvasMatches(width, height) {
+    await page.waitForFunction(([w, h]) => {
+      const node = document.querySelector('[data-testid="map-canvas"]');
+      return node?.width === w * 32 && node?.height === h * 32;
+    }, [width, height]);
+  }
+
+  async function applyInspectorSize(width, height, { confirm = true } = {}) {
+    await page.getByTestId("map-map-001").click();
+    await page.locator("#map-width").fill(String(width));
+    await page.locator("#map-height").fill(String(height));
+    await page.locator(".inspector form").getByRole("button", { name: "应用" }).click();
+    await page.waitForFunction(([w, h]) => {
+      const node = document.querySelector('[data-testid="map-canvas"]');
+      return Boolean(document.querySelector('[data-testid="resize-confirm-dialog"]'))
+        || (node?.width === w * 32 && node?.height === h * 32);
+    }, [width, height]);
+    const dialog = page.getByTestId("resize-confirm-dialog");
+    if (await dialog.isVisible()) {
+      if (!confirm) {
+        await page.getByTestId("resize-cancel").click();
+        await dialog.waitFor({ state: "detached" });
+        return false;
+      }
+      await page.getByTestId("resize-confirm").click();
+      await dialog.waitFor({ state: "detached" });
+    }
+    await canvasMatches(width, height);
+    return true;
+  }
+
+  // One preview = one tile: every imported palette swatch must be an <img> in a
+  // fixed 36×36 box, with no sheet background that could leak a neighbouring tile.
+  async function assertPalettePreviews(label) {
+    await page.waitForFunction(() => {
+      const images = [...document.querySelectorAll('[data-testid="palette-tile"] .tile-swatch')];
+      return images.length > 1 && images.every((img) => img.tagName === "IMG" && img.complete && img.naturalWidth > 0);
+    });
+    const swatches = await page.locator('[data-testid="palette-tile"]').evaluateAll((nodes) => nodes.map((node) => {
+      const frame = node.querySelector(".tile-swatch-frame");
+      const swatch = frame?.querySelector(".tile-swatch");
+      const rect = swatch?.getBoundingClientRect();
+      const style = swatch ? getComputedStyle(swatch) : null;
+      return {
+        isImg: swatch?.tagName === "IMG",
+        width: rect?.width ?? 0, height: rect?.height ?? 0,
+        backgroundImage: style?.backgroundImage ?? "",
+        fit: style?.objectFit ?? "", rendering: style?.imageRendering ?? "",
+        natural: swatch?.tagName === "IMG" ? [swatch.naturalWidth, swatch.naturalHeight] : [0, 0],
+        src: swatch?.tagName === "IMG" ? swatch.getAttribute("src") : null,
+      };
+    }));
+    assert(swatches.length > 1, `${label}: palette must contain many tiles`);
+    for (const [index, swatch] of swatches.entries()) {
+      assert(swatch.isImg, `${label}: swatch #${index} must be an <img>, not a background crop`);
+      assert(Math.abs(swatch.width - 36) <= 0.5 && Math.abs(swatch.height - 36) <= 0.5,
+        `${label}: swatch #${index} must be 36×36, got ${swatch.width}×${swatch.height}`);
+      assert.equal(swatch.backgroundImage, "none", `${label}: swatch #${index} must not clip the sheet`);
+      assert.equal(swatch.fit, "contain", `${label}: swatch #${index} object-fit`);
+      assert.equal(swatch.rendering, "pixelated", `${label}: swatch #${index} image-rendering`);
+      assert([8, 16, 32].includes(swatch.natural[0]) && [8, 16, 32].includes(swatch.natural[1]),
+        `${label}: swatch #${index} natural size ${swatch.natural.join("×")}`);
+      assert(swatch.src?.includes("/tiles/"), `${label}: swatch #${index} src ${swatch.src}`);
+    }
+    console.log(`PASS ${label}: ${swatches.length} 个 swatch 均为 36×36 独立 PNG <img>，backgroundImage=none`);
+  }
+
+  async function assertTabScroll(label, { deleteLayer = false } = {}) {
+    const metrics = () => page.evaluate(() => {
+      const box = document.querySelector(".left-scroll");
+      const scene = document.querySelector("#panel-scene");
+      const assets = document.querySelector("#panel-assets");
+      const boxRect = box.getBoundingClientRect();
+      const relative = (panel) => panel.getBoundingClientRect().top - boxRect.top;
+      const assetPanel = assets.querySelector(".asset-panel");
+      const last = assetPanel.lastElementChild;
+      return {
+        scrollTop: box.scrollTop,
+        scrollHeight: box.scrollHeight,
+        clientHeight: box.clientHeight,
+        sceneDelta: relative(scene),
+        assetsDelta: relative(assets),
+        pageScrollY: window.scrollY,
+        canvasTop: document.querySelector("#editor-main")?.getBoundingClientRect().top ?? 0,
+        lastBottom: last.getBoundingClientRect().bottom - boxRect.top + box.scrollTop,
+        sceneBorder: parseFloat(getComputedStyle(scene.querySelector(".scene-panel")).borderBottomWidth),
+        assetPadding: parseFloat(getComputedStyle(assetPanel).paddingBottom),
+      };
+    });
+
+    await page.getByTestId("tab-scene").click();
+    await page.waitForFunction(() => document.querySelector(".left-scroll")?.scrollTop === 0);
+    const sceneState = await metrics();
+    assert.equal(sceneState.scrollTop, 0, `${label}: scene tab must return scrollTop to 0`);
+    assert(Math.abs(sceneState.sceneDelta) <= 12, `${label}: scene panel top delta ${sceneState.sceneDelta}`);
+    const before = await metrics();
+
+    await page.getByTestId("tab-assets").click();
+    await page.waitForFunction(() => {
+      const box = document.querySelector(".left-scroll");
+      const panel = document.querySelector("#panel-assets");
+      return box && panel && box.scrollTop > 0
+        && Math.abs(panel.getBoundingClientRect().top - box.getBoundingClientRect().top) <= 12;
+    });
+    const after = await metrics();
+    assert(after.scrollTop > 0, `${label}: assets tab must scroll the container`);
+    assert(Math.abs(after.assetsDelta) <= 12, `${label}: asset panel top delta ${after.assetsDelta}`);
+    assert.equal(after.pageScrollY, before.pageScrollY, `${label}: tab click must not scroll the page`);
+    assert(Math.abs(after.canvasTop - before.canvasTop) <= 1, `${label}: tab click must not move the canvas`);
+
+    // Boundary survives a filtered-down list and (optionally) deleting a layer.
+    await page.locator("#asset-kind").selectOption("font");
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid^="asset-"]').length > 0);
+    if (deleteLayer) {
+      await page.locator("#panel-scene .layer-row:has(.layer-actions > button:nth-child(5)) .layer-actions > button:nth-child(5)").first().click();
+    }
+    const filtered = await metrics();
+    assert(filtered.lastBottom + filtered.assetPadding <= filtered.scrollHeight + 1,
+      `${label}: last asset element ${filtered.lastBottom} + padding ${filtered.assetPadding} exceeds scrollHeight ${filtered.scrollHeight}`);
+    assert(filtered.assetPadding >= 12, `${label}: asset panel needs bottom padding, got ${filtered.assetPadding}`);
+    assert(filtered.sceneBorder >= 1, `${label}: scene/asset divider must stay visible, got ${filtered.sceneBorder}`);
+    await page.locator("#asset-kind").selectOption("all");
+    console.log(`PASS ${label}: 场景 scrollTop=${sceneState.scrollTop} / 素材 scrollTop=${after.scrollTop} rectΔ=${after.assetsDelta.toFixed(1)}px, 末项 ${filtered.lastBottom.toFixed(0)}+padding ${filtered.assetPadding}≤scrollHeight ${filtered.scrollHeight}`);
+  }
+
   await page.getByTestId("tile-2").click();
   await clickCell(5, 5);
   let document = await exportMap();
@@ -116,15 +260,41 @@ try {
   assert.equal(document.height, 15);
   assert.equal(document.layers[0].data[5 * 20 + 5], 2);
 
-  await page.getByTestId("layer-collision").click();
+  // Inspector 改宽高：放大/缩小后画布重绘、导出数据密集、无 pageerror。
+  const denseness = (json) => {
+    for (const layer of json.layers.filter((item) => item.type === "tilelayer")) {
+      assert.equal(layer.data.length, json.width * json.height, `data.length != width*height (${layer.name})`);
+      assert(layer.data.every((cell) => Number.isInteger(cell)), `${layer.name} contains undefined/sparse cells`);
+    }
+  };
+  await applyInspectorSize(24, 18);
+  assert.deepEqual(browserErrors, [], `enlarge pageerror: ${browserErrors.join("\n")}`);
+  document = await exportMap();
+  assert.equal(document.width, 24);
+  assert.equal(document.height, 18);
+  assert.equal(document.layers[0].data[5 * 24 + 5], 2, "enlarge must keep painted cells in place");
+  denseness(document);
+  console.log("PASS Inspector 放大 24×18：画布 768×576，导出 data.length=432，无 pageerror");
+
+  await applyInspectorSize(20, 15);
+  assert.deepEqual(browserErrors, [], `shrink pageerror: ${browserErrors.join("\n")}`);
+  document = await exportMap();
+  assert.equal(document.width, 20);
+  assert.equal(document.height, 15);
+  assert.equal(document.layers[0].data[5 * 20 + 5], 2, "shrink must keep painted cells in place");
+  denseness(document);
+  console.log("PASS Inspector 缩小 20×15：画布 640×480，导出 data.length=300，无 pageerror");
+
+  await page.locator('[data-testid="layer-collision"].chip').click();
   await clickCell(6, 5);
-  await page.getByTestId("layer-events").click();
+  await page.locator('[data-testid="layer-events"].chip').click();
   await clickCell(7, 5);
   await page.locator("#event-id").fill("npc-e2e");
   await page.locator("#event-name").fill("E2E Guide");
   await page.locator("#event-x").fill("8");
   await page.locator("#event-y").fill("6");
   await page.getByTestId("save-event").click();
+  await assertDocsHelp("help-editor-events", "/docs/editor/events");
 
   document = await exportMap();
   assert.equal(document.layers[1].data[5 * 20 + 6], 1);
@@ -139,6 +309,15 @@ try {
   assert.equal(saved.tiles[5 * 20 + 5], 2);
   assert.equal(saved.collision[5 * 20 + 6], 1);
   assert(saved.events.some((item) => item.id === "npc-e2e"));
+
+  await page.getByTestId("undo").click();
+  document = await exportMap();
+  assert(document.layers[2].objects.some((object) => object.properties.some((property) => property.name === "eventId" && property.value === "event-1")), "undo must restore the original event id");
+  assert(!document.layers[2].objects.some((object) => object.properties.some((property) => property.name === "eventId" && property.value === "npc-e2e")), "undo must drop the renamed event id");
+  await page.getByTestId("redo").click();
+  document = await exportMap();
+  assert(document.layers[2].objects.some((object) => object.properties.some((property) => property.name === "eventId" && property.value === "npc-e2e")), "redo must restore the renamed event id");
+  assert(!document.layers[2].objects.some((object) => object.properties.some((property) => property.name === "eventId" && property.value === "event-1")), "redo must drop the original event id");
 
   await page.reload();
   await canvas.waitFor({ state: "visible" });
@@ -166,11 +345,363 @@ try {
   await page.locator('input[type="file"]').setInputFiles({ name: "map.json", mimeType: "application/json", buffer: exportedBuffer });
   await page.getByRole("status").filter({ hasText: "Map imported successfully" }).waitFor();
 
+  // 工具栏：图标 + 可见名称 + 下划线快捷键（同一份 TOOL_META 映射）。
+  const brushUnderline = page.locator('[data-testid="tool-brush"] u');
+  assert.equal(await brushUnderline.innerText(), "B");
+  assert.equal(await page.locator('[data-testid="tool-brush"]').getAttribute("aria-keyshortcuts"), "B");
+  const eventButton = page.locator('[data-testid="tool-event"]');
+  assert.match((await eventButton.innerText()).replace(/\s+/g, " "), /Event \(N\)/);
+  assert.equal(await eventButton.locator("u").innerText(), "N");
+  assert.equal(await eventButton.getAttribute("aria-keyshortcuts"), "N");
+  assert.match(await page.locator('[data-testid="tool-select"]').innerText(), /Select \(V\)/);
+  console.log("PASS 工具栏英文名称与下划线快捷键、aria-keyshortcuts");
+
+  await languageToggle.click();
+  await page.getByRole("menuitemradio", { name: "中文" }).click();
+  assert.match(await page.locator('[data-testid="tool-brush"]').innerText(), /画笔 \(B\)/);
+  assert.equal(await page.locator('[data-testid="tool-brush"] u').innerText(), "B");
+  console.log("PASS 工具栏中文名称与快捷键");
+
+  // Tab 点击必须滚动左栏容器，且不带动页面/画布。
+  await assertTabScroll("1440 tab scroll");
+
+  // 素材卡：CC0 默认可用（可点击、非 disabled），点击自动登记许可。
+  const firstAsset = page.locator('[data-testid^="asset-"]').first();
+  await firstAsset.waitFor({ state: "visible" });
+  assert.equal(await firstAsset.isDisabled(), false, "CC0 asset card must not be disabled");
+  await firstAsset.click();
+  console.log("PASS 素材卡可点击且未禁用");
+
+  // 图块卡与图块集卡都显示独立 PNG；图块集只显示首块切片，不显示整表。
+  await page.locator("#asset-pack").selectOption("kenney-tiny-town");
+  await page.locator("#asset-kind").selectOption("tile");
+  const sliceCard = page.getByTestId("asset-kenney/tiny-town/tile-0000");
+  const sliceImage = sliceCard.locator(".asset-thumb img");
+  await sliceImage.waitFor({ state: "visible" });
+  await sliceImage.evaluate((img) => img.decode());
+  const natural = await sliceImage.evaluate((img) => [img.naturalWidth, img.naturalHeight]);
+  assert(natural[0] > 0 && natural[1] > 0, `独立 PNG 未加载：${natural.join("x")}`);
+  assert.equal(await sliceCard.locator(".asset-atlas-thumb").count(), 0, "独立 PNG 不应再叠加 atlas 裁剪");
+  console.log(`PASS 素材卡直接显示独立 PNG（${natural.join("×")}）`);
+
+  await page.locator("#asset-kind").selectOption("tilesheet");
+  const sheetCard = page.getByTestId("asset-kenney/tiny-town/tilemap");
+  const sheetPreview = sheetCard.locator(".asset-thumb img");
+  await sheetPreview.waitFor({ state: "visible" });
+  await sheetPreview.evaluate((img) => img.decode());
+  const sheetPreviewSrc = await sheetPreview.getAttribute("src");
+  assert.match(sheetPreviewSrc ?? "", /\/kenney\/tiny-town\/tiles\/tile-0000\.png$/, `图块集预览必须是首块切片，got ${sheetPreviewSrc}`);
+  assert(!sheetPreviewSrc?.includes("tilesheets/"), "图块集卡片不应显示整张表");
+  const sheetPreviewBox = await sheetPreview.boundingBox();
+  assert(sheetPreviewBox && Math.abs(sheetPreviewBox.width - 42) <= 0.5 && Math.abs(sheetPreviewBox.height - 42) <= 0.5,
+    `图块集预览必须固定 42×42，got ${JSON.stringify(sheetPreviewBox)}`);
+  assert.equal(await sheetCard.locator(".asset-atlas-thumb").count(), 0, "图块集预览不应使用整表裁切");
+  assert.match(await sheetCard.locator(".asset-meta").innerText(), /图块集（132 块）/);
+  console.log("PASS 图块集卡片预览首块独立 PNG（42×42）并标注真实切片数");
+
+  // 图块集不是整表一张贴图：点击 tilesheet 导入真实切片调色板，绘制后导出单元格尺寸。
+  await page.locator("#asset-pack").selectOption("kenney-tiny-town");
+  await page.locator("#asset-kind").selectOption("tilesheet");
+  await page.getByTestId("asset-kenney/tiny-town/tilemap").click();
+  const palette = page.locator('[data-testid="palette-tile"][data-tile-key^="kenney/tiny-town/tile-"]');
+  await palette.first().waitFor({ state: "visible" });
+  const paletteCount = await palette.count();
+  assert(paletteCount > 1, `tilesheet must import many slices, got ${paletteCount}`);
+  const chosenKey = await palette.nth(42).getAttribute("data-tile-key");
+  assert(chosenKey, "palette tile must expose its tileKey");
+  const chosenSwatch = palette.nth(42).locator(".tile-swatch");
+  await chosenSwatch.waitFor({ state: "visible" });
+  assert.equal(await palette.nth(42).getAttribute("style"), null, "裁剪 style 不应挂在带文字的按钮上");
+  const sliceAsset = mediaIndex.assets.find((item) => item.id === chosenKey);
+  assert(sliceAsset?.atlas, "palette tile must be an atlas slice");
+  assert.match(sliceAsset.path, /\/tiles\//, "palette tile must use its own PNG");
+  await assertPalettePreviews("亮色 1440");
+  await palette.nth(42).click();
+  await page.getByTestId("layer-ground").click();
+  await clickCell(4, 4);
+  document = await exportMap();
+  const sheetTileset = (document.tilesets ?? []).find((tileset) => tileset.properties?.some((property) => property.name === "tilesetId" && String(property.value).includes("tiny-town")));
+  assert(sheetTileset, "painted tilesheet missing from exported tilesets");
+  assert.equal(sheetTileset.tilewidth, 16, "tilesheet cell width must be 16px, not 203px");
+  assert.equal(sheetTileset.tileheight, 16, "tilesheet cell height must be 16px, not 186px");
+  assert(sheetTileset.tilecount > 1, "tilesheet export must contain every slice");
+  assert.equal(sheetTileset.image, "kenney/tiny-town/tilemap");
+  const gid = document.layers[0].data[4 * 20 + 4];
+  const paintedSlice = sheetTileset.tiles[gid - sheetTileset.firstgid];
+  assert.equal(paintedSlice?.id, chosenKey, "exported GID must map one-to-one to the selected tileKey");
+  console.log(`PASS tilesheet 导入 ${paletteCount} 块真实切片，绘制与导出 16×16 GID 映射`);
+  await page.locator("#asset-pack").selectOption("");
+  await page.locator("#asset-kind").selectOption("all");
+
+  // 深色模式：首帧前脚本 + 顶栏切换 + localStorage 持久化。
+  const themeToggle = page.getByTestId("theme-toggle");
+  await themeToggle.waitFor({ state: "visible" });
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme === "dark"), false);
+  await themeToggle.click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+  assert.equal(await page.evaluate(() => localStorage.getItem("codequest-theme")), "dark");
+  const darkThumb = await page.locator(".asset-thumb").first().evaluate((node) => {
+    const computed = getComputedStyle(node);
+    return { color: computed.backgroundColor, image: computed.backgroundImage };
+  });
+  assert.match(darkThumb.image, /linear-gradient/, "透明图块下应保留棋盘格");
+  assert.notEqual(darkThumb.color, "rgb(255, 255, 255)", "深色模式棋盘格底色不能是白色");
+  console.log("PASS 深色模式棋盘格底色与图块不冲突");
+  await assertPalettePreviews("深色 1440");
+  await page.reload();
+  await canvas.waitFor({ state: "visible" });
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "theme must survive reload");
+  assert.equal(await page.getByTestId("theme-toggle").getAttribute("aria-pressed"), "true");
+  await page.setViewportSize({ width: 960, height: 800 });
+  await assertPalettePreviews("深色 960");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByTestId("theme-toggle").click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
+  console.log("PASS 主题切换与 localStorage 持久化");
+
+  // 960×800 两栏：无 narrow-overlay、无横向溢出。
+  await page.setViewportSize({ width: 960, height: 800 });
+  assert.equal(await page.locator(".narrow-overlay").count(), 0, "960px must not show narrow overlay");
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  assert.equal(overflow, false, "editor page overflows horizontally at 960px");
+  assert.equal(await page.getByTestId("help-editor").first().isVisible(), true, "960px 文档入口应可见");
+  assert.equal(await page.getByTestId("help-editor-tools").isVisible(), true, "960px 工具帮助应可见");
+  assert.equal(await page.getByTestId("help-editor").first().locator(".section-help-label").isVisible(), false, "960px 文字标签应收起");
+  console.log("PASS 960×800 两栏无 narrow-overlay、无横向溢出，帮助按钮可见且标签收起");
+
+  await assertTabScroll("960 tab scroll", { deleteLayer: true });
+  await assertDocsHelp("help-editor-assets", "/docs/editor/assets");
+
+  // 刷新恢复：持久化的 assets tab 必须直接落在素材区，而不是停在场景顶部。
+  await page.reload();
+  await canvas.waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const box = document.querySelector(".left-scroll");
+    const panel = document.querySelector("#panel-assets");
+    return box && panel && box.scrollTop > 0
+      && Math.abs(panel.getBoundingClientRect().top - box.getBoundingClientRect().top) <= 12;
+  });
+  const restored = await page.evaluate(() => {
+    const box = document.querySelector(".left-scroll");
+    const panel = document.querySelector("#panel-assets");
+    return {
+      scrollTop: box.scrollTop,
+      delta: panel.getBoundingClientRect().top - box.getBoundingClientRect().top,
+    };
+  });
+  assert.equal(await page.getByTestId("tab-assets").getAttribute("aria-selected"), "true");
+  assert(restored.scrollTop > 0, "restored assets tab must keep the scroll position");
+  assert(Math.abs(restored.delta) <= 12, `restored asset panel top delta ${restored.delta}`);
+  console.log(`PASS 刷新恢复素材 tab: scrollTop=${restored.scrollTop} rectΔ=${restored.delta.toFixed(1)}px`);
+
+  // 折叠：左栏轨道 44px，按钮垂直居中，不产生横向滚动。
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByTestId("collapse-left").click();
+  const grid = page.locator(".workspace-grid");
+  assert.match(await grid.getAttribute("class"), /is-left-collapsed/);
+  const railWidth = await grid.locator(":scope > *").first().evaluate((node) => node.getBoundingClientRect().width);
+  assert(railWidth < 100, `collapsed left rail should be < 100px, got ${railWidth}`);
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  assert.equal(overflow, false, "collapsed left rail must not cause horizontal scroll");
+  await page.getByTestId("reopen-left").click();
+  assert.doesNotMatch(await grid.getAttribute("class"), /is-left-collapsed/);
+  console.log("PASS 左栏折叠 44px 轨道与居中重开按钮");
+
+  // 本地运行预览：出生点、移动、互动对话、选项、重置、Esc 关闭。
+  await page.getByTestId("run-preview").click();
+  const overlay = page.getByTestId("run-preview-overlay");
+  await overlay.waitFor({ state: "visible" });
+  await assertDocsHelp("help-editor-preview", "/docs/editor/preview");
+  assert.match(await page.getByTestId("preview-local-badge").innerText(), /本地预览|Local preview/);
+  assert.match(await page.getByTestId("preview-help").innerText(), /Ctrl\/Cmd\+Enter|不连接服务器|no server/);
+  const playerPos = () => page.getByTestId("preview-player").evaluate((node) => ({ x: node.dataset.x, y: node.dataset.y }));
+  assert.deepEqual(await playerPos(), { x: "3", y: "4" }, "preview must start at project.start.spawn");
+  await page.getByTestId("preview-zoom-2").click();
+  const canvasWidth = await page.getByTestId("preview-canvas").evaluate((node) => node.getBoundingClientRect().width);
+  assert.equal(Math.round(canvasWidth), 20 * 32 * 2, "2× zoom must scale the canvas");
+  await page.getByTestId("preview-zoom-1").click();
+  await page.getByTestId("preview-collision").click();
+  assert.equal(await page.getByTestId("preview-collision").getAttribute("aria-pressed"), "true");
+  for (let step = 0; step < 3; step += 1) await page.keyboard.press("ArrowDown");
+  await page.waitForFunction(() => document.querySelector('[data-testid="preview-player"]')?.dataset.y === "7");
+  await page.keyboard.press("Space");
+  await page.getByTestId("preview-dialog").waitFor();
+  assert.match(await page.getByTestId("preview-dialog-text").innerText(), /你好/);
+  await page.getByTestId("preview-dialog-continue").click();
+  await page.keyboard.press("r");
+  await page.waitForFunction(() => {
+    const node = document.querySelector('[data-testid="preview-player"]');
+    return node?.dataset.x === "3" && node?.dataset.y === "4";
+  });
+  await page.keyboard.press("Escape");
+  await overlay.waitFor({ state: "detached" });
+  assert.deepEqual(browserErrors, [], `run preview pageerror: ${browserErrors.join("\n")}`);
+  console.log("PASS 本地运行预览：出生点/缩放/碰撞叠加/方向键/空格对话/R 重置/Esc 关闭，无 pageerror");
+
+  // 地图尺寸调整：放大/缩小/单改宽高后，已画图块坐标不变，网格与数据一致，无 pageerror。
+  await page.getByTestId("tile-2").click();
+  for (const [x, y] of [[1, 1], [2, 1], [1, 2], [5, 3]]) await clickCell(x, y);
+  const beforeResize = JSON.parse(await page.evaluate(() => localStorage.getItem("codequest-editor-draft-v1")));
+  const mapId = beforeResize.ui?.activeMapId || Object.keys(beforeResize.bundle.maps)[0];
+  const beforeMap = beforeResize.bundle.maps[mapId];
+  const painted = [[1,1],[2,1],[1,2],[5,3]];
+  const assertResize = async (width, height, label) => {
+    await applyInspectorSize(width, height);
+    const record = JSON.parse(await page.evaluate(() => localStorage.getItem("codequest-editor-draft-v1")));
+    const map = record.bundle.maps[record.ui?.activeMapId || mapId];
+    assert.equal(map.width, width, `${label} width`);
+    assert.equal(map.height, height, `${label} height`);
+    for (const layer of map.layers) assert.equal(layer.data.length, width * height, `${label} ${layer.id} length`);
+    for (const [x, y] of painted) {
+      if (x >= width || y >= height) continue;
+      const expected = beforeMap.layers.find((l) => l.id === "ground").data[y * beforeMap.width + x];
+      const cell = map.layers.find((l) => l.id === "ground").data[y * width + x];
+      assert.deepEqual(cell, expected, `${label} cell ${x},${y}`);
+    }
+    const dims = await canvas.evaluate((node) => ({ w: node.width, h: node.height, sw: node.style.width, sh: node.style.height }));
+    assert.deepEqual(dims, { w: width * 32, h: height * 32, sw: `${width * 32}px`, sh: `${height * 32}px` }, `${label} canvas dims`);
+  };
+  await assertResize(24, 18, "grow");
+  await assertResize(16, 12, "shrink");
+  await assertResize(20, 12, "width-only");
+  await assertResize(20, 16, "height-only");
+  await assertResize(20, 15, "back");
+  assert.deepEqual(browserErrors, [], `resize pageerror: ${browserErrors.join("\n")}`);
+  console.log("PASS 地图尺寸调整：坐标保持/网格与数据一致/无 pageerror");
+
+  // Shrink warning: paint the bottom-right corner (tile + collision + interaction),
+  // then verify cancel/Esc/backdrop leave everything untouched and only an explicit
+  // confirmation crops the map.
+  await page.locator('[data-testid="layer-tiles"].chip').click();
+  await page.getByTestId("tile-2").click();
+  await clickCell(19, 14);
+  await page.locator('[data-testid="layer-collision"].chip').click();
+  await clickCell(19, 14);
+  await page.locator('[data-testid="layer-events"].chip').click();
+  await clickCell(19, 14);
+  await page.locator("#event-id").fill("npc-corner");
+  await page.locator("#event-name").fill("Corner Guide");
+  await page.getByTestId("save-event").click();
+  await page.waitForFunction(() => {
+    const record = JSON.parse(localStorage.getItem("codequest-editor-draft-v1"));
+    const id = record.ui?.activeMapId || Object.keys(record.bundle.maps)[0];
+    const map = record.bundle.maps[id];
+    const ground = map?.layers?.find((layer) => layer.id === "ground");
+    const collision = map?.layers?.find((layer) => layer.id === "collision");
+    return Boolean(ground?.data[14 * map.width + 19])
+      && collision?.data[14 * map.width + 19] === 1
+      && map.objects.some((object) => object.eventId === "npc-corner");
+  });
+  const draftAtCorner = () => page.evaluate(() => {
+    const record = JSON.parse(localStorage.getItem("codequest-editor-draft-v1"));
+    const id = record.ui?.activeMapId || Object.keys(record.bundle.maps)[0];
+    const map = record.bundle.maps[id];
+    return {
+      width: map.width,
+      height: map.height,
+      ground: map.layers.find((layer) => layer.id === "ground").data[14 * map.width + 19] ?? null,
+      collision: map.layers.find((layer) => layer.id === "collision").data[14 * map.width + 19] ?? null,
+      eventIds: map.objects.map((object) => object.eventId),
+    };
+  });
+  const beforeShrink = await draftAtCorner();
+  assert.equal(beforeShrink.width, 20, "shrink warning fixture width");
+  assert.equal(beforeShrink.collision, 1, "shrink warning fixture collision");
+
+  const dialog = page.getByTestId("resize-confirm-dialog");
+  await page.getByTestId("map-map-001").click();
+  await page.locator("#map-width").fill("16");
+  await page.locator("#map-height").fill("12");
+  await page.locator(".inspector form").getByRole("button", { name: "应用" }).click();
+  await dialog.waitFor({ state: "visible" });
+  assert.equal(await dialog.getAttribute("role"), "dialog");
+  assert.equal(await dialog.getAttribute("aria-modal"), "true");
+  assert(await dialog.getAttribute("aria-labelledby"), "dialog needs a labelled title");
+  assert.match(await dialog.innerText(), /图块/);
+  assert.match(await dialog.innerText(), /碰撞格/);
+  assert.match(await dialog.innerText(), /对象/);
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.testid), "resize-cancel", "cancel must take initial focus");
+  await page.getByTestId("resize-cancel").click();
+  await dialog.waitFor({ state: "detached" });
+  assert.deepEqual(await draftAtCorner(), beforeShrink, "cancel must not mutate the map");
+  await page.waitForFunction(() => document.querySelector("#map-width")?.value === "20" && document.querySelector("#map-height")?.value === "15");
+  assert.equal(await page.locator("#map-width").inputValue(), "20", "cancel must roll width back");
+  assert.equal(await page.locator("#map-height").inputValue(), "15", "cancel must roll height back");
+
+  for (const dismiss of ["Escape", "backdrop"]) {
+    await page.locator("#map-width").fill("16");
+    await page.locator("#map-height").fill("12");
+    await page.locator(".inspector form").getByRole("button", { name: "应用" }).click();
+    await dialog.waitFor({ state: "visible" });
+    if (dismiss === "Escape") await page.keyboard.press("Escape");
+    else await page.mouse.click(5, 5);
+    await dialog.waitFor({ state: "detached" });
+    assert.deepEqual(await draftAtCorner(), beforeShrink, `${dismiss} must not mutate the map`);
+  }
+
+  assert.equal(await applyInspectorSize(16, 12), true, "confirmed shrink must apply");
+  assert.equal(await dialog.count(), 0, "confirming must not reopen the dialog");
+  const afterShrink = await draftAtCorner();
+  assert.deepEqual({ width: afterShrink.width, height: afterShrink.height }, { width: 16, height: 12 });
+  assert.equal(afterShrink.ground, null, "out-of-bounds tile must be cropped");
+  assert.equal(afterShrink.collision, null, "out-of-bounds collision must be cropped");
+  assert(!afterShrink.eventIds.includes("npc-corner"), "out-of-bounds interaction must be dropped");
+  assert.deepEqual(browserErrors, [], `resize confirm pageerror: ${browserErrors.join("\n")}`);
+  console.log("PASS 缩小确认：越界预览/取消回滚/Esc/遮罩/确认裁剪，无二次弹窗与 pageerror");
+
+  // 修改草稿事件后重开预览：选项块可直接点击，且地图改尺寸后不崩溃。
+  await page.evaluate(() => {
+    const key = "codequest-editor-draft-v1";
+    const record = JSON.parse(localStorage.getItem(key));
+    const path = "events/event-guide.json";
+    const next = JSON.parse(record.bundle.files[path]);
+    next.blocks = [
+      { id: "b-guide-dialog", type: "dialog", text: "预览对话文本" },
+      { id: "b-guide-choice", type: "choice", prompt: "选择下一步", options: [
+        { id: "continue", text: "前往下一层", then: [{ id: "b-guide-reply", type: "dialog", text: "你选择了继续" }] },
+        { id: "stay", text: "留下来", then: [] },
+      ] },
+    ];
+    record.bundle.files[path] = JSON.stringify(next);
+    localStorage.setItem(key, JSON.stringify(record));
+  });
+  await page.reload();
+  await canvas.waitFor({ state: "visible" });
+  await applyInspectorSize(22, 16);
+  await page.getByTestId("run-preview").click();
+  await overlay.waitFor({ state: "visible" });
+  const overlayBox = await overlay.boundingBox();
+  assert(overlayBox && overlayBox.width > 1200 && overlayBox.height > 800, "run preview must be a full-screen overlay");
+  for (let step = 0; step < 3; step += 1) await page.keyboard.press("ArrowDown");
+  await page.waitForFunction(() => document.querySelector('[data-testid="preview-player"]')?.dataset.y === "7");
+  await page.keyboard.press("Space");
+  await page.getByTestId("preview-dialog").waitFor();
+  assert.equal(await page.getByTestId("preview-dialog-text").innerText(), "预览对话文本");
+  await page.getByTestId("preview-dialog-continue").click();
+  await page.getByTestId("preview-choice-continue").click();
+  assert.equal(await page.getByTestId("preview-dialog-text").innerText(), "你选择了继续");
+  await page.getByTestId("preview-dialog-continue").click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="preview-log"]')?.textContent?.includes("showChoices"));
+  assert.match(await page.getByTestId("preview-log").innerText(), /b-guide-choice.*showChoices/);
+  await page.keyboard.press("Escape");
+  await overlay.waitFor({ state: "detached" });
+  assert.equal((await exportMap()).width, 22, "closing preview must not write back to the draft");
+  assert.deepEqual(browserErrors, [], `draft preview pageerror: ${browserErrors.join("\n")}`);
+  console.log("PASS 草稿改动即时反映：对话→选项→分支对话，改尺寸后重开预览无 pageerror 且不回写草稿");
+
+  await page.getByTestId("publish").click();
+  await assertDocsHelp("help-editor-publish", "/docs/editor/publish");
+  await page.getByTestId("publish-close").click();
+  await page.getByTestId("new-course").click();
+  await assertDocsHelp("help-editor-new", "/docs/editor/new");
+  await page.locator('[data-testid="course-wizard"] .section-heading button').click();
+  assert.equal((await exportMap()).width, 22, "closing dialogs must keep the current draft");
+
   await page.setViewportSize({ width: 390, height: 844 });
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   assert.equal(overflow, false, "editor page overflows horizontally on a narrow viewport");
   assert.deepEqual(browserErrors, [], `browser errors: ${browserErrors.join("\n")}`);
-  console.log("EDITOR_E2E_PASS: /editor draw/collision/event/export/import/i18n/responsive");
+  console.log("EDITOR_E2E_PASS: /editor draw/collision/event/export/import/i18n/theme/toolbar/assets/help/collapse/responsive");
 } finally {
   await browser?.close();
   await new Promise((done) => server.close(done));

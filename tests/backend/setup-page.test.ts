@@ -3,7 +3,9 @@ import { createApp } from "../../src/index";
 import { applyAllMigrations, SqliteD1 } from "../helpers/sqlite-d1";
 import type { Env } from "../../src/types";
 import { readFileSync } from "node:fs";
+import { rpgjsPack } from "./course-fixtures";
 
+const learnerHtml = '<!doctype html><meta name="codequest-app" content="learner"><div id="root"></div>';
 const dbs: SqliteD1[] = [];
 afterEach(() => { for (const db of dbs.splice(0)) db.sqlite.close(); });
 
@@ -32,15 +34,30 @@ describe("实例初始化页面（设计书 §7.1 首次启动）", () => {
     expect(status.needs_setup).toBe(true);
   });
 
+  it("空实例的 /docs 公开可读，根路径仍跳转 /setup", async () => {
+    const f = await fixture();
+    const env = { ...f.env, ASSETS: {
+      async fetch() { return new Response(learnerHtml, { status: 200, headers: { "Content-Type": "text/html" } }); },
+    } } as unknown as Env;
+    const docs = await createApp().fetch(new Request("https://test.local/docs"), env, {
+      waitUntil() {}, passThroughOnException() {},
+    } as unknown as ExecutionContext);
+    expect(docs.status).toBe(200);
+    expect(docs.headers.get("location")).toBeNull();
+    expect(await docs.text()).toContain('content="learner"');
+    const root = await f.call("/");
+    expect(root.status).toBe(302);
+    expect(root.headers.get("location")).toBe("/setup");
+  });
+
   it("四步向导可一次性创建管理员与首个课程包，之后根路径不再跳转", async () => {
     const f = await fixture();
-    const pack = JSON.parse(readFileSync(new URL("../../courses/demo/course.json", import.meta.url), "utf8"));
+    const pack = JSON.parse(readFileSync(new URL("../../courses/demo/project.json", import.meta.url), "utf8"));
     const setupBody = {
       instance_name: "示例实例",
       admin: { username: "owner", email: "owner@example.test", password: "owner-password-123", display_name: "OWNER" },
       course_pack: {
-        "course.json": JSON.stringify({ ...pack, id: "init-course", slug: "init-course" }),
-        "start.txt": "say:导师:欢迎;end;",
+        ...rpgjsPack({ ...pack, id: "init-course", slug: "init-course" }),
       },
     };
     const response = await f.call("/api/v1/setup", setupBody);
@@ -60,8 +77,7 @@ describe("实例初始化页面（设计书 §7.1 首次启动）", () => {
       instance_name: "示例实例",
       admin: { username: "owner", email: "owner@example.test", password: "owner-password-123" },
       course_pack: {
-        "course.json": JSON.stringify({ id: "large", slug: "large", title: "超限课程", entry: "start.txt" }),
-        "start.txt": "say:导师:欢迎;end;",
+        ...rpgjsPack({ id: "large", slug: "large", title: "超限课程" }),
         "large.txt": "x".repeat(1_500_000),
       },
     });
@@ -77,7 +93,7 @@ describe("实例初始化页面（设计书 §7.1 首次启动）", () => {
     const response = await f.call("/api/v1/setup", {
       instance_name: "示例实例",
       admin: { username: "owner", email: "owner@example.test", password: "owner-password-123" },
-      course_pack: { "course.json": "{}", "start.txt": "" },
+      course_pack: { "project.json": "{}" },
     });
     expect(response.status).toBe(400);
     expect(f.db.sqlite.prepare("SELECT COUNT(*) n FROM users").get()?.n).toBe(0);

@@ -17,7 +17,7 @@ import {
 import { useI18n, type Locale } from "@codequest/i18n";
 import { api, errorMessage, type AdminConfig, type AdminUser } from "../api";
 import { useAsyncData } from "../hooks/useAsyncData";
-import { auditActionLabel, batchStatusLabel, formatDate, formatNumber, safeExternalUrl } from "../lib/format";
+import { auditActionLabel, batchStatusLabel, editorHref, formatDate, formatNumber, safeExternalUrl } from "../lib/format";
 import type { AdminRoute } from "../lib/router";
 import { Badge, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../components/ui";
 
@@ -31,8 +31,8 @@ export function OverviewPage({ role, config, configLoading, configError, onReloa
 }) {
   const { t, locale } = useI18n();
   const overview = useAsyncData(() => api.overview(), []);
-  const editorUrl = safeExternalUrl(config?.editor_url ?? null);
-  const learnerUrl = safeExternalUrl(config?.learner_url ?? null);
+  const editorUrl = editorHref(config?.editor_url);
+  const learnerUrl = safeExternalUrl(config?.learner_url);
   const data = overview.data;
 
   return (

@@ -19,9 +19,9 @@ function assets(files: Record<string, string>, spaFallback = false): Fetcher {
   } as unknown as Fetcher;
 }
 
-function call(path: string, fetcher?: Fetcher) {
+function call(path: string, fetcher?: Fetcher, headers?: Record<string, string>) {
   const env = { ...(fetcher ? { ASSETS: fetcher } : {}) } as Env;
-  return createApp().fetch(new Request(`https://test.local${path}`), env, {
+  return createApp().fetch(new Request(`https://test.local${path}`, { headers }), env, {
     waitUntil() {}, passThroughOnException() {},
   } as unknown as ExecutionContext);
 }
@@ -36,6 +36,27 @@ describe("学习端显式页面路由", () => {
       expect(html, path).toContain('name="codequest-app" content="learner"');
       expect(html, path).not.toContain('name="codequest-app" content="admin"');
       expect(response.headers.get("cache-control"), path).toBe("no-cache");
+    }
+  });
+
+  it("公开文档及深链接按静态 HTML 返回，不经过学习端或登录门禁", async () => {
+    const docsHtml = '<!doctype html><meta name="generator" content="Docusaurus v3.10.2"><div id="__docusaurus"></div>';
+    const fetcher = assets({
+      "/docs": docsHtml,
+      "/docs/": docsHtml,
+      "/docs/index.html": docsHtml,
+      "/docs/editor/map": docsHtml,
+      "/docs/editor/map/": docsHtml,
+      "/docs/editor/map/index.html": docsHtml,
+      "/index.html": learnerHtml,
+    }, true);
+    for (const path of ["/docs", "/docs/", "/docs/editor/map"]) {
+      const response = await call(path, fetcher);
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get("location"), path).toBeNull();
+      const html = await response.text();
+      expect(html, path).toContain('id="__docusaurus"');
+      expect(html, path).not.toContain('content="learner"');
     }
   });
 
@@ -60,6 +81,20 @@ describe("学习端显式页面路由", () => {
     const wrongApp = await call("/free", assets({ "/index.html": adminHtml }));
     expect(wrongApp.status).toBe(404);
     expect(await wrongApp.text()).toContain("学习端未构建");
+  });
+
+  it("浏览器带 If-None-Match 重新验证时仍返回完整学习端 HTML", async () => {
+    const fetcher = {
+      async fetch(input: Request) {
+        if (input.headers.has("if-none-match") || input.headers.has("if-modified-since")) {
+          return new Response(null, { status: 304 });
+        }
+        return new Response(learnerHtml, { status: 200, headers: { "Content-Type": "text/html", ETag: '"learner-v1"' } });
+      },
+    } as unknown as Fetcher;
+    const response = await call("/courses", fetcher, { "If-None-Match": '"learner-v1"' });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('name="codequest-app" content="learner"');
   });
 
   it("静态资源仍按原路径读取，缺失资源不会进入页面路由", async () => {

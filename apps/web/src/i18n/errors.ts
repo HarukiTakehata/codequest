@@ -6,6 +6,7 @@ const ERROR_KEYS: Record<string, MessageKey> = {
   RATE_LIMITED: "errors.rateLimited",
   USER_DISABLED: "errors.userDisabled",
   CURRENT_PASSWORD_INCORRECT: "errors.currentPassword",
+  INVALID_RESET_TOKEN: "errors.invalidResetToken",
   INVALID_ARGUMENT: "errors.invalidArgument",
   UNAUTHENTICATED: "errors.unauthenticated",
   FORBIDDEN: "errors.forbidden",

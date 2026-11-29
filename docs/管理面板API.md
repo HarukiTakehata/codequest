@@ -1,7 +1,7 @@
 # 管理面板 API（M6.1）
 
 > 设计依据：`docs/编程学习系统设计书.md` §7.1 / §7.3 / §8 M6.1。所有接口位于 `/api/v1/admin`。
-> 除 `GET /accounts/download/:token` 外，均要求活跃的教师或管理员会话；学生调用返回 403。`/audit` 与 `/check` 仅管理员可用。
+> 除 `GET /accounts/download/:token` 外，均要求活跃的教师或管理员会话；学生调用返回 403。`/audit`、`/check` 与 `/settings` 仅管理员可用。
 
 ## 通用约定
 
@@ -14,13 +14,46 @@
 
 | 方法 | 路径 | 响应 |
 |---|---|---|
-| GET | `/config` | `{ instance_name: string, editor_url: string \| null, learner_url: string \| null, download_link_ttl_hours: 24 }` |
+| GET | `/config` | `{ instance_name: string, editor_url: string \| null, learner_url: string \| null, download_link_ttl_hours: number }`；env 优先、D1 兜底，兼容教师访问 |
 | GET | `/overview` | `{ accounts: { total, active, disabled, password_change_required }, teachers: { total, active }, courses: { total, enabled }, batches: { pending, downloaded, expired, revoked }, recent_batches: IssuedBatch[], recent_audit: AuditEvent[] }`；教师的 `recent_audit` 为空 |
 | GET | `/audit?limit=&offset=` | `{ events: AuditEvent[], total, limit, offset }` |
 
 `IssuedBatch`：`{ id, filename, role: "student"|"teacher", count, status: "pending"|"downloaded"|"expired"|"revoked", expires_at, downloaded_at: string|null, revoked_at: string|null, created_at }`。
 
 `AuditEvent`：`{ id, actor_id, actor_username, actor_email: string|null, action, target_type, target_id: string|null, metadata: Record<string, unknown>, created_at }`。
+
+## 维护环境
+
+`0005_settings.sql` 创建 `settings(key, value, updated_at, updated_by)`。字符串直接保存，数字/布尔值以 JSON 标量保存；初始化页的 `instance_settings.instance_name` 作为兼容回退。
+
+| 字段 | 默认值 | 约束 |
+|---|---|---|
+| `instance_name` | `CodeQuest` | 1–120 字符 |
+| `registration_enabled` | `false` | 布尔；实际控制注册 API |
+| `maintenance_mode` | `false` | 布尔；仅保存，尚未拦截请求 |
+| `download_link_ttl_hours` | `24` | 1–8760 整数；实际控制新批次有效期 |
+| `editor_url` | `/editor/` | HTTP(S) 或同源绝对路径，最长 500 |
+| `learner_url` | `""` | 同上；空值表示当前 Origin |
+| `smtp_host` | `""` | 最长 253，不含空白 |
+| `smtp_port` | `587` | 1–65535，禁止 25 |
+| `smtp_secure` | `starttls` | `tls` / `starttls` / `none` |
+| `smtp_user` | `""` | 最长 200 |
+| `smtp_password` | `""` | 最长 300；只写不读，留空保持原值 |
+| `smtp_from` | `""` | 邮箱或 `名称 <邮箱>`，最长 254 |
+
+| 方法 | 路径 | 请求 / 响应 |
+|---|---|---|
+| GET | `/settings` | `{ settings, locks, secrets: { smtpPasswordSet }, envNames }` |
+| PUT | `/settings` | 上述字段的部分更新；响应同 GET。至少一个字段，未知字段或非法值返回 400 |
+| POST | `/settings/test-mail` | 无请求体；`{ ok: true }`，发送到当前管理员邮箱 |
+
+`settings` 返回 D1 表单值但不含 `smtp_password`。`locks` 的键与设置字段相同（另含 `smtp_password`），值为锁定的 env 变量名或 `null`；`GET /settings` 不返回任何 env 值。`secrets.smtpPasswordSet` 只表示 env 或 D1 中是否存在密码。
+
+env 锁定表：`INSTANCE_NAME → instance_name`、`REGISTRATION_ENABLED → registration_enabled`、`DOWNLOAD_LINK_TTL_HOURS → download_link_ttl_hours`、`EDITOR_URL → editor_url`、`LEARNER_URL → learner_url`、`SMTP_HOST/PORT/SECURE/USER/PASS/FROM → smtp_host/smtp_port/smtp_secure/smtp_user/smtp_password/smtp_from`。非空 env 值优先，锁定字段的 PUT 值被忽略；`maintenance_mode` 当前没有 env 覆盖。
+
+SMTP 解析按字段执行 env 优先、D1 兜底，再校验主机、发件人、端口、加密方式及 USER/PASS 配对。忘记密码与测试邮件共用该解析结果；生产 transport 只接收解析后的 `SmtpConfig`，测试可注入 fake transport。保存成功写入 `settings_updated` 审计，`metadata.fields` 仅含字段名，不含任何值。
+
+测试邮件错误码：未配置/非法配置返回 400 `SMTP_CONFIGURATION`，当前管理员无邮箱返回 400 `ADMIN_EMAIL_REQUIRED`；连接、超时、认证、收件人、STARTTLS 或协议失败分别返回 502 `SMTP_CONNECTION`、`SMTP_TIMEOUT`、`SMTP_AUTHENTICATION`、`SMTP_RECIPIENT_REJECTED`、`SMTP_STARTTLS`、`SMTP_PROTOCOL`。错误响应不携带 SMTP 原始响应、密钥或邮件内容。
 
 ## 批量发号
 
@@ -32,7 +65,7 @@ CSV 列为 `username,email,display_name[,password]`；首行可选。用户名�
 | POST | `/accounts/batch` | `{ csv, filename?, role?: "student" \| "teacher" }` | 201：`{ batch: IssuedBatch, download_url: string }` |
 | GET | `/accounts/batches?limit=&offset=` | — | `{ batches: IssuedBatch[], total, limit, offset }` |
 | DELETE | `/accounts/batches/:id` | — | `{ ok: true }`；仅撤销 pending 批次 |
-| GET | `/accounts/download/:token` | — | 一次性 CSV 附件；24 小时过期；已撤销/已领取/过期均返回 404 |
+| GET | `/accounts/download/:token` | — | 一次性 CSV 附件；默认 24 小时过期（可由设置调整）；已撤销/已领取/过期均返回 404 |
 
 预览中的 `conflicts` 是数据库中已存在的用户名或邮箱；预览不建号，也不生成最终随机密码。正式创建时仍由数据库唯一约束保证原子回滚。下载使用条件 `UPDATE ... RETURNING` 原子消费，响应带 `Cache-Control: no-store`；领取后清空 `csv_text`。
 

@@ -6,12 +6,16 @@ import { clearExpiredIssuedBatchCredentials } from "./lib/issued-batches";
 import { instanceUserCount } from "./lib/instance-setup";
 import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
+import { classicRoutes } from "./routes/classic";
 import { courseRoutes } from "./routes/courses";
+import { editorRoutes } from "./routes/editor";
 import { freeformRoutes } from "./routes/freeform";
 import { meRoutes } from "./routes/me";
+import { passwordResetRoutes } from "./routes/password-reset";
 import { progressRoutes } from "./routes/progress";
 import { runtimeRoutes } from "./routes/runtime-assets";
 import { setupRoutes } from "./routes/setup";
+import type { MailTransport } from "./lib/mail/transport";
 import type { Env } from "./types";
 
 const ADMIN_SECURITY_HEADERS = {
@@ -29,11 +33,20 @@ function applyAdminSecurityHeaders(headers: Headers): Headers {
   return headers;
 }
 
+/**
+ * 浏览器重新验证时携带 If-None-Match / If-Modified-Since，Assets 会返回 304（无 body）。
+ * Worker 在这里消费资源，必须始终取得完整响应；去掉条件头后再访问 Assets，
+ * 避免把正常的缓存重验证误判成「未构建」。
+ */
+function assetRequest(c: Context<AppEnv>, target: string): Request {
+  const headers = new Headers(c.req.raw.headers);
+  for (const name of ["if-none-match", "if-modified-since", "if-match", "if-unmodified-since"]) headers.delete(name);
+  return new Request(new URL(target, c.req.url), { headers });
+}
+
 async function learnerPage(c: Context<AppEnv>): Promise<Response> {
   if (!c.env.ASSETS) return c.text("学习端未构建，请先运行 npm run build。", 404);
-  const response = await c.env.ASSETS.fetch(new Request(new URL("/index.html", c.req.url), {
-    headers: c.req.raw.headers,
-  }));
+  const response = await c.env.ASSETS.fetch(assetRequest(c, "/index.html"));
   if (!response.ok) return c.text("学习端未构建，请先运行 npm run build。", 404);
   const html = await response.text();
   if (!html.includes('name="codequest-app" content="learner"')) {
@@ -44,12 +57,17 @@ async function learnerPage(c: Context<AppEnv>): Promise<Response> {
   return new Response(html, { status: 200, headers });
 }
 
-export function createApp() {
+export interface AppOptions {
+  mailTransport?: MailTransport;
+}
+
+export function createApp(options: AppOptions = {}) {
   const app = new Hono<AppEnv>();
 
   app.use("*", async (c, next) => {
     c.set("requestId", c.req.header("X-Request-Id") ?? crypto.randomUUID().slice(0, 8));
     c.set("db", createDatabase(c.env.DB));
+    c.set("mailTransport", options.mailTransport ?? null);
     if (c.req.path.startsWith("/api/")) {
       // 登录、管理列表与凭证响应不得进入浏览器/代理缓存，下载 token 不进入 Referer。
       c.header("Cache-Control", "no-store");
@@ -82,9 +100,12 @@ export function createApp() {
 
   app.route("/api/v1", meRoutes);
   app.route("/api/v1", authRoutes);
+  app.route("/api/v1", passwordResetRoutes);
   app.route("/api/v1", setupRoutes);
   app.route("/api/v1/admin", adminRoutes);
+  app.route("/api/v1/editor", editorRoutes);
   app.route("/api/v1", courseRoutes);
+  app.route("/api/v1", classicRoutes);
   app.route("/api/v1", progressRoutes);
   app.route("/api/v1", freeformRoutes);
   app.route("/", runtimeRoutes);
@@ -96,9 +117,7 @@ export function createApp() {
     const path = c.req.path;
     const asset = path !== "/admin/index.html" && /^\/admin\/(?:assets(?:\/|$)|[^/]+\.[^/]+$)/.test(path);
     const target = asset ? path : "/admin/index.html";
-    const response = await c.env.ASSETS.fetch(new Request(new URL(target, c.req.url), {
-      headers: c.req.raw.headers,
-    }));
+    const response = await c.env.ASSETS.fetch(assetRequest(c, target));
     const contentType = response.headers.get("content-type") ?? "";
     if (!response.ok) {
       return c.text(asset ? "管理面板资源不存在，请先运行 npm run build。" : "管理面板未构建，请先运行 npm run build。", 404);
@@ -124,11 +143,9 @@ export function createApp() {
   app.get("/editor/*", async (c) => {
     if (!c.env.ASSETS) return c.text("地图编辑器未构建，请先运行 npm run build。", 404);
     const path = c.req.path;
-    const asset = path !== "/editor/index.html" && /^\/editor\/(?:assets(?:\/|$)|[^/]+\.[^/]+$)/.test(path);
+    const asset = path !== "/editor/index.html" && /^\/editor\/(?:assets(?:\/|$)|kenney(?:\/|$)|[^/]+\.[^/]+$)/.test(path);
     const target = asset ? path : "/editor/index.html";
-    const response = await c.env.ASSETS.fetch(new Request(new URL(target, c.req.url), {
-      headers: c.req.raw.headers,
-    }));
+    const response = await c.env.ASSETS.fetch(assetRequest(c, target));
     const contentType = response.headers.get("content-type") ?? "";
     if (!response.ok) {
       return c.text(asset ? "地图编辑器资源不存在，请先运行 npm run build。" : "地图编辑器未构建，请先运行 npm run build。", 404);
@@ -168,7 +185,7 @@ export function createApp() {
     if (c.req.path.startsWith("/api/")) {
       return c.json({ error: { code: "NOT_FOUND", message: "resource not found" } }, 404);
     }
-    if (c.env.ASSETS) return c.env.ASSETS.fetch(c.req.raw);
+    if (c.env.ASSETS) return c.env.ASSETS.fetch(assetRequest(c, c.req.path));
     return c.text("CodeQuest API — 前端资源未构建", 404);
   });
 

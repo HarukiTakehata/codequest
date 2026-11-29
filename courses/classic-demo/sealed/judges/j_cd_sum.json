@@ -1,0 +1,11 @@
+{
+  "id": "j_cd_sum",
+  "kind": "oi",
+  "sealed": true,
+  "cases": [
+    { "id": "t1", "name": "密封正数", "stdin": "2\n3\n", "expected": "5\n", "mode": "eol", "weight": 1 },
+    { "id": "t2", "name": "密封大数", "stdin": "10\n20\n", "expected": "30\n", "mode": "eol", "weight": 2 },
+    { "id": "t3", "name": "密封负数", "stdin": "-1\n1\n", "expected": "0\n", "mode": "eol", "weight": 1 },
+    { "id": "t4", "name": "密封零", "stdin": "0\n0\n", "expected": "0\n", "mode": "eol", "weight": 1 }
+  ]
+}

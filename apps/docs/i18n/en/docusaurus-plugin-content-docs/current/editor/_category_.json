@@ -1,0 +1,9 @@
+{
+  "label": "Editor tasks",
+  "position": 2,
+  "link": {
+    "type": "generated-index",
+    "title": "Map editor tasks",
+    "description": "Nine common RPGJS map editor topics."
+  }
+}

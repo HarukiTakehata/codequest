@@ -112,12 +112,10 @@ describe("Shell 常驻真实容器会话", () => {
     expect(source).not.toContain("runWasiSh");
   });
 
-  it("可选 goals 不阻断提交，探索终端关闭后进入令牌门", () => {
+  it("可选 goals 不阻断提交", () => {
     const workbench = read("apps/web/src/components/Workbench.tsx");
     expect(workbench).toContain("const goalsSatisfied = !challenge.requireAllGoals || allDone");
     expect(workbench).toContain("disabled={disabled || !judgeConfig || !goalsSatisfied}");
-    const stage = read("apps/web/src/components/Stage.tsx");
-    expect(stage).toContain("onClose={() => { setActive(null); advance(); }}");
   });
 
   it("通用 runCode 拒绝 Shell 一次性运行，防止绕过常驻会话", () => {

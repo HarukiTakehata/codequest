@@ -48,7 +48,11 @@ function accountIdentity(account: AdminAccount): string {
   return account.email ? `${account.username} · ${account.email}` : account.username;
 }
 
-export function AccountsPage({ role, currentUserId }: { role: AdminUser["role"]; currentUserId: string }) {
+export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
+  role: AdminUser["role"];
+  currentUserId: string;
+  onChangeOwnPassword?: () => void;
+}) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const isAdmin = role === "admin";
@@ -246,6 +250,9 @@ export function AccountsPage({ role, currentUserId }: { role: AdminUser["role"];
                         <Button variant="ghost" size="small" className={account.status === "active" ? "danger-text" : "success-text"} onClick={() => { setStatusTarget(account); setStatusError(null); }}>
                           {account.status === "active" ? <UserRoundX size={14} /> : <UserCheck size={14} />}{t(account.status === "active" ? "accounts.disable" : "accounts.enable")}
                         </Button>
+                        {account.id === currentUserId && onChangeOwnPassword && (
+                          <Button variant="ghost" size="small" className="self-password-action" onClick={onChangeOwnPassword}><KeyRound size={14} />{t("accounts.changeMyPassword")}</Button>
+                        )}
                         {account.id !== currentUserId && (
                           <Button variant="ghost" size="small" onClick={() => { setResetTarget(account); setResetError(null); }}><KeyRound size={14} />{t("accounts.reset")}</Button>
                         )}

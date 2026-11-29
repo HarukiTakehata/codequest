@@ -3,6 +3,7 @@ import { createApp } from "../../src/index";
 import { parseRoster } from "../../src/lib/csv";
 import type { Env } from "../../src/types";
 import { applyAllMigrations, SqliteD1 } from "../helpers/sqlite-d1";
+import { rpgjsPack } from "./course-fixtures";
 
 const dbs: SqliteD1[] = [];
 afterEach(() => { for (const db of dbs.splice(0)) db.sqlite.close(); });
@@ -26,11 +27,7 @@ function fixture(overrides: Partial<Env> = {}) {
 }
 
 const demoPack = {
-  "course.json": JSON.stringify({
-    id: "demo", slug: "demo", title: "演示课程", summary: "M0 验收用",
-    langs: ["javascript", "python"], entry: "start.txt",
-  }),
-  "start.txt": "changeBg:main;say:导师:欢迎来到 CodeQuest;code:ch01 -lang=javascript;",
+  ...rpgjsPack({ title: "演示课程", summary: "M0 验收用", langs: ["javascript", "python"] }),
   "challenges/ch01.json": JSON.stringify({
     id: "ch01", title: "第一个挑战", lang: "javascript", template: "// TODO",
     judge: "j01", goals: [{ id: "g1", text: "包含输出", check: { kind: "source-regex", pattern: "console\\.log" } }],

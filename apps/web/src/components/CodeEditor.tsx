@@ -11,9 +11,10 @@ interface Props {
   diagnostics?: { line: number; message: string }[];
   /** Course-provided TypeScript declarations for the script subset (for example `game.player.move`). */
   apiDeclaration?: string;
+  readOnly?: boolean;
 }
 
-export function CodeEditor({ value, language, onChange, diagnostics = [], apiDeclaration }: Props) {
+export function CodeEditor({ value, language, onChange, diagnostics = [], apiDeclaration, readOnly = false }: Props) {
   const { t } = useI18n();
   const { theme } = useTheme();
   const container = useRef<HTMLDivElement>(null);
@@ -34,6 +35,8 @@ export function CodeEditor({ value, language, onChange, diagnostics = [], apiDec
       scrollBeyondLastLine: false,
       lineNumbersMinChars: 3,
       padding: { top: 10 },
+      readOnly,
+      domReadOnly: readOnly,
     });
     instance.onDidChangeModelContent(() => changeRef.current(instance.getValue()));
     editor.current = instance;
@@ -69,6 +72,10 @@ export function CodeEditor({ value, language, onChange, diagnostics = [], apiDec
   useEffect(() => {
     if (editor.current && editor.current.getValue() !== value) editor.current.setValue(value);
   }, [value]);
+
+  useEffect(() => {
+    editor.current?.updateOptions({ readOnly, domReadOnly: readOnly });
+  }, [readOnly]);
 
   useEffect(() => {
     if (editor.current) setDiagnostics(editor.current, diagnostics);

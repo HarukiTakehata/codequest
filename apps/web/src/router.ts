@@ -3,9 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 export type LearnerRoute =
   | { name: "setup" }
   | { name: "login" }
+  | { name: "forgot" }
+  | { name: "reset"; token?: string }
   | { name: "password" }
   | { name: "courses" }
-  | { name: "course"; courseId: string }
+  | { name: "course"; courseId: string; level?: string }
   | { name: "free" }
   | { name: "container" }
   | { name: "notfound" };
@@ -15,6 +17,8 @@ export type NavigableLearnerRoute = Exclude<LearnerRoute, { name: "notfound" }>;
 export const LEARNER_PATHS = {
   setup: "/setup",
   login: "/login",
+  forgot: "/forgot",
+  reset: "/reset",
   password: "/password",
   courses: "/courses",
   free: "/free",
@@ -25,11 +29,16 @@ export function coursePath(courseId: string): string {
   return `${LEARNER_PATHS.courses}/${encodeURIComponent(courseId)}`;
 }
 
-export function routeFromPath(pathname: string): LearnerRoute {
+export function routeFromPath(pathname: string, search = ""): LearnerRoute {
   const path = pathname.replace(/\/+$/, "") || "/";
   if (path === "/" || path === LEARNER_PATHS.courses) return { name: "courses" };
   if (path === LEARNER_PATHS.setup) return { name: "setup" };
   if (path === LEARNER_PATHS.login) return { name: "login" };
+  if (path === LEARNER_PATHS.forgot) return { name: "forgot" };
+  if (path === LEARNER_PATHS.reset) {
+    const token = new URLSearchParams(search).get("token")?.trim() || undefined;
+    return token && token.length <= 512 ? { name: "reset", token } : { name: "reset" };
+  }
   if (path === LEARNER_PATHS.password) return { name: "password" };
   if (path === LEARNER_PATHS.free) return { name: "free" };
   if (path === LEARNER_PATHS.container) return { name: "container" };
@@ -38,7 +47,11 @@ export function routeFromPath(pathname: string): LearnerRoute {
   if (course) {
     try {
       const courseId = decodeURIComponent(course);
-      if (courseId && !courseId.includes("/")) return { name: "course", courseId };
+      if (courseId && !courseId.includes("/")) {
+        const params = new URLSearchParams(search);
+        const level = params.get("level")?.trim() || undefined;
+        return level ? { name: "course", courseId, level } : { name: "course", courseId };
+      }
     } catch {
       // Malformed percent-encoding is an unknown learner route.
     }
@@ -46,10 +59,26 @@ export function routeFromPath(pathname: string): LearnerRoute {
   return { name: "notfound" };
 }
 
+export function searchForRoute(route: NavigableLearnerRoute): string {
+  if (route.name === "reset" && route.token) {
+    return `?token=${encodeURIComponent(route.token)}`;
+  }
+  if (route.name !== "course" || !route.level) return "";
+  const params = new URLSearchParams();
+  params.set("level", route.level);
+  return `?${params.toString()}`;
+}
+
+export function locationForRoute(route: NavigableLearnerRoute): string {
+  return `${pathForRoute(route)}${searchForRoute(route)}`;
+}
+
 export function pathForRoute(route: NavigableLearnerRoute): string {
   switch (route.name) {
     case "setup": return LEARNER_PATHS.setup;
     case "login": return LEARNER_PATHS.login;
+    case "forgot": return LEARNER_PATHS.forgot;
+    case "reset": return LEARNER_PATHS.reset;
     case "password": return LEARNER_PATHS.password;
     case "courses": return LEARNER_PATHS.courses;
     case "course": return coursePath(route.courseId);
@@ -58,23 +87,28 @@ export function pathForRoute(route: NavigableLearnerRoute): string {
   }
 }
 
+/** Recovery pages stay reachable without a session and bypass auth redirects. */
+export function isPublicRoute(route: LearnerRoute): route is Extract<LearnerRoute, { name: "forgot" | "reset" }> {
+  return route.name === "forgot" || route.name === "reset";
+}
+
 export function isProtectedRoute(route: LearnerRoute): route is Extract<LearnerRoute, { name: "courses" | "course" | "free" | "container" }> {
   return route.name === "courses" || route.name === "course" || route.name === "free" || route.name === "container";
 }
 
 export function useLearnerRoute() {
-  const [route, setRoute] = useState<LearnerRoute>(() => routeFromPath(window.location.pathname));
+  const [route, setRoute] = useState<LearnerRoute>(() => routeFromPath(window.location.pathname, window.location.search));
 
   useEffect(() => {
-    const onPopState = () => setRoute(routeFromPath(window.location.pathname));
+    const onPopState = () => setRoute(routeFromPath(window.location.pathname, window.location.search));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   const navigate = useCallback((next: NavigableLearnerRoute, replace = false) => {
-    const path = pathForRoute(next);
-    if (window.location.pathname !== path) {
-      window.history[replace ? "replaceState" : "pushState"](null, "", path);
+    const location = locationForRoute(next);
+    if (`${window.location.pathname}${window.location.search}` !== location) {
+      window.history[replace ? "replaceState" : "pushState"](null, "", location);
     }
     setRoute(next);
     window.scrollTo({ top: 0, behavior: "instant" });

@@ -48,14 +48,28 @@ export function formatBytes(value: number | undefined, locale: Locale = "zh"): s
   return `${formatted} ${units[index]}`;
 }
 
-export function safeExternalUrl(value: string | null): string | null {
-  if (!value) return null;
+const RELATIVE_URL_BASE = "https://codequest.invalid";
+const DEFAULT_EDITOR_URL = "/editor/";
+
+export function safeExternalUrl(value: string | null | undefined): string | null {
+  const candidate = value?.trim();
+  if (!candidate) return null;
   try {
-    const url = new URL(value);
+    if (candidate.startsWith("/")) {
+      const url = new URL(candidate, RELATIVE_URL_BASE);
+      if (url.origin !== RELATIVE_URL_BASE) return null;
+      return `${url.pathname}${url.search}${url.hash}`;
+    }
+    const url = new URL(candidate);
     return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
   } catch {
     return null;
   }
+}
+
+/** editor_url 缺失时使用同源嵌入编辑器；显式非法值仍返回 null 以便显示错误提示。 */
+export function editorHref(value: string | null | undefined): string | null {
+  return safeExternalUrl(value) ?? (value?.trim() ? null : DEFAULT_EDITOR_URL);
 }
 
 export function initials(name: string | null | undefined, username?: string | null, email?: string | null): string {
@@ -79,6 +93,7 @@ const auditTargetMessageKeys: Record<string, MessageKey> = {
   batch: "admin.audit.target.batch",
   issued_batch: "admin.audit.target.batch",
   system: "admin.audit.target.system",
+  settings: "admin.audit.target.settings",
 };
 
 const auditActionMessageKeys: Record<string, MessageKey> = {
@@ -103,6 +118,7 @@ const auditActionMessageKeys: Record<string, MessageKey> = {
   "course_created": "admin.audit.action.courseCreated",
   "course_updated": "admin.audit.action.courseUpdated",
   "course_published": "admin.audit.action.coursePublished",
+  "settings_updated": "admin.audit.action.settingsUpdated",
 };
 
 export function batchStatusLabel(status: IssuedBatch["status"], t: TranslateFn): string {

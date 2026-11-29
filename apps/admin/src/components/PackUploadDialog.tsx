@@ -24,18 +24,22 @@ function parsePack(text: string): { pack: CoursePack; title?: string; slug?: str
   if (new TextEncoder().encode(JSON.stringify(pack)).length > 1_500_000) {
     throw new LocalizedError("pack.tooLarge");
   }
-  if (!pack["course.json"]) throw new LocalizedError("pack.missingCourseJson");
   for (const path of Object.keys(pack)) {
     if (path.startsWith("/") || path.includes("\\") || path.split("/").includes("..")) {
       throw new LocalizedError("pack.invalidPath", { path });
     }
   }
+  if (pack["course.json"] !== undefined || pack["start.txt"] !== undefined) {
+    throw new LocalizedError("coursePack.legacyRemoved");
+  }
+  if (!pack["project.json"]) throw new LocalizedError("coursePack.missingProjectJson");
   let metadata: { title?: unknown; slug?: unknown } = {};
   try {
-    const value = JSON.parse(pack["course.json"]) as { title?: unknown; slug?: unknown };
-    if (value && typeof value === "object") metadata = value;
+    const value = JSON.parse(pack["project.json"]) as { title?: unknown; slug?: unknown };
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid project");
+    metadata = value;
   } catch {
-    throw new LocalizedError("pack.invalidCourseJson");
+    throw new LocalizedError("coursePack.invalidProjectJson");
   }
   return {
     pack,
@@ -136,7 +140,7 @@ export function PackUploadDialog({ open, onClose, onUploaded }: {
       open={open}
       onClose={close}
       title={t("pack.title")}
-      description={t("pack.description")}
+      description={t("coursePack.description")}
       footer={<><Button variant="ghost" onClick={close} disabled={busy}>{t("common.cancel")}</Button><Button onClick={() => void upload()} loading={busy} disabled={!pack}><UploadCloud size={16} />{t("pack.validateUpload")}</Button></>}
     >
       <div className="segmented-control" aria-label={t("pack.method")}>
@@ -145,13 +149,13 @@ export function PackUploadDialog({ open, onClose, onUploaded }: {
       </div>
       {mode === "file" ? (
         <div className={`dropzone compact-dropzone ${dragging ? "is-dragging" : ""}`} onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
-          <span className="dropzone-icon"><FileJson size={26} /></span><h3>{filename || t("pack.dropTitle")}</h3><p>{t("pack.dropDescription")}</p>
+          <span className="dropzone-icon"><FileJson size={26} /></span><h3>{filename || t("pack.dropTitle")}</h3><p>{t("coursePack.dropDescription")}</p>
           <Button variant="outline" size="small" onClick={() => fileInput.current?.click()}>{t("pack.chooseFile")}</Button>
           <input ref={fileInput} className="sr-only" type="file" accept=".json,application/json" aria-label={t("pack.fileInputLabel")} onChange={(event) => void loadFile(event.target.files?.[0])} />
         </div>
       ) : (
         <label htmlFor="course-pack-json">{t("pack.jsonLabel")}
-          <textarea id="course-pack-json" className="field json-textarea" value={text} onChange={(event) => { setText(event.target.value); setPack(null); setMetadata({}); setFilename(""); setError(null); }} onBlur={() => { if (text.trim()) validate(text, t("pack.pastedFilename")); }} placeholder={t("pack.placeholder")} rows={10} spellCheck={false} autoComplete="off" />
+          <textarea id="course-pack-json" className="field json-textarea" value={text} onChange={(event) => { setText(event.target.value); setPack(null); setMetadata({}); setFilename(""); setError(null); }} onBlur={() => { if (text.trim()) validate(text, t("pack.pastedFilename")); }} placeholder={t("coursePack.placeholder")} rows={10} spellCheck={false} autoComplete="off" />
         </label>
       )}
       {pack && (
@@ -159,7 +163,7 @@ export function PackUploadDialog({ open, onClose, onUploaded }: {
           <CheckCircle2 size={19} /><div><strong>{metadata.title || filename || t("pack.ready")}</strong><p>{metadata.slug ? `${t("pack.slug", { slug: metadata.slug })} · ` : ""}{t("pack.fileCount", { count: Object.keys(pack).length })} · {formatBytes(bytes, locale)}</p></div>
         </div>
       )}
-      <div className="notice notice-info"><FileJson size={17} /><span>{t("pack.clientValidation")}</span></div>
+      <div className="notice notice-info"><FileJson size={17} /><span>{t("coursePack.clientValidation")}</span></div>
       <InlineFieldError>{error}</InlineFieldError>
     </Modal>
   );

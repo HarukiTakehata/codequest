@@ -5,7 +5,7 @@
   "lang": "javascript",
   "mode": "code",
   "template": "// TODO: 用 console.log 输出 hello\nconsole.log(\"TODO\");\n",
-  "judge": "j_js_hello",
+  "judge": "j_js_hello_hidden",
   "goals": [
     { "id": "g-log", "text": "使用 console.log 输出", "check": { "kind": "source-regex", "pattern": "console\\.log" } },
     { "id": "g-out", "text": "输出中包含 hello", "check": { "kind": "output-contains", "value": "hello" } },

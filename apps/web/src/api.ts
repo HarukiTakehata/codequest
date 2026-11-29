@@ -40,6 +40,7 @@ export interface SetupStatus {
 export interface CourseInfo {
   id: string; slug: string; title: string; summary: string;
   langs: string[]; difficulty: string; version: number;
+  kind?: "rpgjs" | "classic";
 }
 
 export type CoursePack = Record<string, string>;
@@ -62,6 +63,14 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     request<{ ok: boolean }>("/api/v1/auth/password", {
       method: "POST", body: JSON.stringify({ current_password, new_password }),
+    }),
+  forgotPassword: (email: string) =>
+    request<{ ok: boolean }>("/api/v1/auth/forgot-password", {
+      method: "POST", body: JSON.stringify({ email }),
+    }),
+  resetPassword: (token: string, new_password: string) =>
+    request<{ ok: boolean }>("/api/v1/auth/reset-password", {
+      method: "POST", body: JSON.stringify({ token, new_password }),
     }),
   courses: () => request<{ courses: CourseInfo[] }>("/api/v1/courses"),
   pack: (id: string) => request<{ pack: CoursePack }>(`/api/v1/courses/${id}/pack`),
@@ -94,4 +103,55 @@ export const freeform = {
     request<{ draft: FreeformDraft }>(`/api/v1/freeform/${lang}`, {
       method: "PUT", body: JSON.stringify(draft),
     }),
+};
+
+export type ClassicLevelStatus = "locked" | "in_progress" | "awaiting_outro" | "completed";
+export interface ClassicLevelSummary {
+  id: string; chapterId: string; order: number; title: string; summary?: string; objective: string;
+  estimatedMinutes?: number; lang: string; rewardPoints: number; status: ClassicLevelStatus;
+  attemptCount: number; bestScore?: number; passedAt?: string; completionId?: string;
+  introDialogueId?: string; outroDialogueId?: string; unlockReason?: "previous_level" | "condition";
+}
+export interface ClassicOutline {
+  course: CourseInfo & { kind: "classic" };
+  chapters: Array<{ id: string; title: string; summary?: string; levelIds: string[]; completed: number; total: number }>;
+  levels: ClassicLevelSummary[];
+  progress: { revision: number; currentLevelId?: string; completed: number; total: number; points: number; variables: Record<string, unknown> };
+}
+export interface ClassicDialogueNode {
+  id: string; type: "line" | "choice" | "branch" | "set" | "end";
+  speakerId?: string; text?: string; next?: string; prompt?: string;
+  options?: Array<{ id: string; text: string; conditions?: unknown[]; next: string }>;
+  cases?: Array<{ condition: unknown; next: string }>; elseNext?: string; writes?: Array<{ key: string; op: string; value: unknown }>;
+}
+export interface ClassicDialogue {
+  id: string; title: string; startNodeId: string;
+  speakers: Array<{ id: string; name: string; portraitMediaId?: string }>;
+  backgroundMediaId?: string;
+  typewriter: { enabled: boolean; charsPerSecond: number; autoAdvanceMs: number };
+  nodes: ClassicDialogueNode[];
+}
+export interface ClassicLevelDetail {
+  courseVersion: string; revision: number;
+  level: ClassicLevelSummary & { chapterId: string };
+  challenge: { id: string; title: string; description: string; lang: string; mode: string; template: string; goals: unknown[]; requireAllGoals: boolean; presetFiles: Record<string, string>; termMode?: string; hint?: string };
+  publicJudge: { id: string; cases: Array<{ id: string; name: string; stdin: string; expected: string; mode: string; weight?: number }> };
+  dialogues: { intro?: ClassicDialogue; outro?: ClassicDialogue };
+  variables: Record<string, unknown>;
+}
+export interface ClassicCaseVerdict {
+  caseId: string; visibility: "public" | "sealed"; passed: boolean; reason: "ok" | "output" | "stderr" | "timeout" | "missing";
+  actual?: string; stderr?: string; exitCode?: number; expected?: string; diff?: Array<{ line: number; expected: string; actual: string }>;
+}
+export interface ClassicAttemptVerdict {
+  attemptId: string; passed: boolean; score: number; results: ClassicCaseVerdict[];
+  completionId?: string; outroDialogueId?: string; createdAt: string; progress: ClassicOutline["progress"];
+}
+export const classic = {
+  outline: (id: string) => request<ClassicOutline>(`/api/v1/courses/${id}/classic`),
+  level: (id: string, levelId: string) => request<ClassicLevelDetail>(`/api/v1/courses/${id}/classic/levels/${encodeURIComponent(levelId)}`),
+  attempt: (id: string, levelId: string, body: { attemptId: string; courseVersion: string; baseRevision: number; levelId: string; challengeId: string; codeHash: string; introTrace: Array<{ nodeId: string; optionId: string }>; runs: Array<{ caseId: string; stdout: string; stderr: string; exitCode: number }> }) =>
+    request<{ verdict: ClassicAttemptVerdict }>(`/api/v1/courses/${id}/classic/levels/${encodeURIComponent(levelId)}/attempt`, { method: "POST", body: JSON.stringify(body) }),
+  complete: (id: string, levelId: string, body: { completionId: string; baseRevision: number; outroTrace?: Array<{ nodeId: string; optionId: string }> }) =>
+    request<{ completion: { completionId: string; levelId: string; completedAt: string }; progress: ClassicOutline["progress"] }>(`/api/v1/courses/${id}/classic/levels/${encodeURIComponent(levelId)}/complete`, { method: "POST", body: JSON.stringify(body) }),
 };

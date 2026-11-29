@@ -15,16 +15,19 @@ function assets(files: Record<string, string>, spaFallback = false): Fetcher {
       return new Response(body, {
         status: 200,
         headers: {
-          "Content-Type": usedFallback ? "text/html" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html",
+          "Content-Type": usedFallback ? "text/html" : path.endsWith(".js") ? "text/javascript"
+            : path.endsWith(".css") ? "text/css"
+              : path.endsWith(".json") ? "application/json"
+                : path.endsWith(".png") ? "image/png" : "text/html",
         },
       });
     },
   } as unknown as Fetcher;
 }
 
-function call(path: string, fetcher?: Fetcher) {
+function call(path: string, fetcher?: Fetcher, headers?: Record<string, string>) {
   const env = { ...(fetcher ? { ASSETS: fetcher } : {}) } as Env;
-  return createApp().fetch(new Request(`https://test.local${path}`), env, {
+  return createApp().fetch(new Request(`https://test.local${path}`, { headers }), env, {
     waitUntil() {}, passThroughOnException() {},
   } as unknown as ExecutionContext);
 }
@@ -81,6 +84,30 @@ describe("同源 RPGJS 地图编辑器 /editor 路由", () => {
     expect(await missing.text()).not.toContain("learning app");
   });
 
+  it("素材索引与 Kenney 媒体按静态资源返回，深层路径不回退到编辑器 HTML", async () => {
+    const index = JSON.stringify({ version: 1, packs: [], assets: [] });
+    const png = Buffer.from("89504e470d0a1a0a", "hex").toString("latin1");
+    const fetcher = assets({
+      "/editor/index.html": editorHtml,
+      "/editor/assets/media-index.json": index,
+      "/editor/kenney/tiny-town/tiles/tile-0000.png": png,
+      "/index.html": webHtml,
+    }, true);
+    const indexResponse = await call("/editor/assets/media-index.json", fetcher);
+    expect(indexResponse.status).toBe(200);
+    expect(indexResponse.headers.get("content-type")).toContain("application/json");
+    expect(await indexResponse.text()).toBe(index);
+
+    const imageResponse = await call("/editor/kenney/tiny-town/tiles/tile-0000.png", fetcher);
+    expect(imageResponse.status).toBe(200);
+    expect(await imageResponse.text()).toBe(png);
+    expect(imageResponse.headers.get("content-security-policy")).toContain("default-src 'self'");
+
+    const missing = await call("/editor/kenney/missing.png", fetcher);
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).not.toContain("codequest-app");
+  });
+
   it("即使 Assets SPA 回退返回学习端 HTML，缺失的编辑器资源仍明确 404", async () => {
     const fetcher = assets({
       "/editor/index.html": editorHtml,
@@ -104,5 +131,30 @@ describe("同源 RPGJS 地图编辑器 /editor 路由", () => {
     }));
     expect(wrongApp.status).toBe(404);
     expect(await wrongApp.text()).toContain("地图编辑器未构建");
+  });
+
+  it("浏览器带 If-None-Match 重新验证时仍返回完整编辑器 HTML", async () => {
+    const fetcher = {
+      async fetch(input: Request) {
+        if (input.headers.has("if-none-match") || input.headers.has("if-modified-since")) {
+          return new Response(null, { status: 304 });
+        }
+        const asset = new URL(input.url).pathname.endsWith(".js");
+        return new Response(asset ? "console.log('editor')" : editorHtml, {
+          status: 200,
+          headers: { "Content-Type": asset ? "text/javascript" : "text/html", ETag: '"editor-v1"' },
+        });
+      },
+    } as unknown as Fetcher;
+    for (const path of ["/editor/", "/editor/assets/app.js"]) {
+      const response = await call(path, fetcher, {
+        "If-None-Match": '"editor-v1"',
+        "If-Modified-Since": "Wed, 28 Nov 2026 00:00:00 GMT",
+      });
+      expect(response.status, path).toBe(200);
+      const body = await response.text();
+      expect(body, path).toContain(path.endsWith(".js") ? "console.log('editor')" : 'name="codequest-app" content="editor"');
+      expect(body, path).not.toContain("未构建");
+    }
   });
 });

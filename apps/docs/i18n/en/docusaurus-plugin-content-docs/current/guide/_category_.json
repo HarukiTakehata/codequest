@@ -1,0 +1,9 @@
+{
+  "label": "User guide",
+  "position": 1,
+  "link": {
+    "type": "generated-index",
+    "title": "CodeQuest user guide",
+    "description": "Public guidance for setup, course authoring, learning, and troubleshooting."
+  }
+}

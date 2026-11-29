@@ -18,7 +18,6 @@
   "include": [
     "src/**/*.ts",
     "packages/**/*.ts",
-    "apps/web/src/engine/**/*.ts",
     "tests/**/*.ts"
   ],
   "exclude": ["node_modules", "apps/web/dist"]

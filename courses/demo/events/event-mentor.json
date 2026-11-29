@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "event-mentor",
+  "name": "导师",
+  "trigger": { "on": "action" },
+  "mode": "shared",
+  "blocks": [
+    { "id": "b-welcome", "type": "dialog", "speaker": "导师", "text": "欢迎来到 CodeQuest。按互动键开始入门挑战。" },
+    { "id": "b-quest", "type": "quest", "questId": "quest-demo", "op": "start" },
+    { "id": "b-js1", "type": "challenge", "challengeId": "ch01_js_hello" },
+    { "id": "b-js2", "type": "challenge", "challengeId": "ch02_js_sum" },
+    { "id": "b-js3", "type": "challenge", "challengeId": "ch03_js_fizzbuzz" },
+    { "id": "b-py1", "type": "challenge", "challengeId": "ch02_py_sum" },
+    { "id": "b-py2", "type": "challenge", "challengeId": "ch03_py_max" },
+    { "id": "b-py3", "type": "challenge", "challengeId": "ch04_py_freq" },
+    { "id": "b-java1", "type": "challenge", "challengeId": "ch01_java_hello" },
+    { "id": "b-java2", "type": "challenge", "challengeId": "ch02_java_sum" },
+    { "id": "b-c1", "type": "challenge", "challengeId": "ch01_c_hello" },
+    { "id": "b-c2", "type": "challenge", "challengeId": "ch02_c_sum" },
+    { "id": "b-c3", "type": "challenge", "challengeId": "ch03_c_template" },
+    { "id": "b-sh1", "type": "token", "challengeId": "sh01_explore", "onSuccess": [], "onFail": [] },
+    { "id": "b-sh2", "type": "token", "challengeId": "sh02_explore_l2", "onSuccess": [], "onFail": [] },
+    { "id": "b-sh3", "type": "token", "challengeId": "sh03_explore_l3", "onSuccess": [], "onFail": [] },
+    { "id": "b-sh4", "type": "token", "challengeId": "sh04_explore_l4", "onSuccess": [], "onFail": [] },
+    { "id": "b-sh5", "type": "token", "challengeId": "sh05_explore_l5", "onSuccess": [], "onFail": [] },
+    { "id": "b-shs", "type": "challenge", "challengeId": "sh02_script" },
+    { "id": "b-vars", "type": "variable", "key": "quest.demo", "op": "set", "value": 1 },
+    { "id": "b-done", "type": "complete", "goal": "demo-complete", "message": "入门挑战完成" }
+  ]
+}

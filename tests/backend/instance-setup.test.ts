@@ -3,14 +3,12 @@ import { createApp } from "../../src/index";
 import type { Env } from "../../src/types";
 import { applyAllMigrations, SqliteD1 } from "../helpers/sqlite-d1";
 import { MemoryR2 } from "../helpers/memory-r2";
+import { rpgjsPack } from "./course-fixtures";
 
 const dbs: SqliteD1[] = [];
 afterEach(() => { for (const db of dbs.splice(0)) db.sqlite.close(); });
 
-const coursePack = {
-  "course.json": JSON.stringify({ id: "init", slug: "init", title: "初始化课程", entry: "start.txt" }),
-  "start.txt": "say:导师:初始化;end;",
-};
+const coursePack = rpgjsPack({ id: "init", slug: "init", title: "初始化课程" });
 
 function fixture(overrides: Partial<Env> = {}) {
   const db = new SqliteD1();

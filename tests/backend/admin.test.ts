@@ -4,6 +4,7 @@ import { sha256Hex } from "../../src/lib/crypto";
 import { parseRoster } from "../../src/lib/csv";
 import type { Env, UserRole } from "../../src/types";
 import { applyAllMigrations, builtin, SqliteD1 } from "../helpers/sqlite-d1";
+import { rpgjsPack } from "./course-fixtures";
 
 const fs = builtin<{ readFileSync(path: URL, encoding: string): string; readdirSync(path: URL): string[] }>("node:fs");
 const dbs: SqliteD1[] = [];
@@ -52,13 +53,7 @@ interface AuditEvent {
   created_at: string;
 }
 
-const demoPack = {
-  "course.json": JSON.stringify({
-    id: "demo", slug: "demo", title: "演示课程", summary: "M6.1 验收",
-    langs: ["javascript"], entry: "start.txt",
-  }),
-  "start.txt": "say:导师:欢迎;end;",
-};
+const demoPack = rpgjsPack({ title: "演示课程", summary: "M6.1 验收" });
 
 function fixture(overrides: Partial<Env> = {}) {
   const db = new SqliteD1();
@@ -202,6 +197,29 @@ describe("M6.1 管理 API · 门禁与配置", () => {
     f.db.sqlite.prepare("DELETE FROM instance_settings WHERE k = 'instance_name'").run();
     const config = await json<{ instance_name: string }>(await f.call("/api/v1/admin/config", undefined, admin));
     expect(config.instance_name).toBe("CodeQuest");
+  });
+
+  it("editor_url 未配置时回退同源 /editor/，显式配置（含非法值）原样返回", async () => {
+    const missing = fixture();
+    const missingAdmin = await setup(missing);
+    const defaultConfig = await json<{ editor_url: string | null; learner_url: string | null }>(
+      await missing.call("/api/v1/admin/config", undefined, missingAdmin),
+    );
+    expect(defaultConfig).toMatchObject({ editor_url: "/editor/", learner_url: null });
+
+    const blank = fixture({ EDITOR_URL: "   " });
+    const blankAdmin = await setup(blank);
+    const blankConfig = await json<{ editor_url: string | null }>(
+      await blank.call("/api/v1/admin/config", undefined, blankAdmin),
+    );
+    expect(blankConfig.editor_url).toBe("/editor/");
+
+    const explicit = fixture({ EDITOR_URL: "javascript:alert(1)", LEARNER_URL: " https://learn.example.test " });
+    const explicitAdmin = await setup(explicit);
+    const explicitConfig = await json<{ editor_url: string | null; learner_url: string | null }>(
+      await explicit.call("/api/v1/admin/config", undefined, explicitAdmin),
+    );
+    expect(explicitConfig).toMatchObject({ editor_url: "javascript:alert(1)", learner_url: "https://learn.example.test" });
   });
 
   it("普通学生访问全部管理接口返回 403", async () => {
@@ -1017,7 +1035,7 @@ describe("M6.1 管理 API · 审计与课程", () => {
     const f = fixture({ REGISTRATION_ENABLED: "true" });
     const admin = await setup(f);
     const student = await registerStudent(f, "student", "student-password-123", "student@example.test");
-    expect((await f.call("/api/v1/admin/courses", { pack: { "course.json": "{}" } }, admin)).status).toBe(400);
+    expect((await f.call("/api/v1/admin/courses", { pack: { "project.json": "{}" } }, admin)).status).toBe(400);
     const oversized = { ...demoPack, "large.txt": "x".repeat(1_500_000) };
     const oversizedResponse = await f.call("/api/v1/admin/courses", { pack: oversized }, admin);
     expect(oversizedResponse.status).toBe(413);
@@ -1047,9 +1065,8 @@ describe("M6.1 管理 API · 审计与课程", () => {
     expect(adminDisabled.courses[0]?.enabled).toBe(false);
 
     const replacement = structuredClone(demoPack);
-    replacement["course.json"] = JSON.stringify({
-      id: "demo", slug: "demo", title: "演示课程 v2", summary: "M6.1 验收",
-      langs: ["javascript"], entry: "start.txt",
+    replacement["project.json"] = JSON.stringify({
+      ...JSON.parse(demoPack["project.json"]!), title: "演示课程 v2", summary: "M6.1 验收",
     });
     const reuploaded = await f.call("/api/v1/admin/courses", { pack: replacement }, admin);
     expect(reuploaded.status).toBe(201);
@@ -1094,12 +1111,25 @@ describe("M6.1 管理 API · 过期凭证清理", () => {
   });
 });
 
-describe("M6.1 管理 API · 单一初始化迁移", () => {
-  it("migrations 仅保留 0001 基线，并与 schema.sql 完全一致", () => {
+describe("M6.1 管理 API · 初始化迁移", () => {
+  it("0001 保持基线，增量迁移与 schema.sql 是当前快照", () => {
     const root = new URL("../../migrations/", import.meta.url);
-    expect(fs.readdirSync(root).filter((name) => name.endsWith(".sql"))).toEqual(["0001_init.sql"]);
-    expect(fs.readFileSync(new URL("0001_init.sql", root), "utf8"))
-      .toBe(fs.readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8"));
+    expect(fs.readdirSync(root).filter((name) => name.endsWith(".sql")).sort()).toEqual(expect.arrayContaining([
+      "0001_init.sql", "0002_editor_publish.sql", "0004_password_reset.sql",
+    ]));
+    const baseline = fs.readFileSync(new URL("0001_init.sql", root), "utf8");
+    const editorMigration = fs.readFileSync(new URL("0002_editor_publish.sql", root), "utf8");
+    const resetMigration = fs.readFileSync(new URL("0004_password_reset.sql", root), "utf8");
+    const schema = fs.readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8");
+    // 0001 是不可变基线，仍保留旧默认；0002 重建 courses 后才切换到 project.json。
+    expect(baseline).toContain("entry TEXT NOT NULL DEFAULT 'start.txt'");
+    expect(editorMigration).toContain("entry TEXT NOT NULL DEFAULT 'project.json'");
+    expect(editorMigration).toContain("CREATE TABLE IF NOT EXISTS course_versions");
+    expect(schema).toContain("entry TEXT NOT NULL DEFAULT 'project.json'");
+    expect(schema).toContain("CREATE TABLE IF NOT EXISTS editor_drafts");
+    expect(resetMigration).toContain("CREATE TABLE IF NOT EXISTS password_resets");
+    expect(resetMigration).toContain("token_hash TEXT NOT NULL UNIQUE");
+    expect(schema).toContain("CREATE TABLE IF NOT EXISTS password_resets");
   });
 
   it("用户角色约束仅允许 student、teacher、admin，拒绝 member", () => {

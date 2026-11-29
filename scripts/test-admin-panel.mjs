@@ -83,10 +83,22 @@ const state = {
   ],
   batches: [], audits: [], courses: [{
     id: "crs_demo", slug: "demo", title: "演示课程", summary: "管理面板验收", langs: ["javascript"],
-    difficulty: "beginner", entry: "start.txt", version: 1, bytes: 120, sha256: "a".repeat(64),
+    difficulty: "beginner", entry: "project.json", version: 1, bytes: 120, sha256: "a".repeat(64),
     enabled: true, created_at: "2026-11-27T08:00:00.000Z", updated_at: "2026-11-27T08:00:00.000Z",
   }],
   previewRequests: [], createRequests: [], accountPatches: [], passwordChanges: [],
+  settings: {
+    instance_name: instanceName, registration_enabled: false, maintenance_mode: false,
+    download_link_ttl_hours: 24, editor_url: "/editor/", learner_url: "https://learn.example.test",
+    smtp_host: "smtp.internal", smtp_port: 587, smtp_secure: "starttls", smtp_user: "smtp-user",
+    smtp_password: "stored-smtp-secret", smtp_from: "CodeQuest <noreply@example.test>",
+  },
+  settingsLocks: {
+    instance_name: null, registration_enabled: null, maintenance_mode: null, download_link_ttl_hours: null,
+    editor_url: "EDITOR_URL", learner_url: null, smtp_host: "SMTP_HOST", smtp_port: null,
+    smtp_secure: null, smtp_user: null, smtp_password: null, smtp_from: null,
+  },
+  settingsPatches: [], testMails: [],
 };
 const json = (body, status = 200, headers = {}) => ({ status, contentType: "application/json", body: JSON.stringify(body), headers });
 const unauthorized = () => json({ error: { code: "UNAUTHENTICATED", message: "请先登录", request_id: "e2e" } }, 401);
@@ -104,11 +116,15 @@ const audit = (action, targetType, targetId, metadata = {}) => {
   const actor = currentUser() ?? admin;
   state.audits.unshift({ id: `aud_${state.audits.length + 1}`, actor_id: actor.id, actor_username: actor.username, actor_email: actor.email, action, target_type: targetType, target_id: targetId, metadata, created_at: new Date().toISOString() });
 };
+const settingsView = () => {
+  const { smtp_password, ...settings } = state.settings;
+  return { settings, locks: state.settingsLocks, secrets: { smtpPasswordSet: Boolean(smtp_password) }, envNames: Object.values(state.settingsLocks).filter(Boolean) };
+};
 
 let browser;
 try {
   browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH ?? chromium.executablePath(),
+    executablePath: process.env.CHROMIUM_PATH ?? process.env.C2W_BROWSER ?? chromium.executablePath(),
     headless: true,
     args: ["--no-sandbox", "--disable-gpu"],
   });
@@ -127,7 +143,7 @@ try {
     const body = () => { try { return req.postDataJSON(); } catch { return {}; } };
     let result;
 
-    if (path === "/api/v1/auth/status") result = json({ needs_bootstrap: state.needsBootstrap, setup_url: state.setupUrl, registration_enabled: false });
+    if (path === "/api/v1/auth/status") result = json({ needs_bootstrap: state.needsBootstrap, setup_url: state.setupUrl, registration_enabled: state.settings.registration_enabled });
     else if (path === "/api/v1/setup/status") result = json({ needs_setup: false, instance_name: instanceName });
     else if (path === "/api/v1/me" || path === "/api/v1/auth/me") result = authenticated ? json({ user: currentUser() }) : unauthorized();
     else if (path === "/api/v1/auth/login" && method === "POST") {
@@ -137,7 +153,7 @@ try {
       if (!matched || input.password !== passwords[matched.role]) result = json({ error: { code: "INVALID_CREDENTIALS", message: "用户名、邮箱或密码错误" } }, 401);
       else {
         state.sessionRole = matched.role;
-        result = json({ user: matched }, 200, { "set-cookie": `cq_e2e=${matched.role}; Path=/; HttpOnly; SameSite=Lax` });
+        result = json({ user: matched, must_change_password: matched.must_change_password === true }, 200, { "set-cookie": `cq_e2e=${matched.role}; Path=/; HttpOnly; SameSite=Lax` });
       }
     } else if (path === "/api/v1/auth/logout" && method === "POST") {
       state.sessionRole = null;
@@ -154,11 +170,38 @@ try {
         } else {
           passwords[role] = input.new_password;
           state.passwordChanges.push({ role, current_password: input.current_password, new_password: input.new_password });
+          const actor = currentUser();
+          if (actor) {
+            actor.must_change_password = false;
+            const account = state.accounts.find((item) => item.id === actor.id);
+            if (account) account.must_change_password = false;
+            audit("password_changed", "user", actor.id);
+          }
           state.sessionRole = null;
           result = json({ ok: true, reauth_required: true }, 200, { "set-cookie": "cq_e2e=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" });
         }
       }
-    } else if (path === "/api/v1/admin/config") result = !authenticated ? unauthorized() : !isStaff() ? forbidden() : json({ instance_name: instanceName, editor_url: "https://editor.example.test", learner_url: "https://learn.example.test", download_link_ttl_hours: 24 });
+    } else if (path === "/api/v1/admin/settings") {
+      if (!authenticated) result = unauthorized();
+      else if (!isAdmin()) result = forbidden();
+      else if (method === "GET") result = json(settingsView());
+      else if (method === "PUT") {
+        const patch = body();
+        const fields = Object.keys(patch).filter((key) => !state.settingsLocks[key] && state.settings[key] !== patch[key] && !(key === "smtp_password" && !patch[key]));
+        for (const key of fields) state.settings[key] = patch[key];
+        state.settingsPatches.push(patch);
+        audit("settings_updated", "settings", null, { fields });
+        result = json(settingsView());
+      } else result = json({ error: { code: "NOT_FOUND" } }, 404);
+    } else if (path === "/api/v1/admin/settings/test-mail" && method === "POST") {
+      if (!authenticated) result = unauthorized();
+      else if (!isAdmin()) result = forbidden();
+      else if (!state.settings.smtp_host || !state.settings.smtp_from) result = json({ error: { code: "SMTP_CONFIGURATION", message: "SMTP not configured" } }, 400);
+      else {
+        state.testMails.push({ to: currentUser().email });
+        result = json({ ok: true });
+      }
+    } else if (path === "/api/v1/admin/config") result = !authenticated ? unauthorized() : !isStaff() ? forbidden() : json({ instance_name: state.settings.instance_name, editor_url: state.settings.editor_url, learner_url: state.settings.learner_url, download_link_ttl_hours: state.settings.download_link_ttl_hours });
     else if (path === "/api/v1/admin/overview") {
       if (!authenticated) result = unauthorized();
       else if (!isStaff()) result = forbidden();
@@ -288,8 +331,8 @@ try {
       if (!authenticated) result = unauthorized();
       else if (!isStaff()) result = forbidden();
       else {
-        const meta = JSON.parse(body().pack["course.json"]);
-        const course = { id: "crs_e2e", slug: meta.slug, title: meta.title, summary: meta.summary ?? "", langs: meta.langs ?? [], difficulty: meta.difficulty ?? "beginner", entry: meta.entry ?? "start.txt", version: 1, bytes: 100, sha256: "b".repeat(64), enabled: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        const meta = JSON.parse(body().pack["project.json"]);
+        const course = { id: "crs_e2e", slug: meta.slug, title: meta.title, summary: meta.summary ?? "", langs: meta.langs ?? [], difficulty: meta.difficulty ?? "beginner", entry: "project.json", version: 1, bytes: 100, sha256: "b".repeat(64), enabled: true, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
         state.courses.unshift(course);
         audit("course_published", "course", course.id, { slug: course.slug });
         result = json({ course }, 201);
@@ -339,6 +382,127 @@ try {
   console.log("PASS 管理员用户名登录与鉴权门禁");
   console.log("PASS 工作区显示真实实例名且不展示硬编码在线状态");
 
+  // 深色模式：首帧前脚本跟随系统、显式切换持久化、data-theme 与切换回浅色。
+  const themeToggle = page.getByTestId("theme-toggle");
+  assert.equal(await themeToggle.count(), 1);
+  assert.equal(await page.locator(".topbar-actions .language-switcher + .theme-toggle").count(), 1, "主题按钮应紧邻语言切换");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+  assert.equal(await themeToggle.getAttribute("aria-pressed"), "false");
+  assert.equal(await themeToggle.getAttribute("aria-label"), "切换到深色模式");
+  const systemDarkContext = await browser.newContext({ colorScheme: "dark", viewport: { width: 1024, height: 768 } });
+  const systemDarkPage = await systemDarkContext.newPage();
+  await systemDarkPage.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+  assert.equal(await systemDarkPage.locator("html").getAttribute("data-theme"), "dark", "无存储时应跟随系统深色偏好");
+  assert.equal(await systemDarkPage.evaluate(() => getComputedStyle(document.documentElement).colorScheme), "dark");
+  await systemDarkContext.close();
+  await themeToggle.click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  assert.equal(await themeToggle.getAttribute("aria-pressed"), "true");
+  assert.equal(await themeToggle.getAttribute("aria-label"), "切换到浅色模式");
+  assert.equal(await page.evaluate(() => localStorage.getItem("codequest-theme")), "dark");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(15, 18, 32)");
+  const darkContrast = await page.evaluate(() => {
+    const channels = (value) => value.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [];
+    const luminance = (value) => {
+      const [red, green, blue] = channels(value).map((channel) => {
+        const channelRatio = channel / 255;
+        return channelRatio <= 0.03928 ? channelRatio / 12.92 : ((channelRatio + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const contrast = (foreground, background) => {
+      const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+      return (lighter + 0.05) / (darker + 0.05);
+    };
+    const body = getComputedStyle(document.body);
+    const muted = getComputedStyle(document.querySelector(".panel-heading p") ?? document.body);
+    const field = document.createElement("input");
+    field.className = "field";
+    field.disabled = true;
+    document.body.appendChild(field);
+    const disabled = getComputedStyle(field);
+    const panel = getComputedStyle(document.querySelector(".panel"));
+    const result = {
+      bodyText: contrast(body.color, body.backgroundColor),
+      mutedText: contrast(muted.color, body.backgroundColor),
+      disabledText: contrast(disabled.color, disabled.backgroundColor),
+      panelBorder: panel.borderTopColor,
+      panelBorderWidth: panel.borderTopWidth,
+      panelBackground: panel.backgroundColor,
+    };
+    field.remove();
+    return result;
+  });
+  assert.ok(darkContrast.bodyText >= 4.5, `深色正文对比度不足：${darkContrast.bodyText.toFixed(2)}`);
+  assert.ok(darkContrast.mutedText >= 4.5, `深色辅助文本对比度不足：${darkContrast.mutedText.toFixed(2)}`);
+  assert.ok(darkContrast.disabledText >= 4.5, `深色禁用态对比度不足：${darkContrast.disabledText.toFixed(2)}`);
+  assert.notEqual(darkContrast.panelBorder, "rgba(0, 0, 0, 0)");
+  assert.notEqual(darkContrast.panelBorderWidth, "0px");
+  assert.notEqual(darkContrast.panelBorder, darkContrast.panelBackground);
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), "#0f1220");
+  await page.screenshot({ path: "/tmp/opencode/codequest-admin-dark.png", fullPage: true });
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark", "刷新后应保留深色选择");
+  assert.equal(await page.getByTestId("theme-toggle").getAttribute("aria-pressed"), "true");
+  await page.getByTestId("theme-toggle").click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  assert.equal(await page.evaluate(() => localStorage.getItem("codequest-theme")), "light");
+  await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "light", "切回浅色后刷新仍为浅色");
+  assert.equal(await page.getByTestId("theme-toggle").getAttribute("aria-pressed"), "false");
+  console.log("PASS 深色模式跟随系统、显式切换持久化、data-theme 与切回浅色");
+
+  // 桌面侧栏超长内容滚动到底部时，滚动容器和轨道保持深靛底。
+  const sidebarScroll = await page.evaluate(() => {
+    const sidebar = document.querySelector(".desktop-sidebar");
+    const filler = document.createElement("div");
+    filler.style.height = "1600px";
+    filler.style.flex = "none";
+    sidebar.appendChild(filler);
+    sidebar.scrollTop = sidebar.scrollHeight;
+    const result = {
+      scrollTop: sidebar.scrollTop,
+      background: getComputedStyle(sidebar).backgroundColor,
+      scrollbarColor: getComputedStyle(sidebar).scrollbarColor,
+    };
+    filler.remove();
+    return result;
+  });
+  assert.ok(sidebarScroll.scrollTop > 0, "桌面侧栏应可滚动");
+  assert.equal(sidebarScroll.background, "rgb(21, 26, 45)");
+  assert.match(sidebarScroll.scrollbarColor, /rgb\(21, 26, 45\)/);
+  console.log("PASS 桌面侧栏滚动底部与轨道染色");
+
+  // 未配置 EDITOR_URL 时仍提供同源编辑器入口；顶栏与侧栏均可打开，刷新 20 次保持稳定。
+  const editorLink = page.locator(".topbar-actions a.editor-link");
+  const sidebarEditorLink = page.getByTestId("sidebar-editor-link");
+  await editorLink.waitFor();
+  assert.equal(await editorLink.getAttribute("href"), "/editor/");
+  assert.equal(await editorLink.getAttribute("target"), "_blank");
+  assert.equal(await editorLink.getAttribute("rel"), "noreferrer");
+  assert.equal(await sidebarEditorLink.getAttribute("href"), "/editor/");
+  assert.equal(await page.locator(".editor-unavailable").count(), 0);
+  assert.equal(await page.getByText("编辑器未配置", { exact: true }).count(), 0);
+  await context.route(`${origin}/editor/**`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "text/html; charset=utf-8",
+      body: '<!doctype html><meta name="codequest-app" content="editor"><title>编辑器</title>',
+    });
+  });
+  const [editorTab] = await Promise.all([context.waitForEvent("page"), editorLink.click()]);
+  await editorTab.waitForLoadState("domcontentloaded");
+  assert.equal(new URL(editorTab.url()).pathname, "/editor/");
+  assert.match(await editorTab.content(), /name="codequest-app" content="editor"/);
+  await editorTab.close();
+  for (let refresh = 1; refresh <= 20; refresh += 1) {
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await editorLink.getAttribute("href"), "/editor/", `第 ${refresh} 次刷新顶栏编辑器入口`);
+    assert.equal(await sidebarEditorLink.count(), 1, `第 ${refresh} 次刷新侧栏编辑器入口`);
+    assert.equal(await page.locator(".editor-unavailable").count(), 0, `第 ${refresh} 次刷新不应显示编辑器未配置`);
+  }
+  console.log("PASS 同源编辑器入口与刷新 20 次稳定性");
+
   await page.locator(".topbar-profile").click();
   const profileDialog = page.getByRole("dialog");
   await profileDialog.getByRole("heading", { name: "用户信息", exact: true }).waitFor();
@@ -365,6 +529,36 @@ try {
   await page.getByRole("button", { name: /登录/ }).click();
   await page.getByText("概览", { exact: true }).first().waitFor();
   console.log("PASS 管理员个人资料自助改密、确认校验、会话失效与重新登录");
+
+  await page.getByText("维护环境", { exact: true }).first().click();
+  await page.getByRole("heading", { name: "维护环境", exact: true }).waitFor();
+  assert.equal(await page.locator("#settings-smtp-host").isDisabled(), true, "env 锁定的 SMTP_HOST 应禁用");
+  assert.equal(await page.locator("#settings-editor-url").isDisabled(), true, "env 锁定的 EDITOR_URL 应禁用");
+  await page.getByText("来自环境变量 SMTP_HOST · 已锁定", { exact: true }).waitFor();
+  assert.equal(await page.locator("#settings-smtp-password").inputValue(), "", "已保存密钥不得回显");
+  assert.equal(await page.content().then((html) => html.includes("stored-smtp-secret")), false);
+  await page.locator("#settings-instance-name").fill("维护环境验收实例");
+  await page.locator("#settings-download-ttl").fill("48");
+  await page.locator("#settings-smtp-password").fill("replacement-smtp-secret");
+  await page.getByRole("button", { name: "保存设置", exact: true }).click();
+  await page.getByText("设置已保存。", { exact: true }).waitFor();
+  assert.equal(await page.locator("#settings-smtp-password").inputValue(), "", "保存后 replacement 输入必须清空");
+  assert.equal(state.settings.instance_name, "维护环境验收实例");
+  assert.equal(state.settings.download_link_ttl_hours, 48);
+  assert.equal(state.settings.smtp_password, "replacement-smtp-secret");
+  assert.equal(Object.hasOwn(state.settingsPatches.at(-1), "smtp_host"), false, "前端不得提交 env 锁定字段");
+  assert.equal(state.audits[0].action, "settings_updated");
+  assert.deepEqual(state.audits[0].metadata, { fields: ["instance_name", "download_link_ttl_hours", "smtp_password"] });
+  assert.equal(JSON.stringify(state.audits[0]).includes("replacement-smtp-secret"), false, "审计不得记录密钥值");
+  await page.getByRole("button", { name: "发送测试邮件", exact: true }).click();
+  await page.getByText("测试邮件发送成功。", { exact: true }).waitFor();
+  assert.deepEqual(state.testMails.at(-1), { to: admin.email });
+  await page.screenshot({ path: "/tmp/opencode/codequest-admin-settings.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const settingsOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(settingsOverflow <= 1, `维护环境移动端横向溢出 ${settingsOverflow}px`);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  console.log("PASS 维护环境锁定字段、密钥不回显、保存回显、测试邮件与移动端布局");
 
   await page.getByText("批量发号", { exact: true }).first().click();
   const csvInput = page.locator("textarea").first();
@@ -475,9 +669,10 @@ try {
   console.log("PASS 管理员角色筛选与角色编辑");
 
   await page.getByText("课程管理", { exact: true }).first().click();
-  await page.getByText("当前版本暂不提供课程", { exact: true }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "上传课程包", exact: true }).count(), 0);
-  console.log("PASS 课程页固定无课且不提供上传入口");
+  await page.getByRole("heading", { name: "已上传课程", exact: true }).waitFor();
+  await page.getByRole("row").filter({ hasText: "演示课程" }).waitFor();
+  assert.ok(await page.getByRole("button", { name: "上传课程包", exact: true }).count() > 0);
+  console.log("PASS 课程页展示已上传课程并提供新包上传入口");
 
   assert.ok(await page.getByRole("link", { name: "审计记录", exact: true }).count() > 0);
   await page.getByText("审计记录", { exact: true }).first().click();
@@ -538,9 +733,9 @@ try {
   console.log("PASS 单图标语言切换、导航/账号/发号/审计文案、日期、持久化与键盘交互");
 
   await page.goto(`${origin}/courses`, { waitUntil: "networkidle" });
-  await page.getByText("当前版本暂不提供课程", { exact: true }).waitFor();
+  await page.getByRole("heading", { name: "已上传课程", exact: true }).waitFor();
   await page.goto(`${origin}/courses/`, { waitUntil: "networkidle" });
-  await page.getByText("当前版本暂不提供课程", { exact: true }).waitFor();
+  await page.getByRole("heading", { name: "已上传课程", exact: true }).waitFor();
   const storedKeys = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
   assert.ok(!storedKeys.some((key) => /password|token|session/i.test(key)), `敏感信息落盘: ${storedKeys.join(",")}`);
   assert.equal(await page.evaluate(() => document.cookie.includes("e2e-one-time-token")), false);
@@ -550,6 +745,35 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "打开导航菜单" }).click();
   const drawer = page.getByRole("dialog");
+  const drawerScroll = await page.evaluate(() => {
+    const scroller = document.querySelector(".drawer .modal-body");
+    const content = document.querySelector(".mobile-sidebar-content");
+    const filler = document.createElement("div");
+    filler.style.height = "1600px";
+    filler.style.flex = "none";
+    content.appendChild(filler);
+    scroller.scrollTop = scroller.scrollHeight;
+    const rect = scroller.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + 20, Math.min(rect.bottom - 4, window.innerHeight - 4));
+    const result = {
+      scrollTop: scroller.scrollTop,
+      background: getComputedStyle(scroller).backgroundColor,
+      contentBackground: getComputedStyle(content).backgroundColor,
+      overscroll: getComputedStyle(scroller).overscrollBehavior,
+      hitInsideDrawer: Boolean(hit?.closest(".drawer")),
+      hitTag: hit ? `${hit.tagName}.${hit.className}` : "null",
+      drawerHeight: document.querySelector(".drawer").getBoundingClientRect().height,
+      viewportHeight: window.innerHeight,
+    };
+    filler.remove();
+    return result;
+  });
+  assert.ok(drawerScroll.scrollTop > 0, "抽屉滚动容器应可滚动");
+  assert.equal(drawerScroll.background, "rgb(21, 26, 45)", "抽屉滚动容器背景应始终为深靛色");
+  assert.equal(drawerScroll.contentBackground, "rgb(21, 26, 45)", "抽屉内容背景应始终为深靛色");
+  assert.equal(drawerScroll.overscroll, "contain");
+  assert.equal(drawerScroll.hitInsideDrawer, true, `滚动到底部时最下层仍应是抽屉：${drawerScroll.hitTag}`);
+  assert.ok(Math.abs(drawerScroll.drawerHeight - drawerScroll.viewportHeight) <= 1, "抽屉应使用可视视口高度");
   await drawer.getByRole("link", { name: /账号管理/ }).click();
   await page.getByRole("heading", { name: "账号管理", exact: true }).waitFor();
   assert.equal(await page.getByTestId("language-switcher").isVisible(), true);
@@ -582,6 +806,11 @@ try {
   assert.equal(teacherAudit, 403);
   const teacherConfig = await page.evaluate(async () => (await fetch("/api/v1/admin/config")).status);
   assert.equal(teacherConfig, 200);
+  await page.goto(`${origin}/settings`, { waitUntil: "networkidle" });
+  await page.getByRole("heading", { name: "欢迎回来，教师", exact: true }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/overview");
+  assert.equal(await page.getByRole("link", { name: "维护环境", exact: true }).count(), 0);
+  assert.equal(await page.evaluate(async () => (await fetch("/api/v1/admin/settings")).status), 403);
   const teacherManageTeacher = await page.evaluate(async (id) => (await fetch(`/api/v1/admin/accounts/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -639,6 +868,71 @@ try {
   await page.getByRole("heading", { name: "欢迎回来", exact: true }).waitFor();
   assert.deepEqual(browserErrors, []);
   console.log("PASS 学生用户名登录进入禁止页且管理接口拒绝");
+
+  // 单管理员实例：临时密码强制改密 -> 账号页自助入口 -> 再次自助改密 -> 重新登录。
+  const soloReadyPassword = "solo-admin-ready-123";
+  const soloFinalPassword = "solo-admin-final-123";
+  state.needsBootstrap = false;
+  state.sessionRole = null;
+  const auditsBeforeSolo = state.audits.filter((event) => event.action === "password_changed").length;
+  admin.must_change_password = true;
+  passwords.admin = "solo-temp-password-456";
+  state.accounts = [{
+    id: admin.id, username: admin.username, email: admin.email, display_name: admin.display_name,
+    role: "admin", status: "active", must_change_password: true,
+    created_at: "2026-11-27T08:00:00.000Z", last_seen_at: "2026-11-27T08:00:00.000Z",
+    password_updated_at: "2026-11-27T08:00:00.000Z", batch_id: null, batch_filename: null,
+  }];
+  await context.clearCookies();
+  await page.goto(`${origin}/overview`, { waitUntil: "networkidle" });
+  await page.locator("#login-identifier").fill(admin.username);
+  await page.locator("#login-password").fill(passwords.admin);
+  await page.getByRole("button", { name: /登录/ }).click();
+  await page.getByRole("heading", { name: "请先更新密码", exact: true }).waitFor();
+  const changesBeforeForced = state.passwordChanges.length;
+  await page.locator("#current-password").fill(passwords.admin);
+  await page.locator("#new-password").fill(soloReadyPassword);
+  await page.locator("#confirm-password").fill("different-password-123");
+  await page.getByRole("button", { name: "更新密码", exact: true }).click();
+  await page.getByText("两次输入的新密码不一致。", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: "请先更新密码", exact: true }).count(), 1);
+  assert.equal(state.passwordChanges.length, changesBeforeForced);
+  await page.locator("#confirm-password").fill(soloReadyPassword);
+  await page.getByRole("button", { name: "更新密码", exact: true }).click();
+  await page.getByRole("heading", { name: "欢迎回来", exact: true }).waitFor();
+  assert.equal(state.passwordChanges.at(-1)?.new_password, soloReadyPassword);
+  await page.locator("#login-identifier").fill(admin.username);
+  await page.locator("#login-password").fill(soloReadyPassword);
+  await page.getByRole("button", { name: /登录/ }).click();
+  await page.getByText("概览", { exact: true }).first().waitFor();
+
+  await page.getByRole("link", { name: "账号管理", exact: true }).click();
+  await page.getByRole("heading", { name: "账号管理", exact: true }).waitFor();
+  await page.getByRole("row").filter({ hasText: admin.email }).waitFor();
+  assert.equal(await page.getByRole("row").filter({ hasText: admin.email }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: "重置密码", exact: true }).count(), 0);
+  const selfButton = page.getByRole("button", { name: "修改我的密码", exact: true });
+  assert.equal(await selfButton.count(), 1);
+  console.log("PASS 单管理员临时密码强制改密、确认校验与重新登录");
+
+  await selfButton.click();
+  const selfDialog = page.getByRole("dialog");
+  await selfDialog.getByRole("heading", { name: "修改密码", exact: true }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === "profile-current-password");
+  await selfDialog.locator("#profile-current-password").fill(soloReadyPassword);
+  await selfDialog.locator("#profile-new-password").fill(soloFinalPassword);
+  await selfDialog.locator("#profile-confirm-password").fill(soloFinalPassword);
+  await selfDialog.getByRole("button", { name: "更新密码", exact: true }).click();
+  await page.getByRole("heading", { name: "欢迎回来", exact: true }).waitFor();
+  assert.equal(state.passwordChanges.at(-1)?.new_password, soloFinalPassword);
+  assert.equal(state.accounts[0].must_change_password, false);
+  assert.equal(state.audits.filter((event) => event.action === "password_changed").length, auditsBeforeSolo + 2);
+  await page.locator("#login-identifier").fill(admin.username);
+  await page.locator("#login-password").fill(soloFinalPassword);
+  await page.getByRole("button", { name: /登录/ }).click();
+  await page.getByText("概览", { exact: true }).first().waitFor();
+  assert.deepEqual(browserErrors, []);
+  console.log("PASS 单管理员账号页自助入口、密码区聚焦、改密与重新登录");
 
   state.needsBootstrap = true;
   state.sessionRole = null;

@@ -1,0 +1,11 @@
+{
+  "link.title.开始使用": {"message": "开始使用", "description": "The title of the footer links column with title=开始使用"},
+  "link.title.创作课程": {"message": "创作课程", "description": "The title of the footer links column with title=创作课程"},
+  "link.title.学习与支持": {"message": "学习与支持", "description": "The title of the footer links column with title=学习与支持"},
+  "link.item.label.快速开始": {"message": "快速开始", "description": "Footer link label"},
+  "link.item.label.实例初始化": {"message": "实例初始化", "description": "Footer link label"},
+  "link.item.label.编辑器总览": {"message": "编辑器总览", "description": "Footer link label"},
+  "link.item.label.课程包格式": {"message": "课程包格式", "description": "Footer link label"},
+  "link.item.label.学员课程": {"message": "学员课程", "description": "Footer link label"},
+  "link.item.label.常见问题": {"message": "常见问题", "description": "Footer link label"}
+}

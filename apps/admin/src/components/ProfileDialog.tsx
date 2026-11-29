@@ -15,12 +15,13 @@ const roleMessageKeys: Record<AdminUser["role"], MessageKey> = {
 
 interface ProfileDialogProps {
   user: AdminUser;
+  focusPassword?: boolean;
   onClose: () => void;
   onUpdated: (user: AdminUser) => void;
   onPasswordChanged: () => void;
 }
 
-export function ProfileDialog({ user, onClose, onUpdated, onPasswordChanged }: ProfileDialogProps) {
+export function ProfileDialog({ user, focusPassword = false, onClose, onUpdated, onPasswordChanged }: ProfileDialogProps) {
   const { t, locale } = useI18n();
   const [displayName, setDisplayName] = useState(isPlaceholderDisplayName(user.display_name) ? "" : user.display_name ?? "");
   const [saving, setSaving] = useState(false);
@@ -113,7 +114,7 @@ export function ProfileDialog({ user, onClose, onUpdated, onPasswordChanged }: P
             maxLength={120}
             autoComplete="nickname"
             disabled={busy}
-            data-autofocus
+            data-autofocus={focusPassword ? undefined : true}
           />
         </label>
         <p className="field-hint">{t("profile.identityHint")}</p>
@@ -138,6 +139,7 @@ export function ProfileDialog({ user, onClose, onUpdated, onPasswordChanged }: P
               maxLength={200}
               required
               disabled={busy}
+              data-autofocus={focusPassword ? true : undefined}
             />
           </label>
           <label htmlFor="profile-new-password">{t("admin.profile.password.next")}

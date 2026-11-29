@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type CourseInfo, type CoursePack, type Progress, type User } from "./api";
+import { api, type CourseInfo, type User } from "./api";
 import { canOpenView } from "./features";
-import { Stage } from "./components/Stage";
 import { FreeMode } from "./components/FreeMode";
 import { ContainerShell } from "./components/ContainerShell";
-import { ChangePasswordPage, CourseList, LoginPage, SetupWizard } from "./components/Screens";
+import { ChangePasswordPage, CourseList, ForgotPasswordPage, LoginPage, ResetPasswordPage, SetupWizard } from "./components/Screens";
 import { AppShell } from "./components/AppShell";
+import { CoursePreview } from "./components/CoursePreview";
+import { ClassicCoursePage } from "./components/ClassicCoursePage";
 import { ProfilePanel } from "./components/ProfilePanel";
 import type { MessageKey } from "./i18n";
 import { useI18n } from "./i18n/I18nProvider";
 import {
-  isProtectedRoute, LEARNER_PATHS, pathForRoute, useLearnerRoute,
+  isProtectedRoute, isPublicRoute, LEARNER_PATHS, locationForRoute, pathForRoute, useLearnerRoute,
   type NavigableLearnerRoute,
 } from "./router";
 import "./styles.css";
@@ -29,14 +30,13 @@ function CodeQuestApp() {
   const [instanceName, setInstanceName] = useState("CodeQuest");
   const [adminUrl, setAdminUrl] = useState("/admin/");
   const [course, setCourse] = useState<CourseInfo | null>(null);
-  const [pack, setPack] = useState<CoursePack | null>(null);
-  const [progress, setProgress] = useState<Progress>({});
   const [courseLoading, setCourseLoading] = useState(false);
   const [courseError, setCourseError] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [authNotice, setAuthNotice] = useState<MessageKey | null>(null);
   const pendingRoute = useRef<NavigableLearnerRoute | null>(null);
   const knownCourse = useRef<CourseInfo | null>(null);
+  const publicRoute = isPublicRoute(route);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,10 +71,11 @@ function CodeQuestApp() {
   useEffect(() => {
     if (view === "loading") return;
     if (view === "setup") {
-      if (route.name !== "setup") navigate({ name: "setup" }, true);
+      if (!publicRoute && route.name !== "setup") navigate({ name: "setup" }, true);
       return;
     }
     if (view === "login") {
+      if (publicRoute) return;
       if (route.name !== "login") {
         if (isProtectedRoute(route)) pendingRoute.current = route;
         navigate({ name: "login" }, true);
@@ -84,7 +85,7 @@ function CodeQuestApp() {
       return;
     }
     if (view === "password") {
-      if (!user) return;
+      if (publicRoute || !user) return;
       if (route.name !== "password") {
         if (isProtectedRoute(route)) pendingRoute.current = route;
         navigate({ name: "password" }, true);
@@ -102,7 +103,7 @@ function CodeQuestApp() {
         navigate({ name: "courses" }, true);
         return;
       }
-      if (route.name !== "notfound" && window.location.pathname !== pathForRoute(route)) {
+      if (route.name !== "notfound" && `${window.location.pathname}${window.location.search}` !== locationForRoute(route)) {
         navigate(route, true);
       }
     }
@@ -116,6 +117,7 @@ function CodeQuestApp() {
     const courseId = route.courseId;
     const info = knownCourse.current?.id === courseId ? knownCourse.current : null;
     knownCourse.current = null;
+    setCourse(null);
     setCourseLoading(true);
     setCourseError(false);
 
@@ -127,17 +129,14 @@ function CodeQuestApp() {
         return match;
       });
 
-    void Promise.all([courseResult, api.pack(courseId), api.progress(courseId)])
-      .then(([nextCourse, packResult, progressResult]) => {
+    void courseResult
+      .then((nextCourse) => {
         if (cancelled) return;
         setCourse(nextCourse);
-        setPack(packResult.pack);
-        setProgress(progressResult.progress);
       })
       .catch(() => {
         if (cancelled) return;
         setCourse(null);
-        setPack(null);
         setCourseError(true);
       })
       .finally(() => {
@@ -149,7 +148,9 @@ function CodeQuestApp() {
 
   useEffect(() => {
     let title: string;
-    if (view === "loading") title = t("app.connecting");
+    if (publicRoute && route.name === "forgot") title = t("forgot.title");
+    else if (publicRoute) title = t("reset.title");
+    else if (view === "loading") title = t("app.connecting");
     else if (view === "setup") title = t("setup.title");
     else if (view === "login") title = t("login.title");
     else if (view === "password") title = t("password.title");
@@ -163,15 +164,19 @@ function CodeQuestApp() {
     return () => window.cancelAnimationFrame(frame);
   }, [view, route, course, courseError, instanceName, t]);
 
+  const goToLogin = (notice?: MessageKey) => {
+    pendingRoute.current = null;
+    setProfileOpen(false);
+    setAuthNotice(notice ?? null);
+    setUser(null);
+    setCourse(null);
+    setView("login");
+    navigate({ name: "login" }, true);
+  };
+
   const onAuthDone = (next: User | null, nextInstanceName?: string) => {
     if (!next) {
-      pendingRoute.current = null;
-      setProfileOpen(false);
-      setUser(null);
-      setCourse(null);
-      setPack(null);
-      setView("login");
-      navigate({ name: "login" }, true);
+      goToLogin();
       return;
     }
     setAuthNotice(null);
@@ -189,14 +194,7 @@ function CodeQuestApp() {
 
   const logout = () => {
     void api.logout().catch(() => undefined);
-    pendingRoute.current = null;
-    setProfileOpen(false);
-    setAuthNotice(null);
-    setUser(null);
-    setCourse(null);
-    setPack(null);
-    setView("login");
-    navigate({ name: "login" }, true);
+    goToLogin();
   };
 
   const openCourse = (info: CourseInfo) => {
@@ -209,6 +207,7 @@ function CodeQuestApp() {
       appName={instanceName}
       user={user}
       adminUrl={adminUrl}
+      editorUrl="/editor/"
       homeHref={view === "ready" ? LEARNER_PATHS.courses : undefined}
       onProfile={view === "ready" && user && !user.must_change_password ? () => setProfileOpen(true) : undefined}
       onLogout={logout}
@@ -218,19 +217,33 @@ function CodeQuestApp() {
           user={user}
           onClose={() => setProfileOpen(false)}
           onUpdated={(nextUser) => setUser(nextUser)}
+          onPasswordChanged={() => goToLogin("password.changedNotice")}
         />
       )}
-      {view === "loading" && <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("app.connecting")}</p></div>}
-      {view === "setup" && <SetupWizard onDone={onAuthDone} />}
-      {view === "login" && <LoginPage onDone={onAuthDone} notice={authNotice ?? undefined} />}
-      {view === "password" && user && (
+      {route.name === "forgot" && (
+        <ForgotPasswordPage setupRequired={view === "setup"} onBack={() => navigate({ name: "login" })} />
+      )}
+      {route.name === "reset" && (
+        <ResetPasswordPage
+          token={route.token}
+          setupRequired={view === "setup"}
+          onBack={() => navigate({ name: "forgot" })}
+          onDone={() => goToLogin("reset.success")}
+        />
+      )}
+      {!publicRoute && view === "loading" && <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("app.connecting")}</p></div>}
+      {!publicRoute && view === "setup" && <SetupWizard onDone={onAuthDone} />}
+      {!publicRoute && view === "login" && (
+        <LoginPage onDone={onAuthDone} notice={authNotice ?? undefined} onForgot={() => navigate({ name: "forgot" })} />
+      )}
+      {!publicRoute && view === "password" && user && (
         <ChangePasswordPage
           user={user}
           onDone={onAuthDone}
           onLoginNotice={() => setAuthNotice("password.changedNotice")}
         />
       )}
-      {view === "ready" && user && (
+      {!publicRoute && view === "ready" && user && (
         <>
           {route.name === "courses" && (
             <CourseList
@@ -248,8 +261,16 @@ function CodeQuestApp() {
           {route.name === "course" && courseError && (
             <NotFoundPage title={t("courses.loadFailed")} description={t("routes.notFoundDescription")} onBack={() => navigate({ name: "courses" })} />
           )}
-          {route.name === "course" && course?.id === route.courseId && pack && (
-            <Stage key={course.id} courseId={course.id} pack={pack} progress={progress} onBack={() => navigate({ name: "courses" })} />
+          {route.name === "course" && !courseLoading && !courseError && course?.id === route.courseId && course.kind === "classic" && (
+            <ClassicCoursePage
+              course={course}
+              levelId={route.level}
+              onBack={() => navigate({ name: "courses" })}
+              onLevelChange={(levelId) => navigate({ name: "course", courseId: course.id, ...(levelId ? { level: levelId } : {}) })}
+            />
+          )}
+          {route.name === "course" && !courseLoading && !courseError && course?.id === route.courseId && course.kind !== "classic" && (
+            <CoursePreview course={course} onBack={() => navigate({ name: "courses" })} />
           )}
           {route.name === "notfound" && <NotFoundPage title={t("routes.notFoundTitle")} description={t("routes.notFoundDescription")} onBack={() => navigate({ name: "courses" })} />}
         </>

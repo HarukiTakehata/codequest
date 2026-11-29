@@ -1,0 +1,5 @@
+{
+  "title": {"message": "CodeQuest 文档", "description": "The title in the navbar"},
+  "item.label.使用指南": {"message": "使用指南", "description": "Navbar item with label 使用指南"},
+  "item.label.编辑器": {"message": "编辑器", "description": "Navbar item with label 编辑器"}
+}

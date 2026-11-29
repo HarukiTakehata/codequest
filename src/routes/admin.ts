@@ -10,6 +10,11 @@ import { HttpError } from "../lib/http-error";
 import { parseBody } from "../lib/http";
 import { emailSchema, identityConflict, usernameSchema } from "../lib/identity";
 import { clearExpiredIssuedBatchCredentials } from "../lib/issued-batches";
+import {
+  resolveDownloadTtl, resolveEditorUrl, resolveInstanceName, resolveLearnerUrl,
+} from "../lib/config";
+import { readSettings } from "../lib/settings";
+import { adminSettingsRoutes } from "./admin-settings";
 import { newId } from "../lib/ids";
 import { hashPassword, temporaryPassword, validatePassword } from "../lib/password";
 import { nowIso } from "../lib/time";
@@ -19,7 +24,6 @@ import type { CourseRow, UserRole, UserRow } from "../types";
 
 export const adminRoutes = new Hono<AppEnv>();
 const DOWNLOAD_LINK = /^\/api\/v1\/admin\/accounts\/download\/[^/]+$/;
-const DOWNLOAD_TTL_HOURS = 24;
 const DEFAULT_FILENAME = "codequest-accounts.csv";
 // D1 单查询最多 100 个绑定参数；批量 INSERT 按真实列数切块。
 const D1_BINDING_LIMIT = 100;
@@ -284,14 +288,16 @@ const accountPatchSchema = z.object({
 
 /** nginx auth_request：管理员 204，未登录 401 / 非管理员 403。 */
 adminRoutes.get("/check", requireAdmin, (c) => c.body(null, 204));
+adminRoutes.route("/settings", adminSettingsRoutes);
 
 adminRoutes.get("/config", async (c) => {
-  const instance = await c.get("db").prepare("SELECT v FROM instance_settings WHERE k = 'instance_name'").first<{ v: string | null }>();
+  const settings = await readSettings(c.get("db"));
   return c.json({
-    instance_name: instance?.v?.trim() || "CodeQuest",
-    editor_url: c.env.EDITOR_URL?.trim() || null,
-    learner_url: c.env.LEARNER_URL?.trim() || null,
-    download_link_ttl_hours: DOWNLOAD_TTL_HOURS,
+    instance_name: resolveInstanceName(c.env, settings),
+    // 同源构建内已嵌入编辑器；未显式配置独立部署地址时提供可直接打开的默认入口。
+    editor_url: resolveEditorUrl(c.env, settings),
+    learner_url: resolveLearnerUrl(c.env, settings),
+    download_link_ttl_hours: resolveDownloadTtl(c.env, settings),
   });
 });
 
@@ -400,7 +406,8 @@ adminRoutes.post("/accounts/batch", async (c) => {
   if (existing.emails.size > 0) throw new HttpError(409, "EMAIL_TAKEN", "名单中有邮箱已被占用");
   const filename = body.filename ?? DEFAULT_FILENAME;
   const now = nowIso();
-  const expiresAt = new Date(Date.now() + DOWNLOAD_TTL_HOURS * 60 * 60 * 1000).toISOString();
+  const ttlHours = resolveDownloadTtl(c.env, await readSettings(c.get("db")));
+  const expiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000).toISOString();
   const batchId = newId("bat");
   const token = randomSecret(32);
   const tokenHash = await sha256Hex(`${token}${c.env.TOKEN_PEPPER}`);
@@ -678,7 +685,7 @@ adminRoutes.post("/accounts/:id/password-reset", async (c) => {
   const id = c.req.param("id");
   const user = c.get("user");
   if (id === user.id) {
-    throw new HttpError(403, "CANNOT_RESET_OWN_PASSWORD", "不能重置自己的密码，请通过个人资料自主改密");
+    throw new HttpError(403, "CANNOT_RESET_OWN_PASSWORD", "不能重置自己的密码，请在账号管理页点击「修改我的密码」自助改密");
   }
   const accountScope = accountScopeSql(user);
   const password = temporaryPassword();

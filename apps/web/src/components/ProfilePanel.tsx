@@ -1,21 +1,29 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { CalendarDays, Clock3, Mail, ShieldCheck, UserRound, X } from "lucide-react";
+import { CalendarDays, Clock3, KeyRound, Mail, ShieldCheck, UserRound, X } from "lucide-react";
 import { api, type User } from "../api";
 import { displayNameOf, isPlaceholderDisplayName } from "../display-name";
 import { useI18n } from "../i18n/I18nProvider";
-import { localizeError } from "../i18n/errors";
+import { errorMessageKey, localizeError } from "../i18n/errors";
+import type { MessageKey } from "../i18n";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, validatePasswordChange } from "../password";
 
 interface ProfilePanelProps {
   user: User;
   onClose: () => void;
   onUpdated: (user: User) => void;
+  onPasswordChanged?: () => void;
 }
 
-export function ProfilePanel({ user, onClose, onUpdated }: ProfilePanelProps) {
+export function ProfilePanel({ user, onClose, onUpdated, onPasswordChanged }: ProfilePanelProps) {
   const { t, locale } = useI18n();
   const [displayName, setDisplayName] = useState(isPlaceholderDisplayName(user.display_name) ? "" : user.display_name ?? "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<MessageKey | null>(null);
+  const [passwordBusy, setPasswordBusy] = useState(false);
   const titleId = useId();
 
   useEffect(() => {
@@ -57,6 +65,28 @@ export function ProfilePanel({ user, onClose, onUpdated }: ProfilePanelProps) {
       setMessage({ tone: "error", text: localizeError(reason, t, "profile.failed") });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const changePassword = async (event: FormEvent) => {
+    event.preventDefault();
+    const invalid = validatePasswordChange(currentPassword, newPassword, confirmPassword);
+    if (invalid) {
+      setPasswordError(invalid);
+      return;
+    }
+    setPasswordBusy(true);
+    setPasswordError(null);
+    try {
+      await api.changePassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      onPasswordChanged?.();
+    } catch (reason) {
+      setPasswordError(errorMessageKey(reason, "password.failed"));
+    } finally {
+      setPasswordBusy(false);
     }
   };
 
@@ -117,6 +147,63 @@ export function ProfilePanel({ user, onClose, onUpdated }: ProfilePanelProps) {
             </button>
           </div>
         </form>
+
+        <section className="profile-password" aria-labelledby="profile-password-title">
+          <div className="section-heading">
+            <h2 id="profile-password-title"><KeyRound size={17} aria-hidden="true" />{t("profile.password.title")}</h2>
+          </div>
+          <p className="field-hint">{t("profile.password.description")}</p>
+          <form className="profile-form" onSubmit={changePassword}>
+            <label htmlFor="profile-current-password">{t("profile.password.current")}
+              <input
+                id="profile-current-password"
+                className="field"
+                type="password"
+                value={currentPassword}
+                onChange={(event) => { setCurrentPassword(event.target.value); setPasswordError(null); }}
+                autoComplete="current-password"
+                maxLength={200}
+                required
+                disabled={passwordBusy}
+              />
+            </label>
+            <label htmlFor="profile-new-password">{t("profile.password.next")}
+              <input
+                id="profile-new-password"
+                className="field"
+                type="password"
+                value={newPassword}
+                onChange={(event) => { setNewPassword(event.target.value); setPasswordError(null); }}
+                autoComplete="new-password"
+                minLength={MIN_PASSWORD_LENGTH}
+                maxLength={MAX_PASSWORD_LENGTH}
+                required
+                disabled={passwordBusy}
+              />
+            </label>
+            <label htmlFor="profile-confirm-password">{t("profile.password.confirm")}
+              <input
+                id="profile-confirm-password"
+                className="field"
+                type="password"
+                value={confirmPassword}
+                onChange={(event) => { setConfirmPassword(event.target.value); setPasswordError(null); }}
+                autoComplete="new-password"
+                minLength={MIN_PASSWORD_LENGTH}
+                maxLength={MAX_PASSWORD_LENGTH}
+                required
+                disabled={passwordBusy}
+              />
+            </label>
+            <p className="field-hint">{t("profile.password.hint")}</p>
+            {passwordError && <p className="form-message is-error" role="alert">{t(passwordError)}</p>}
+            <div className="profile-actions">
+              <button type="submit" className="button button-primary" disabled={passwordBusy} aria-busy={passwordBusy || undefined}>
+                {passwordBusy ? t("app.connecting") : t("profile.password.submit")}
+              </button>
+            </div>
+          </form>
+        </section>
       </section>
     </div>
   );

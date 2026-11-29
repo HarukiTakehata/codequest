@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "l01_hello",
+  "chapterId": "ch_basics",
+  "title": "第一行输出",
+  "summary": "让程序说出 hello。",
+  "objective": "在 JavaScript 中使用 console.log，让 stdout 恰好输出一行 hello。",
+  "estimatedMinutes": 5,
+  "challenge": {
+    "challengeId": "ch_cd_hello",
+    "publicJudgeId": "j_cd_hello_public"
+  },
+  "dialogue": {
+    "introDialogueId": "d01_intro",
+    "outroDialogueId": "d_level_outro"
+  },
+  "unlock": { "kind": "sequential" },
+  "rewards": {
+    "points": 10,
+    "variables": [{ "key": "greeted", "op": "set", "value": true }]
+  }
+}
