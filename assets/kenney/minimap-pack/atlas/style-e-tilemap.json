@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "pack": "kenney-minimap-pack",
+  "sheet": "assets/kenney/minimap-pack/tilesheets/style-e-tilemap.png",
+  "tileWidth": 8,
+  "tileHeight": 8,
+  "spacingX": 1,
+  "spacingY": 1,
+  "columns": 5,
+  "rows": 5,
+  "frames": [
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0000",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0000.png",
+      "x": 0,
+      "y": 0,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0001",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0001.png",
+      "x": 9,
+      "y": 0,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0002",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0002.png",
+      "x": 18,
+      "y": 0,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0003",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0003.png",
+      "x": 27,
+      "y": 0,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0004",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0004.png",
+      "x": 36,
+      "y": 0,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0005",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0005.png",
+      "x": 0,
+      "y": 9,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0006",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0006.png",
+      "x": 9,
+      "y": 9,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0007",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0007.png",
+      "x": 18,
+      "y": 9,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0008",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0008.png",
+      "x": 27,
+      "y": 9,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0009",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0009.png",
+      "x": 36,
+      "y": 9,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0010",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0010.png",
+      "x": 0,
+      "y": 18,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0011",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0011.png",
+      "x": 9,
+      "y": 18,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0012",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0012.png",
+      "x": 18,
+      "y": 18,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0013",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0013.png",
+      "x": 27,
+      "y": 18,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0014",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0014.png",
+      "x": 36,
+      "y": 18,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0015",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0015.png",
+      "x": 0,
+      "y": 27,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0016",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0016.png",
+      "x": 9,
+      "y": 27,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0017",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0017.png",
+      "x": 18,
+      "y": 27,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0018",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0018.png",
+      "x": 27,
+      "y": 27,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0019",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0019.png",
+      "x": 36,
+      "y": 27,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0020",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0020.png",
+      "x": 0,
+      "y": 36,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0021",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0021.png",
+      "x": 9,
+      "y": 36,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0022",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0022.png",
+      "x": 18,
+      "y": 36,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0023",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0023.png",
+      "x": 27,
+      "y": 36,
+      "w": 8,
+      "h": 8
+    },
+    {
+      "id": "kenney/minimap-pack/style-e-tile-0024",
+      "path": "assets/kenney/minimap-pack/tiles/style-e-tile-0024.png",
+      "x": 36,
+      "y": 36,
+      "w": 8,
+      "h": 8
+    }
+  ]
+}

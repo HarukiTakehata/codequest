@@ -1,0 +1,1301 @@
+{
+  "version": 1,
+  "pack": "kenney-ui-pack-pixel-adventure",
+  "sheet": "assets/kenney/ui-pack-pixel-adventure/tilesheets/small-tiles-thin-outline-tilemap.png",
+  "tileWidth": 16,
+  "tileHeight": 16,
+  "spacingX": 1,
+  "spacingY": 1,
+  "columns": 23,
+  "rows": 7,
+  "frames": [
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0000",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0000.png",
+      "x": 0,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0001",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0001.png",
+      "x": 17,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0002",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0002.png",
+      "x": 34,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0003",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0003.png",
+      "x": 51,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0004",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0004.png",
+      "x": 68,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0005",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0005.png",
+      "x": 85,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0006",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0006.png",
+      "x": 102,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0007",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0007.png",
+      "x": 119,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0008",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0008.png",
+      "x": 136,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0009",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0009.png",
+      "x": 153,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0010",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0010.png",
+      "x": 170,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0011",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0011.png",
+      "x": 187,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0012",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0012.png",
+      "x": 204,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0013",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0013.png",
+      "x": 221,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0014",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0014.png",
+      "x": 238,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0015",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0015.png",
+      "x": 255,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0016",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0016.png",
+      "x": 272,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0017",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0017.png",
+      "x": 289,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0018",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0018.png",
+      "x": 306,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0019",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0019.png",
+      "x": 323,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0020",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0020.png",
+      "x": 340,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0021",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0021.png",
+      "x": 357,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0022",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0022.png",
+      "x": 374,
+      "y": 0,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0023",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0023.png",
+      "x": 0,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0024",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0024.png",
+      "x": 17,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0025",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0025.png",
+      "x": 34,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0026",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0026.png",
+      "x": 51,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0027",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0027.png",
+      "x": 68,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0028",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0028.png",
+      "x": 85,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0029",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0029.png",
+      "x": 102,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0030",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0030.png",
+      "x": 119,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0031",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0031.png",
+      "x": 136,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0032",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0032.png",
+      "x": 153,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0033",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0033.png",
+      "x": 170,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0034",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0034.png",
+      "x": 187,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0035",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0035.png",
+      "x": 204,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0036",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0036.png",
+      "x": 221,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0037",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0037.png",
+      "x": 238,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0038",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0038.png",
+      "x": 255,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0039",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0039.png",
+      "x": 272,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0040",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0040.png",
+      "x": 289,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0041",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0041.png",
+      "x": 306,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0042",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0042.png",
+      "x": 323,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0043",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0043.png",
+      "x": 340,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0044",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0044.png",
+      "x": 357,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0045",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0045.png",
+      "x": 374,
+      "y": 17,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0046",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0046.png",
+      "x": 0,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0047",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0047.png",
+      "x": 17,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0048",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0048.png",
+      "x": 34,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0049",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0049.png",
+      "x": 51,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0050",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0050.png",
+      "x": 68,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0051",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0051.png",
+      "x": 85,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0052",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0052.png",
+      "x": 102,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0053",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0053.png",
+      "x": 119,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0054",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0054.png",
+      "x": 136,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0055",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0055.png",
+      "x": 153,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0056",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0056.png",
+      "x": 170,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0057",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0057.png",
+      "x": 187,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0058",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0058.png",
+      "x": 204,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0059",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0059.png",
+      "x": 221,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0060",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0060.png",
+      "x": 238,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0061",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0061.png",
+      "x": 255,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0062",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0062.png",
+      "x": 272,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0063",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0063.png",
+      "x": 289,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0064",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0064.png",
+      "x": 306,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0065",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0065.png",
+      "x": 323,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0066",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0066.png",
+      "x": 340,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0067",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0067.png",
+      "x": 357,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0068",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0068.png",
+      "x": 374,
+      "y": 34,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0069",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0069.png",
+      "x": 0,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0070",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0070.png",
+      "x": 17,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0071",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0071.png",
+      "x": 34,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0072",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0072.png",
+      "x": 51,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0073",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0073.png",
+      "x": 68,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0074",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0074.png",
+      "x": 85,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0075",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0075.png",
+      "x": 102,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0076",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0076.png",
+      "x": 119,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0077",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0077.png",
+      "x": 136,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0078",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0078.png",
+      "x": 153,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0079",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0079.png",
+      "x": 170,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0080",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0080.png",
+      "x": 187,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0081",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0081.png",
+      "x": 204,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0082",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0082.png",
+      "x": 221,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0083",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0083.png",
+      "x": 238,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0084",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0084.png",
+      "x": 255,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0085",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0085.png",
+      "x": 272,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0086",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0086.png",
+      "x": 289,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0087",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0087.png",
+      "x": 306,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0088",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0088.png",
+      "x": 323,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0089",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0089.png",
+      "x": 340,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0090",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0090.png",
+      "x": 357,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0091",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0091.png",
+      "x": 374,
+      "y": 51,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0092",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0092.png",
+      "x": 0,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0093",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0093.png",
+      "x": 17,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0094",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0094.png",
+      "x": 34,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0095",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0095.png",
+      "x": 51,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0096",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0096.png",
+      "x": 68,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0097",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0097.png",
+      "x": 85,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0098",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0098.png",
+      "x": 102,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0099",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0099.png",
+      "x": 119,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0100",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0100.png",
+      "x": 136,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0101",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0101.png",
+      "x": 153,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0102",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0102.png",
+      "x": 170,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0103",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0103.png",
+      "x": 187,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0104",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0104.png",
+      "x": 204,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0105",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0105.png",
+      "x": 221,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0106",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0106.png",
+      "x": 238,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0107",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0107.png",
+      "x": 255,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0108",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0108.png",
+      "x": 272,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0109",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0109.png",
+      "x": 289,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0110",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0110.png",
+      "x": 306,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0111",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0111.png",
+      "x": 323,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0112",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0112.png",
+      "x": 340,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0113",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0113.png",
+      "x": 357,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0114",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0114.png",
+      "x": 374,
+      "y": 68,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0115",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0115.png",
+      "x": 0,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0116",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0116.png",
+      "x": 17,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0117",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0117.png",
+      "x": 34,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0118",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0118.png",
+      "x": 51,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0119",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0119.png",
+      "x": 68,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0120",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0120.png",
+      "x": 85,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0121",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0121.png",
+      "x": 102,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0122",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0122.png",
+      "x": 119,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0123",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0123.png",
+      "x": 136,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0124",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0124.png",
+      "x": 153,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0125",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0125.png",
+      "x": 170,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0126",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0126.png",
+      "x": 187,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0127",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0127.png",
+      "x": 204,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0128",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0128.png",
+      "x": 221,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0129",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0129.png",
+      "x": 238,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0130",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0130.png",
+      "x": 255,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0131",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0131.png",
+      "x": 272,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0132",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0132.png",
+      "x": 289,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0133",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0133.png",
+      "x": 306,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0134",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0134.png",
+      "x": 323,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0135",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0135.png",
+      "x": 340,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0136",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0136.png",
+      "x": 357,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0137",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0137.png",
+      "x": 374,
+      "y": 85,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0138",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0138.png",
+      "x": 0,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0139",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0139.png",
+      "x": 17,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0140",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0140.png",
+      "x": 34,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0141",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0141.png",
+      "x": 51,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0142",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0142.png",
+      "x": 68,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0143",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0143.png",
+      "x": 85,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0144",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0144.png",
+      "x": 102,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0145",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0145.png",
+      "x": 119,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0146",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0146.png",
+      "x": 136,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0147",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0147.png",
+      "x": 153,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0148",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0148.png",
+      "x": 170,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0149",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0149.png",
+      "x": 187,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0150",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0150.png",
+      "x": 204,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0151",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0151.png",
+      "x": 221,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0152",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0152.png",
+      "x": 238,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0153",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0153.png",
+      "x": 255,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0154",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0154.png",
+      "x": 272,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0155",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0155.png",
+      "x": 289,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0156",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0156.png",
+      "x": 306,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0157",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0157.png",
+      "x": 323,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0158",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0158.png",
+      "x": 340,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0159",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0159.png",
+      "x": 357,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "id": "kenney/ui-pack-pixel-adventure/small-tiles-thin-outline-tile-0160",
+      "path": "assets/kenney/ui-pack-pixel-adventure/ui/small-tiles-thin-outline-tile-0160.png",
+      "x": 374,
+      "y": 102,
+      "w": 16,
+      "h": 16
+    }
+  ]
+}
