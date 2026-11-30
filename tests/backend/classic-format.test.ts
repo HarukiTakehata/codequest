@@ -22,6 +22,20 @@ describe("classic 课程格式校验", () => {
     expect(result.stats).toMatchObject({ levels: 4, dialogues: 3, challenges: 4, hiddenCases: 13 });
   });
 
+  it("接受可选说话人副标题并拒绝超长副标题", () => {
+    const valid = classicDemoPack();
+    editJson(valid, "classic/dialogues/d01_intro.json", (dialogue) => {
+      ((dialogue.speakers as Array<Record<string, unknown>>)[0]!).subtitle = "编程引路人";
+    });
+    expect(validateClassicPack(valid).ok).toBe(true);
+
+    const invalid = classicDemoPack();
+    editJson(invalid, "classic/dialogues/d01_intro.json", (dialogue) => {
+      ((dialogue.speakers as Array<Record<string, unknown>>)[0]!).subtitle = "x".repeat(121);
+    });
+    expect(codes(invalid)).toContain("CLASSIC_SCHEMA_INVALID");
+  });
+
   it("拒绝缺失关卡、重复顺序、未知字段和超长对话文本", () => {
     const missing = classicDemoPack();
     delete missing["classic/levels/l02_sum.json"];
@@ -113,6 +127,34 @@ describe("classic 课程格式校验", () => {
 
     const media = { ...classicDemoPack(), "media/mentor.svg": "<svg/>" };
     expect(codes(media)).toContain("E_LICENSE_MISSING");
+  });
+
+  it("接受按语言区分的初始代码并拒绝未知语言键", () => {
+    const valid = classicDemoPack();
+    editJson(valid, "challenges/ch_cd_hello.json", (challenge) => {
+      challenge.templates = { python: 'print("hello")\n' };
+    });
+    expect(validateClassicPack(valid).ok).toBe(true);
+
+    const invalid = classicDemoPack();
+    editJson(invalid, "challenges/ch_cd_hello.json", (challenge) => {
+      challenge.templates = { ruby: 'puts "hello"' };
+    });
+    expect(codes(invalid)).toContain("CHALLENGE_INVALID");
+  });
+
+  it("接受对话节点上的可编辑引导步骤并拒绝未知目标", () => {
+    const valid = classicDemoPack();
+    editJson(valid, "classic/dialogues/d01_intro.json", (dialogue) => {
+      ((dialogue.nodes as Array<Record<string, unknown>>)[0]!).guide = { target: "levels", title: "选择关卡" };
+    });
+    expect(validateClassicPack(valid).ok).toBe(true);
+
+    const invalid = classicDemoPack();
+    editJson(invalid, "classic/dialogues/d01_intro.json", (dialogue) => {
+      ((dialogue.nodes as Array<Record<string, unknown>>)[0]!).guide = { target: "unknown" };
+    });
+    expect(codes(invalid)).toContain("CLASSIC_SCHEMA_INVALID");
   });
 
   it("接受公开 OI judge 与 term/script，拒绝 explore", () => {

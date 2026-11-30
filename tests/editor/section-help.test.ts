@@ -31,7 +31,8 @@ const inspectorProps = {
 
 const panels: ReactElement[] = [
   h(TopBar, {
-    project: bundle.project, saveState: "saved", errors: 0, warnings: 0, onValidate: noop,
+    project: bundle.project, mode: "rpgjs", onMode: noop,
+    saveState: "saved", errors: 0, warnings: 0, onValidate: noop,
     onPreview: noop, onRunPreview: noop, onCourses: noop, onPublish: noop, onHelp: noop,
     onNewCourse: noop, onReset: noop, onRetrySave: noop, onImport: noop, onExport: noop,
   }),

@@ -48,7 +48,7 @@ npm run validate:course -- courses/demo
 | `docs/` | 设计书（v0.9）、RPGJS/Cloudflare 架构、运行时内容类型、课程包格式、实现说明 |
 | `src/` / `migrations/` | Workers 后端（Hono + D1 适配层）：登录、发号、进度；课程接口当前固定无课 |
 | `apps/web` | 学习端 SPA（React + Monaco 工作台 + Container Shell 终端） |
-| `apps/admin` | 管理面板 SPA（批量发号、账号、课程、审计）；构建产物发布到 `deploy/admin/` |
+| `apps/admin` | 管理面板 SPA（批量发号、账号、课程、审计）；生产构建输出到 `apps/web/dist/admin/` |
 | `packages/judge` | 判题器（纯 TS，前后端共用同一实现） |
 | `packages/i18n` | 学习端与管理面板共享的语言字典、locale 解析与 Provider |
 | `packages/rpgjs-script` | RPGJS 课程 API、无头脚本判题与 Worker 边界 |
@@ -83,8 +83,8 @@ npm run validate:course -- courses/demo
 
 ```bash
 npm run dev:editor        # http://localhost:5175
-npm run build:editor      # 独立产物 apps/editor/dist/
-npm run build             # 同源嵌入产物 apps/web/dist/editor/
+npm run build:editor      # 同源嵌入产物 apps/web/dist/editor/
+npm run build             # 统一构建学习端、管理端、编辑器与文档到 apps/web/dist/
 C2W_BROWSER=/path/to/chromium npm run test:editor
 ```
 

@@ -4,10 +4,10 @@ export const TWO_COLUMN_BREAKPOINT = 1180;
 export const ONE_COLUMN_BREAKPOINT = 760;
 export const COLLAPSED_RAIL = 44;
 
-export const GRID_DEFAULT = "296px minmax(0, 1fr) 336px";
-export const GRID_LEFT_COLLAPSED = `${COLLAPSED_RAIL}px minmax(0, 1fr) 336px`;
-export const GRID_RIGHT_COLLAPSED = `296px minmax(0, 1fr) ${COLLAPSED_RAIL}px`;
-export const GRID_BOTH_COLLAPSED = `${COLLAPSED_RAIL}px minmax(0, 1fr) ${COLLAPSED_RAIL}px`;
+export const GRID_DEFAULT = "minmax(180px, 1fr) minmax(0, 3fr) minmax(180px, 1fr)";
+export const GRID_LEFT_COLLAPSED = `${COLLAPSED_RAIL}px minmax(0, 3fr) minmax(180px, 1fr)`;
+export const GRID_RIGHT_COLLAPSED = `minmax(180px, 1fr) minmax(0, 3fr) ${COLLAPSED_RAIL}px`;
+export const GRID_BOTH_COLLAPSED = `${COLLAPSED_RAIL}px minmax(0, 3fr) ${COLLAPSED_RAIL}px`;
 export const GRID_TWO_COLUMN = "280px minmax(0, 1fr)";
 export const GRID_TWO_COLUMN_NARROW = "240px minmax(0, 1fr)";
 export const GRID_TWO_COLUMN_LEFT = `${COLLAPSED_RAIL}px minmax(0, 1fr)`;

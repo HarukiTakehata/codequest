@@ -42,11 +42,14 @@ const PACKS = [
   { slug: "interface-sounds", name: "Interface Sounds", mode: "audio", tags: ["interface", "sfx"] },
   { slug: "minimap-pack", name: "Minimap Pack", mode: "minimap", tags: ["map", "terrain"] },
   { slug: "music-jingles", name: "Music Jingles", mode: "audio", tags: ["music", "jingles"] },
+  { slug: "pixel-platformer-blocks", name: "Pixel Platformer Blocks", mode: "platformer-blocks", tags: ["platformer", "blocks", "terrain"] },
+  { slug: "roguelike-indoors", name: "Roguelike Indoors", mode: "roguelike-sheet", tags: ["roguelike", "indoors", "terrain"] },
   { slug: "rpg-audio", name: "RPG Audio", mode: "audio", tags: ["rpg", "audio"] },
   { slug: "tiny-city", name: "Tiny City", mode: "tiny", tags: ["city", "terrain"] },
   { slug: "tiny-factory", name: "Tiny Factory", mode: "tiny", tags: ["factory", "terrain"] },
   { slug: "tiny-farm", name: "Tiny Farm", mode: "tiny", tags: ["farm", "terrain"] },
   { slug: "tiny-town", name: "Tiny Town", mode: "tiny", tags: ["town", "terrain"] },
+  { slug: "toon-characters", name: "Toon Characters", mode: "toon-characters", tags: ["character", "toon", "sprite"] },
   { slug: "ui-audio", name: "UI Audio", mode: "audio", tags: ["interface", "sfx"] },
   { slug: "ui-pack-pixel-adventure", name: "UI Pack: Pixel Adventure", mode: "ui-pixel", tags: ["pixel", "ui"] },
   { slug: "ui-pack-space-expansion", name: "UI Pack: Space Expansion", mode: "ui-space", tags: ["sci-fi", "ui"] },
@@ -612,6 +615,117 @@ function importMinimap(context, pack, map) {
   }
 }
 
+function importPlatformerBlocks(context, pack, map) {
+  const spec = parseTilesheet(requireEntry(map, "Tilesheet.txt").data.toString("utf8"));
+  for (const style of ["Marble", "Rock", "Sand", "Stone"]) {
+    const prefix = `style-${normalizeName(style)}`;
+    const sheetEntry = requireEntry(map, `Tilemap/${style.toLowerCase()}.png`);
+    const image = decodePng(sheetEntry.data);
+    const expectedSize = expectedSheetSize(spec);
+    if (image.width !== expectedSize.width || image.height !== expectedSize.height) {
+      throw new Error(`${pack.slug} ${style} tilemap 尺寸不符`);
+    }
+    const sheetPath = `assets/kenney/${pack.slug}/tilesheets/${prefix}-tilemap.png`;
+    addAsset(context, pack, {
+      name: `${prefix}-tilemap`, kind: "tilesheet", category: "tilesheets", bytes: sheetEntry.data,
+      mime: "image/png", width: image.width, height: image.height, tags: [prefix],
+    });
+    const frames = [];
+    const sourceTiles = [...map.values()].filter((entry) => new RegExp(`^tiles/${style}/tile_\\d+\\.png$`, "i").test(entry.name));
+    if (sourceTiles.length !== spec.total) throw new Error(`${pack.slug} ${style} 源瓦片数不符`);
+    for (let index = 0; index < spec.total; index += 1) {
+      const number = String(index).padStart(4, "0");
+      const atlas = sheetPosition(spec, index);
+      const sliced = slicePng(image, atlas.x, atlas.y, atlas.w, atlas.h);
+      verifySourceTile(map.get(`tiles/${style}/tile_${number}.png`), decodePng(sliced), `${pack.slug}/${style}/tile_${number}.png`);
+      const name = `${prefix}-tile-${number}`;
+      const asset = addAsset(context, pack, {
+        name, kind: "tile", category: "tiles", bytes: sliced,
+        mime: "image/png", width: atlas.w, height: atlas.h, tags: [prefix], atlas: { sheet: sheetPath, ...atlas },
+      });
+      frames.push({ id: asset.id, path: asset.path, ...atlas });
+      context.generatedSlices += 1;
+      context.verifiedFrames += 1;
+    }
+    addAtlas(context, pack, `${prefix}-tilemap`, sheetPath, spec, frames);
+  }
+}
+
+function parseTilesheetInfo(text) {
+  const tile = text.match(/tile size\s*[:•]?\s*(\d+)\s*x\s*(\d+)/i);
+  const margin = text.match(/margin\s*[:•]?\s*(\d+)/i);
+  if (!tile || !margin) throw new Error("tilesheetInfo.txt 缺少 TILE SIZE/MARGIN");
+  return { tileWidth: Number(tile[1]), tileHeight: Number(tile[2]), spacingX: Number(margin[1]), spacingY: Number(margin[1]) };
+}
+
+function importRoguelikeSheet(context, pack, map) {
+  const info = parseTilesheetInfo(requireEntry(map, "Tilesheets/tilesheetInfo.txt").data.toString("utf8"));
+  const sheetEntry = requireEntry(map, "Tilesheets/roguelikeIndoor_transparent.png");
+  const image = decodePng(sheetEntry.data);
+  const columns = Math.floor((image.width + info.spacingX) / (info.tileWidth + info.spacingX));
+  const rows = Math.floor((image.height + info.spacingY) / (info.tileHeight + info.spacingY));
+  const spec = { ...info, columns, rows, total: columns * rows };
+  const expectedSize = expectedSheetSize(spec);
+  if (image.width !== expectedSize.width || image.height !== expectedSize.height) {
+    throw new Error(`${pack.slug} tilesheet 尺寸 ${image.width}x${image.height} != ${expectedSize.width}x${expectedSize.height}`);
+  }
+  const sheetPath = `assets/kenney/${pack.slug}/tilesheets/roguelike-indoor-tilemap.png`;
+  addAsset(context, pack, {
+    name: "roguelike-indoor-tilemap", kind: "tilesheet", category: "tilesheets", bytes: sheetEntry.data,
+    mime: "image/png", width: image.width, height: image.height,
+  });
+  const frames = [];
+  for (let index = 0; index < spec.total; index += 1) {
+    const number = String(index).padStart(4, "0");
+    const atlas = sheetPosition(spec, index);
+    const sliced = slicePng(image, atlas.x, atlas.y, atlas.w, atlas.h);
+    const name = `tile-${number}`;
+    const asset = addAsset(context, pack, {
+      name, kind: "tile", category: "tiles", bytes: sliced,
+      mime: "image/png", width: atlas.w, height: atlas.h, atlas: { sheet: sheetPath, ...atlas },
+    });
+    frames.push({ id: asset.id, path: asset.path, ...atlas });
+    context.generatedSlices += 1;
+  }
+  addAtlas(context, pack, "roguelike-indoor-tilemap", sheetPath, spec, frames);
+}
+
+function importToonCharacters(context, pack, map) {
+  for (const entry of map.values()) {
+    const extension = extname(entry.name).toLowerCase();
+    if (/^(preview|sample)\.png$/i.test(entry.name)) continue;
+    if (extension === ".xml" || extension === ".svg" || extension === ".url" || extension === ".txt") continue;
+    if (extension !== ".png") {
+      if (extension) throw new Error(`${pack.slug} 未知文件类型: ${entry.name}`);
+      continue;
+    }
+    const parts = entry.name.split("/");
+    let name;
+    let tags;
+    if (parts.length >= 4 && parts[1].toLowerCase() === "png") {
+      // {Character}/PNG/{Category}/*.png -> {character}-{category}-{name}
+      const character = normalizeName(parts[0]);
+      const category = normalizeName(parts[2]);
+      const file = normalizeName(parts.slice(3).join("-").replace(/\.png$/i, ""));
+      name = `${character}-${category}-${file}`;
+      tags = [character, category];
+    } else if (parts.length === 3 && parts[1].toLowerCase() === "tilesheet") {
+      // {Character}/Tilesheet/*.png -> {character}-tilesheet-{name}
+      const character = normalizeName(parts[0]);
+      const file = normalizeName(parts[2].replace(/\.png$/i, ""));
+      name = `${character}-tilesheet-${file}`;
+      tags = [character, "tilesheet"];
+    } else {
+      throw new Error(`${pack.slug} 未知 PNG 布局: ${entry.name}`);
+    }
+    const image = convertImage(entry, extension, context);
+    addAsset(context, pack, {
+      name, kind: "ui", category: "ui", bytes: image.bytes, mime: image.mime,
+      width: image.width, height: image.height, tags,
+    });
+  }
+}
+
 function importUiPixel(context, pack, map) {
   const consumed = new Set();
   const sheets = [...map.values()].filter((entry) => /^tilesheets\/(large tiles|small tiles)\/[^/]+\/tilemap\.png$/i.test(entry.name));
@@ -838,8 +952,11 @@ function buildImport(sourceDirectory) {
       addFile(context.files, `assets/kenney/${pack.slug}/license.txt`, licenseEntry.data);
       if (pack.mode === "tiny") importTiny(context, pack, map);
       else if (pack.mode === "minimap") importMinimap(context, pack, map);
+      else if (pack.mode === "platformer-blocks") importPlatformerBlocks(context, pack, map);
+      else if (pack.mode === "roguelike-sheet") importRoguelikeSheet(context, pack, map);
       else if (pack.mode === "ui-pixel") importUiPixel(context, pack, map);
       else if (pack.mode === "ui-space") importUiSpace(context, pack, map);
+      else if (pack.mode === "toon-characters") importToonCharacters(context, pack, map);
       else importAudio(context, pack, map);
     }
     context.assets.sort((left, right) => left.id.localeCompare(right.id, "en"));

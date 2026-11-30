@@ -32,7 +32,7 @@ for (const name of files) {
     }
   }
   const command = [
-    "wrangler", "r2", "object", "put", `codequest-course-packs/runtime/${name}`,
+    "wrangler", "r2", "object", "put", `codequest-shell/runtime/${name}`,
     "--file", file,
     "--content-type", "application/wasm",
     ...(remote ? ["--remote"] : ["--local"]),

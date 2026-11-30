@@ -120,13 +120,14 @@ export interface ClassicOutline {
 }
 export interface ClassicDialogueNode {
   id: string; type: "line" | "choice" | "branch" | "set" | "end";
-  speakerId?: string; text?: string; next?: string; prompt?: string;
+  speakerId?: string; text?: string; voiceMediaId?: string; next?: string; prompt?: string;
+  guide?: { target: "levels" | "level" | "dialogue" | "judge"; title?: string };
   options?: Array<{ id: string; text: string; conditions?: unknown[]; next: string }>;
   cases?: Array<{ condition: unknown; next: string }>; elseNext?: string; writes?: Array<{ key: string; op: string; value: unknown }>;
 }
 export interface ClassicDialogue {
   id: string; title: string; startNodeId: string;
-  speakers: Array<{ id: string; name: string; portraitMediaId?: string }>;
+  speakers: Array<{ id: string; name: string; subtitle?: string; portraitMediaId?: string }>;
   backgroundMediaId?: string;
   typewriter: { enabled: boolean; charsPerSecond: number; autoAdvanceMs: number };
   nodes: ClassicDialogueNode[];
@@ -134,9 +135,11 @@ export interface ClassicDialogue {
 export interface ClassicLevelDetail {
   courseVersion: string; revision: number;
   level: ClassicLevelSummary & { chapterId: string };
-  challenge: { id: string; title: string; description: string; lang: string; mode: string; template: string; goals: unknown[]; requireAllGoals: boolean; presetFiles: Record<string, string>; termMode?: string; hint?: string };
+  challenge: { id: string; title: string; description: string; lang: string; mode: string; template: string; templates?: Partial<Record<string, string>>; goals: unknown[]; requireAllGoals: boolean; presetFiles: Record<string, string>; termMode?: string; hint?: string };
   publicJudge: { id: string; cases: Array<{ id: string; name: string; stdin: string; expected: string; mode: string; weight?: number }> };
   dialogues: { intro?: ClassicDialogue; outro?: ClassicDialogue };
+  /** Exact package paths keyed by media-id; avoids probing missing extensions. */
+  media?: Record<string, string[]>;
   variables: Record<string, unknown>;
 }
 export interface ClassicCaseVerdict {

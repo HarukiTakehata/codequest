@@ -164,6 +164,7 @@ export const challengeSchema = z.object({
   mode: z.enum(["code", "term"]).default("code"),
   termMode: z.enum(["script", "explore"]).optional(),
   template: z.string().max(1_000_000).default(""),
+  templates: z.partialRecord(z.enum(["javascript", "python", "cpp", "shell", "java"]), z.string().max(1_000_000)).optional(),
   presetFiles: z.record(z.string(), z.string()).default({}),
   token: z.string().max(2000).optional(),
   judge: idSchema.optional(),
@@ -218,6 +219,17 @@ const scriptJudgeSchema = z.object({
 export const judgeSchema = z.discriminatedUnion("kind", [oiJudgeSchema, scriptJudgeSchema]);
 export const sealedJudgeSchema = z.intersection(judgeSchema, z.object({ sealed: z.literal(true) }).strict());
 
+export const LICENSE_NAMES = [
+  "CC0-1.0",
+  "CC-BY-3.0", "CC-BY-4.0",
+  "CC-BY-SA-3.0", "CC-BY-SA-4.0",
+  "CC-BY-NC-3.0", "CC-BY-NC-4.0",
+  "CC-BY-NC-SA-3.0", "CC-BY-NC-SA-4.0",
+  "CC-BY-ND-3.0", "CC-BY-ND-4.0",
+  "CC-BY-NC-ND-3.0", "CC-BY-NC-ND-4.0",
+  "ARR",
+] as const;
+
 export const licenseSchema = z.object({
   schemaVersion: z.literal(1),
   id: idSchema,
@@ -229,7 +241,7 @@ export const licenseSchema = z.object({
   evidence: z.string().max(2000).optional(),
   registeredAt: z.string().min(1),
 }).strict().refine((value) => (value.asset === undefined) !== (value.pack === undefined), "许可必须且只能按 asset 或 pack 登记")
-  .refine((value) => ["CC0-1.0", "CC-BY-3.0", "CC-BY-4.0"].includes(value.license) || Boolean(value.evidence), "自定义许可必须提供可核验 evidence");
+  .refine((value) => (LICENSE_NAMES as readonly string[]).includes(value.license) || Boolean(value.evidence), "自定义许可必须提供可核验 evidence");
 
 export type LicenseEntry = z.infer<typeof licenseSchema>;
 export type JudgeJson = z.infer<typeof judgeSchema>;

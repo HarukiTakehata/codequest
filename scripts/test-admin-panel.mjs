@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const dist = resolve(root, "apps/admin/dist");
+const dist = resolve(root, "apps/web/dist/admin");
+const adminBase = "/admin";
 const port = 5194;
 const origin = `http://127.0.0.1:${port}`;
 const mime = {
@@ -20,7 +21,11 @@ const mime = {
 const server = http.createServer(async (req, res) => {
   try {
     const pathname = decodeURIComponent(new URL(req.url, origin).pathname);
-    const candidate = resolve(dist, `.${pathname}`);
+    if (pathname !== adminBase && !pathname.startsWith(`${adminBase}/`)) {
+      res.writeHead(404).end(); return;
+    }
+    const appPath = pathname === adminBase ? "/" : pathname.slice(adminBase.length);
+    const candidate = resolve(dist, `.${appPath}`);
     if (!candidate.startsWith(`${dist}/`) && candidate !== dist) {
       res.writeHead(403).end(); return;
     }
@@ -353,7 +358,7 @@ try {
     await route.fulfill(result);
   });
 
-  await page.goto(`${origin}/accounts`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/admin/accounts`, { waitUntil: "networkidle" });
   const loginIdentifier = page.locator("#login-identifier");
   assert.equal(await loginIdentifier.getAttribute("type"), "text");
   assert.equal(await loginIdentifier.getAttribute("autocomplete"), "username");
@@ -391,7 +396,7 @@ try {
   assert.equal(await themeToggle.getAttribute("aria-label"), "切换到深色模式");
   const systemDarkContext = await browser.newContext({ colorScheme: "dark", viewport: { width: 1024, height: 768 } });
   const systemDarkPage = await systemDarkContext.newPage();
-  await systemDarkPage.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
+  await systemDarkPage.goto(`${origin}/admin/`, { waitUntil: "domcontentloaded" });
   assert.equal(await systemDarkPage.locator("html").getAttribute("data-theme"), "dark", "无存储时应跟随系统深色偏好");
   assert.equal(await systemDarkPage.evaluate(() => getComputedStyle(document.documentElement).colorScheme), "dark");
   await systemDarkContext.close();
@@ -535,8 +540,70 @@ try {
   assert.equal(await page.locator("#settings-smtp-host").isDisabled(), true, "env 锁定的 SMTP_HOST 应禁用");
   assert.equal(await page.locator("#settings-editor-url").isDisabled(), true, "env 锁定的 EDITOR_URL 应禁用");
   await page.getByText("来自环境变量 SMTP_HOST · 已锁定", { exact: true }).waitFor();
-  assert.equal(await page.locator("#settings-smtp-password").inputValue(), "", "已保存密钥不得回显");
+  const smtpPassword = page.locator("#settings-smtp-password");
+  const secretWarning = page.locator(".settings-secret-warning");
+  assert.equal(await smtpPassword.inputValue(), "", "已保存密钥不得回显");
   assert.equal(await page.content().then((html) => html.includes("stored-smtp-secret")), false);
+  await secretWarning.waitFor();
+  assert.equal(await secretWarning.count(), 1, "已保存且未锁定的 SMTP 密码应显示一条警告");
+  assert.equal(await secretWarning.innerText(), "建议通过环境变量 SMTP_PASS 配置；面板保存会以明文存入 D1");
+  assert.equal(await smtpPassword.getAttribute("aria-describedby"), "settings-smtp-password-secret-warning");
+  assert.equal(await page.getByText("来自环境变量 SMTP_PASS · 已锁定", { exact: true }).count(), 0);
+  console.log("PASS SMTP 密码已保存且未锁定时显示环境变量与明文存储警告");
+
+  const reloadSettings = async () => {
+    const responsePromise = page.waitForResponse((response) =>
+      response.url().endsWith("/api/v1/admin/settings") && response.request().method() === "GET");
+    await page.getByRole("button", { name: "刷新", exact: true }).click();
+    assert.equal((await responsePromise).ok(), true);
+    await smtpPassword.waitFor();
+  };
+  state.settingsLocks.smtp_password = "SMTP_PASS";
+  await reloadSettings();
+  await page.getByText("来自环境变量 SMTP_PASS · 已锁定", { exact: true }).waitFor();
+  assert.equal(await smtpPassword.isDisabled(), true, "env 锁定的 SMTP 密码应禁用");
+  assert.equal(await secretWarning.count(), 0, "env 锁定时不得显示明文存储警告");
+  await page.getByText("已设置", { exact: true }).waitFor();
+  console.log("PASS SMTP_PASS 锁定时仅保留锁定徽标与已设置状态");
+
+  state.settingsLocks.smtp_password = null;
+  state.settings.smtp_password = "";
+  await reloadSettings();
+  assert.equal(await secretWarning.count(), 0, "从未保存且输入为空时不显示警告");
+  await smtpPassword.fill("temporary-smtp-secret");
+  await secretWarning.waitFor();
+  assert.equal(await secretWarning.count(), 1, "输入密码后应立即显示警告");
+  await smtpPassword.fill("");
+  await secretWarning.waitFor({ state: "hidden" });
+  assert.equal(await secretWarning.count(), 0, "清空且从未保存后应立即隐藏警告");
+  console.log("PASS SMTP 密码警告随输入立即出现、清空后立即消失");
+
+  state.settings.smtp_password = "stored-smtp-secret";
+  await reloadSettings();
+  await secretWarning.waitFor();
+  const secretWarningContrast = () => secretWarning.evaluate((warning) => {
+    const luminance = (color) => {
+      const [red, green, blue] = color.match(/[\d.]+/g).slice(0, 3).map((channel) => {
+        const ratio = Number(channel) / 255;
+        return ratio <= 0.03928 ? ratio / 12.92 : ((ratio + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const foreground = luminance(getComputedStyle(warning).color);
+    const background = luminance(getComputedStyle(warning.closest(".settings-section")).backgroundColor);
+    const [lighter, darker] = [foreground, background].sort((a, b) => b - a);
+    return (lighter + 0.05) / (darker + 0.05);
+  });
+  const lightSecretContrast = await secretWarningContrast();
+  assert.ok(lightSecretContrast >= 4.5, `浅色密钥警告对比度不足：${lightSecretContrast.toFixed(2)}`);
+  await themeToggle.click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  const darkSecretContrast = await secretWarningContrast();
+  assert.ok(darkSecretContrast >= 4.5, `深色密钥警告对比度不足：${darkSecretContrast.toFixed(2)}`);
+  await page.screenshot({ path: "/tmp/opencode/codequest-admin-settings-dark.png", fullPage: true });
+  console.log(`PASS 密钥警告对比度：浅色 ${lightSecretContrast.toFixed(2)}:1，深色 ${darkSecretContrast.toFixed(2)}:1`);
+  await themeToggle.click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
   await page.locator("#settings-instance-name").fill("维护环境验收实例");
   await page.locator("#settings-download-ttl").fill("48");
   await page.locator("#settings-smtp-password").fill("replacement-smtp-secret");
@@ -732,9 +799,9 @@ try {
   assert.equal(await page.getByRole("menu", { name: "语言", exact: true }).count(), 0);
   console.log("PASS 单图标语言切换、导航/账号/发号/审计文案、日期、持久化与键盘交互");
 
-  await page.goto(`${origin}/courses`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/admin/courses`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "已上传课程", exact: true }).waitFor();
-  await page.goto(`${origin}/courses/`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/admin/courses/`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "已上传课程", exact: true }).waitFor();
   const storedKeys = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
   assert.ok(!storedKeys.some((key) => /password|token|session/i.test(key)), `敏感信息落盘: ${storedKeys.join(",")}`);
@@ -788,17 +855,17 @@ try {
 
   await page.getByRole("button", { name: "退出登录", exact: true }).last().click();
   await page.getByRole("heading", { name: "欢迎回来", exact: true }).waitFor();
-  await page.goto(`${origin}/audit`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/admin/audit`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "欢迎回来", exact: true }).waitFor();
   console.log("PASS 登出与未登录深链接门禁");
 
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`${origin}/audit`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/admin/audit`, { waitUntil: "networkidle" });
   await page.locator("#login-identifier").fill(teacher.email);
   await page.locator('input[type="password"]').fill(passwords.teacher);
   await page.getByRole("button", { name: /登录/ }).click();
   await page.getByRole("heading", { name: "欢迎回来，教师", exact: true }).waitFor();
-  assert.equal(new URL(page.url()).pathname, "/overview");
+  assert.equal(new URL(page.url()).pathname, "/admin/overview");
   await page.locator(".workspace-chip").getByText("教师", { exact: true }).waitFor();
   assert.equal(await page.getByRole("link", { name: "审计记录", exact: true }).count(), 0);
   assert.equal(await page.getByText("最近审计", { exact: true }).count(), 0);
@@ -806,9 +873,9 @@ try {
   assert.equal(teacherAudit, 403);
   const teacherConfig = await page.evaluate(async () => (await fetch("/api/v1/admin/config")).status);
   assert.equal(teacherConfig, 200);
-  await page.goto(`${origin}/settings`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/admin/settings`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "欢迎回来，教师", exact: true }).waitFor();
-  assert.equal(new URL(page.url()).pathname, "/overview");
+  assert.equal(new URL(page.url()).pathname, "/admin/overview");
   assert.equal(await page.getByRole("link", { name: "维护环境", exact: true }).count(), 0);
   assert.equal(await page.evaluate(async () => (await fetch("/api/v1/admin/settings")).status), 403);
   const teacherManageTeacher = await page.evaluate(async (id) => (await fetch(`/api/v1/admin/accounts/${id}`, {
@@ -855,7 +922,7 @@ try {
 
   await page.getByRole("button", { name: "退出登录", exact: true }).last().click();
   await page.getByRole("heading", { name: "欢迎回来", exact: true }).waitFor();
-  await page.goto(`${origin}/overview`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/admin/overview`, { waitUntil: "networkidle" });
   await page.locator("#login-identifier").fill(student.username);
   await page.locator('input[type="password"]').fill(passwords.student);
   await page.getByRole("button", { name: /登录/ }).click();
@@ -884,7 +951,7 @@ try {
     password_updated_at: "2026-11-27T08:00:00.000Z", batch_id: null, batch_filename: null,
   }];
   await context.clearCookies();
-  await page.goto(`${origin}/overview`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/admin/overview`, { waitUntil: "networkidle" });
   await page.locator("#login-identifier").fill(admin.username);
   await page.locator("#login-password").fill(passwords.admin);
   await page.getByRole("button", { name: /登录/ }).click();
@@ -942,7 +1009,7 @@ try {
     setupRedirects += 1;
     await route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: "<!doctype html><html><body><h1>唯一初始化入口</h1></body></html>" });
   });
-  await page.goto(`${origin}/overview`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/admin/overview`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "唯一初始化入口", exact: true }).waitFor();
   assert.equal(setupRedirects, 1);
   assert.equal(new URL(page.url()).pathname, "/setup-target");

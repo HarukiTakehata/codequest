@@ -1,5 +1,7 @@
 import type { Config } from "@docusaurus/types";
 import type { Options, ThemeConfig } from "@docusaurus/preset-classic";
+import rehypeKatex from "rehype-katex";
+import remarkMath from "remark-math";
 
 const config: Config = {
   title: "CodeQuest",
@@ -25,6 +27,8 @@ const config: Config = {
     ["classic", {
       docs: {
         routeBasePath: "/",
+        remarkPlugins: [remarkMath],
+        rehypePlugins: [rehypeKatex],
         sidebarPath: require.resolve("./sidebars.ts"),
         showLastUpdateAuthor: false,
         showLastUpdateTime: false,

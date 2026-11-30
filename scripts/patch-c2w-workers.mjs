@@ -20,20 +20,24 @@ cpSync(resolve(root, "node_modules/comlink/dist/esm"), resolve(vendor, "comlink"
 cpSync(resolve(root, "node_modules/@webvirt/c2w/node_modules/@bjorn3/browser_wasi_shim/dist"), resolve(vendor, "browser_wasi_shim"), { recursive: true, force: true });
 
 let patched = 0;
-for (const file of readdirSync(resolve(dist, "assets"))) {
-  if (!/^(ring-buffer-worker|vm-worker)-.*\.js$/.test(file)) continue;
-  const path = resolve(dist, "assets", file);
-  let source = readFileSync(path, "utf8");
-  const workerPatched = patchC2wWorkerSource(source);
-  let changed = workerPatched !== source;
-  source = file.startsWith("vm-worker-")
-    ? await instrumentC2wWorkerCache(workerPatched, { root })
-    : workerPatched;
-  if (source !== workerPatched) changed = true;
-  source = file.startsWith("vm-worker-")
-    ? instrumentC2wWorkerProgress(source, { totalBytes: runtimeBytes })
-    : source;
-  if (source !== workerPatched) changed = true;
-  if (changed) { writeFileSync(path, source); patched++; console.log(`patched ${file}`); }
+const assetDirectories = [resolve(dist, "assets"), resolve(dist, "editor/assets")]
+  .filter((directory) => existsSync(directory));
+for (const directory of assetDirectories) {
+  for (const file of readdirSync(directory)) {
+    if (!/^(ring-buffer-worker|vm-worker)-.*\.js$/.test(file)) continue;
+    const path = resolve(directory, file);
+    let source = readFileSync(path, "utf8");
+    const workerPatched = patchC2wWorkerSource(source);
+    let changed = workerPatched !== source;
+    source = file.startsWith("vm-worker-")
+      ? await instrumentC2wWorkerCache(workerPatched, { root })
+      : workerPatched;
+    if (source !== workerPatched) changed = true;
+    source = file.startsWith("vm-worker-")
+      ? instrumentC2wWorkerProgress(source, { totalBytes: runtimeBytes })
+      : source;
+    if (source !== workerPatched) changed = true;
+    if (changed) { writeFileSync(path, source); patched++; console.log(`patched ${file}`); }
+  }
 }
 console.log(`c2w workers patched: ${patched}`);

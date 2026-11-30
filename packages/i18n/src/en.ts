@@ -59,6 +59,7 @@ export const en = {
   "settings.smtpPassword": "SMTP password",
   "settings.smtpFrom": "From address",
   "settings.envLocked": "From environment variable {name} · Locked",
+  "settings.secretWarning": "We recommend using environment variable {name} instead; panel saves are stored in plaintext in D1.",
   "settings.passwordSet": "Password set",
   "settings.passwordUnset": "Not set",
   "settings.passwordPlaceholder": "Leave blank to keep current password",

@@ -1,8 +1,15 @@
 import { driver, type DriveStep, type Driver } from "driver.js";
+import type { ClassicDialogue } from "../api";
 
 export type TourName = "classic";
 export interface TourStep { element: string; title: string; description: string }
 const TOUR_KEY = "codequest-tour-classic-v1";
+const GUIDE_SELECTORS: Record<NonNullable<ClassicDialogue["nodes"][number]["guide"]>["target"], string> = {
+  levels: '[data-tour="classic-levels"]',
+  level: '[data-tour="classic-level-card"]',
+  dialogue: '[data-tour="classic-dialogue"]',
+  judge: '[data-tour="classic-judge"]',
+};
 
 export function hasSeenTour(_name: TourName): boolean {
   try { return localStorage.getItem(TOUR_KEY) === "1"; } catch { return false; }
@@ -17,19 +24,26 @@ export function shouldAutoStartTour(_name: TourName): boolean {
   return true;
 }
 
-export function getClassicTourSteps(t: (key: any, vars?: any) => string): TourStep[] {
+export function getClassicTourSteps(dialogue: ClassicDialogue | undefined, t: (key: any, vars?: any) => string): TourStep[] {
+  if (!dialogue) return [];
   const steps: TourStep[] = [];
-  if (document.querySelector('[data-tour="classic-levels"]')) steps.push({ element: '[data-tour="classic-levels"]', title: t("tour.classic.levels.title"), description: t("tour.classic.levels.body") });
-  if (document.querySelector('[data-tour="classic-level-card"]')) steps.push({ element: '[data-tour="classic-level-card"]', title: t("tour.classic.status.title"), description: t("tour.classic.status.body") });
-  if (document.querySelector('[data-tour="classic-dialogue"]')) steps.push({ element: '[data-tour="classic-dialogue"]', title: t("tour.classic.dialogue.title"), description: t("tour.classic.dialogue.body") });
-  if (document.querySelector('[data-tour="classic-judge"]')) steps.push({ element: '[data-tour="classic-judge"]', title: t("tour.classic.judge.title"), description: t("tour.classic.judge.body") });
+  for (const node of dialogue.nodes) {
+    if (node.type !== "line" || !node.guide) continue;
+    const element = GUIDE_SELECTORS[node.guide.target];
+    if (!document.querySelector(element)) continue;
+    steps.push({
+      element,
+      title: node.guide.title?.trim() || t("classic.dialogue"),
+      description: node.text ?? "",
+    });
+  }
   return steps;
 }
 
 export function createTour(name: TourName, t: (key: any, vars?: any) => string, steps: TourStep[], opts?: { markSeen?: boolean }): Driver {
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const markSeen = opts?.markSeen !== false;
-  const driveSteps: DriveStep[] = steps.map((s) => ({ element: s.element, popover: { title: s.title, description: s.description, side: "bottom", align: "start" } }));
+  const driveSteps: DriveStep[] = steps.map((s) => ({ element: s.element, popover: { title: s.title, description: s.description, side: "bottom", align: "start", popoverClass: "codequest-tour-popover" } }));
   const d = driver({
     showProgress: true,
     animate: !reduced,
@@ -55,8 +69,8 @@ export function createTour(name: TourName, t: (key: any, vars?: any) => string, 
       noShow.textContent = t("tour.noShowAgain");
       noShow.dataset.testid = "tour-noshow";
       noShow.onclick = () => { markTourSeen(name); d.destroy(); };
-      popover.footerButtons.prepend(noShow);
-      popover.footerButtons.prepend(skip);
+      popover.footerButtons.insertBefore(noShow, popover.footerButtons.firstChild);
+      popover.footerButtons.insertBefore(skip, popover.footerButtons.firstChild);
     },
     onDestroyed: () => { if (markSeen) markTourSeen(name); },
   });

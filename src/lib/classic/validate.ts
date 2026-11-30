@@ -17,6 +17,7 @@ const encoder = new TextEncoder();
 export interface ValidatedClassicPack extends ClassicCoursePack {
   licenses: LicenseEntry[];
   judgeById: Map<string, ClassicJudgeEntry>;
+  mediaPaths: Record<string, string[]>;
   hiddenCaseCount: number;
   nodeCount: number;
 }
@@ -110,7 +111,9 @@ export function validateClassicPack(files: Record<string, string>): ClassicValid
     pack: {
       course, levels: Object.fromEntries(levelById), dialogues: Object.fromEntries(dialogueById),
       challenges: reuse.challenges, judges: reuse.judges, licenses: reuse.licenses,
-      judgeById: reuse.judgeById, hiddenCaseCount, nodeCount,
+      judgeById: reuse.judgeById,
+      mediaPaths: Object.fromEntries([...reuse.mediaPaths].map(([id, paths]) => [id, [...paths]])),
+      hiddenCaseCount, nodeCount,
     },
   };
 }

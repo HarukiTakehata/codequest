@@ -7,6 +7,7 @@ import { ChangePasswordPage, CourseList, ForgotPasswordPage, LoginPage, ResetPas
 import { AppShell } from "./components/AppShell";
 import { CoursePreview } from "./components/CoursePreview";
 import { ClassicCoursePage } from "./components/ClassicCoursePage";
+import { ClassicPreviewHost } from "./components/ClassicPreviewHost";
 import { ProfilePanel } from "./components/ProfilePanel";
 import type { MessageKey } from "./i18n";
 import { useI18n } from "./i18n/I18nProvider";
@@ -37,8 +38,10 @@ function CodeQuestApp() {
   const pendingRoute = useRef<NavigableLearnerRoute | null>(null);
   const knownCourse = useRef<CourseInfo | null>(null);
   const publicRoute = isPublicRoute(route);
+  const classicPreview = route.name === "classicPreview";
 
   useEffect(() => {
+    if (classicPreview) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -66,7 +69,7 @@ function CodeQuestApp() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [classicPreview]);
 
   useEffect(() => {
     if (view === "loading") return;
@@ -148,7 +151,8 @@ function CodeQuestApp() {
 
   useEffect(() => {
     let title: string;
-    if (publicRoute && route.name === "forgot") title = t("forgot.title");
+    if (route.name === "classicPreview") title = t("classic.loading");
+    else if (publicRoute && route.name === "forgot") title = t("forgot.title");
     else if (publicRoute) title = t("reset.title");
     else if (view === "loading") title = t("app.connecting");
     else if (view === "setup") title = t("setup.title");
@@ -201,6 +205,8 @@ function CodeQuestApp() {
     knownCourse.current = info;
     navigate({ name: "course", courseId: info.id });
   };
+
+  if (route.name === "classicPreview") return <ClassicPreviewHost />;
 
   return (
     <AppShell

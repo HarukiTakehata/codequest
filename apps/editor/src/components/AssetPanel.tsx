@@ -6,6 +6,7 @@ import { PLACEHOLDER_TILES } from "../map-model";
 import { atlasThumbStyle, isImageAsset, isSheetAsset, licenseProblemDetail, preferredSliceImage, sliceAssets, type MediaCache } from "../model/media";
 import { firstSliceOfSheet, probeSheetGrid } from "../model/tile-slices";
 import { PLACEHOLDER_TILESET_ID, type AssetKind, type EditorBundle, type MediaAsset, type TileRef } from "../model/types";
+import { LICENSE_NAMES } from "../../../../src/lib/course-format";
 import { SectionHelp } from "./SectionHelp";
 
 interface AssetPanelProps {
@@ -27,6 +28,10 @@ interface AssetPanelProps {
   onImported: (result: MediaUploadResponse, license: MediaLicenseInput, kind: AssetKind) => void;
 }
 
+/** Sheet-backed kinds are labelled by their first real slice, so the filter still offers 图块集. */
+const VISIBLE_KINDS: AssetKind[] = ["tile", "tilesheet", "ui", "audio", "font"];
+/** Uploads never synthesize sheets, so the import form keeps the leaf kinds. */
+const UPLOAD_KINDS: AssetKind[] = ["tile", "ui", "audio", "font"];
 const KIND_LABELS: Record<AssetKind, string> = {
   tile: "图块", tilesheet: "图块集", ui: "界面", audio: "音频", font: "字体",
 };
@@ -37,7 +42,6 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   wav: "audio/wav", woff2: "font/woff2",
 };
 
-const LICENSES = ["CC0-1.0", "CC-BY-3.0", "CC-BY-4.0"] as const;
 const MAX_MEDIA_BYTES = 2 * 1024 * 1024;
 
 function safeMediaId(name: string): string {
@@ -64,7 +68,16 @@ export function AssetPanel({
     const timer = window.setTimeout(() => setDebounced(query), 150);
     return () => window.clearTimeout(timer);
   }, [query]);
-  const result = useMemo(() => media ? sliceAssets(media, { query: debounced, packId: packFilter || undefined, kind: kindFilter, limit: 48 }) : { items: [], total: 0 }, [media, debounced, packFilter, kindFilter]);
+  const result = useMemo(() => {
+    if (!media) return { items: [] as MediaAsset[], total: 0 };
+    // The unfiltered listing hides sheets; choosing 图块集 asks for them explicitly.
+    if (kindFilter === "all") {
+      const sliced = sliceAssets(media, { query: debounced, packId: packFilter || undefined, kind: "all", limit: 2000 });
+      const filtered = sliced.items.filter((asset) => asset.kind !== "tilesheet");
+      return { items: filtered.slice(0, 48), total: filtered.length };
+    }
+    return sliceAssets(media, { query: debounced, packId: packFilter || undefined, kind: kindFilter, limit: 48 });
+  }, [media, debounced, packFilter, kindFilter]);
   const packs = media ? [...media.packs.values()].sort((a, b) => a.name.localeCompare(b.name)) : [];
   const palette = useMemo(() => Object.values(bundle.tilesets)
     .filter((tileset) => tileset.id !== PLACEHOLDER_TILESET_ID)
@@ -78,7 +91,7 @@ export function AssetPanel({
   const [file, setFile] = useState<File | null>(null);
   const [mediaId, setMediaId] = useState("");
   const [kind, setKind] = useState<AssetKind>("tile");
-  const [license, setLicense] = useState<string>(LICENSES[0]);
+  const [license, setLicense] = useState<string>(LICENSE_NAMES[0]);
   const [customLicense, setCustomLicense] = useState("");
   const [author, setAuthor] = useState("");
   const [source, setSource] = useState("");
@@ -158,18 +171,18 @@ export function AssetPanel({
         </label>
         <label className="upload-field">
           <span>{tx("cx.asset.mediaId")}</span>
-          <input className="field" value={mediaId} onChange={(event) => setMediaId(event.target.value)} data-testid="media-id" pattern="[A-Za-z0-9][A-Za-z0-9._/-]*" required />
+          <input className="field" value={mediaId} onChange={(event) => setMediaId(event.target.value)} data-testid="media-id" pattern={"[A-Za-z0-9][A-Za-z0-9._\\/\\-]*"} required />
         </label>
         <label className="upload-field">
           <span>{tx("cx.asset.mediaKind")}</span>
           <select className="field" value={kind} onChange={(event) => setKind(event.target.value as AssetKind)} data-testid="media-kind">
-            {(Object.keys(KIND_LABELS) as AssetKind[]).map((item) => <option key={item} value={item}>{KIND_LABELS[item]}</option>)}
+            {UPLOAD_KINDS.map((item) => <option key={item} value={item}>{KIND_LABELS[item]}</option>)}
           </select>
         </label>
         <label className="upload-field">
           <span>{tx("cx.asset.licenseName")}</span>
           <select className="field" value={license} onChange={(event) => setLicense(event.target.value)} data-testid="media-license">
-            {LICENSES.map((item) => <option key={item} value={item}>{item}</option>)}
+            {LICENSE_NAMES.map((item) => <option key={item} value={item}>{item}</option>)}
             <option value="custom">{tx("cx.asset.customLicense")}</option>
           </select>
         </label>
@@ -206,9 +219,9 @@ export function AssetPanel({
           {packs.map((pack) => <option key={pack.id} value={pack.id}>{pack.name}</option>)}
         </select>
         <label className="sr-only" htmlFor="asset-kind">{tx("cx.asset.allKinds")}</label>
-        <select id="asset-kind" className="field" value={kindFilter} onChange={(event) => onKind(event.target.value as AssetKind | "all")}>
+        <select id="asset-kind" className="field" value={kindFilter === "tilesheet" ? "all" : kindFilter} onChange={(event) => onKind(event.target.value as AssetKind | "all")}>
           <option value="all">{tx("cx.asset.allKinds")}</option>
-          {(Object.keys(KIND_LABELS) as AssetKind[]).map((kind) => <option key={kind} value={kind}>{KIND_LABELS[kind]}</option>)}
+          {VISIBLE_KINDS.map((kind) => <option key={kind} value={kind}>{KIND_LABELS[kind]}</option>)}
         </select>
       </div>
       <p className="hint">{tx("cx.asset.dragHint")}</p>

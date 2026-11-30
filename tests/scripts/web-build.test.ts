@@ -211,14 +211,20 @@ describe("admin/editor 嵌入产物上传前校验", () => {
     expect(config.assets.run_worker_first).not.toContain("/docs/*");
   });
 
-  it("根构建/typecheck 包含 editor，Vite 嵌入 base 与输出目录正确", async () => {
+  it("根构建只生成统一内嵌产物，Vite 嵌入 base 与输出目录正确", async () => {
     const { readFileSync } = await import("node:fs");
     const rootPackage = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
     expect(rootPackage.scripts["dev:editor"]).toContain("@codequest/editor");
-    expect(rootPackage.scripts["build:editor"]).toContain("@codequest/editor");
-    expect(rootPackage.scripts["build:editor:embedded"]).toContain("@codequest/editor");
-    expect(rootPackage.scripts.build).toContain("build:editor:embedded");
+    expect(rootPackage.scripts["build:admin"]).toContain("@codequest/admin run build:embedded");
+    expect(rootPackage.scripts["build:editor"]).toContain("@codequest/editor run build:embedded");
+    expect(rootPackage.scripts["build:admin:embedded"]).toBeUndefined();
+    expect(rootPackage.scripts["build:editor:embedded"]).toBeUndefined();
+    expect(rootPackage.scripts.build).toContain("build:admin");
+    expect(rootPackage.scripts.build).toContain("build:editor");
+    expect(rootPackage.scripts.build).not.toContain("package-admin");
     expect(rootPackage.scripts.build).toContain("build:docs");
+    expect(rootPackage.scripts["test:admin"]).toContain("build:admin");
+    expect(rootPackage.scripts["test:editor"]).toContain("build:editor");
     expect(rootPackage.scripts["build:docs"]).toContain("@codequest/docs");
     expect(rootPackage.scripts["serve:docs"]).toContain("@codequest/docs");
     expect(rootPackage.scripts.typecheck).toContain("@codequest/editor");
@@ -246,7 +252,17 @@ describe("admin/editor 嵌入产物上传前校验", () => {
     const headers = readFileSync(new URL("../../apps/web/public/_headers", import.meta.url), "utf8");
     expect(headers).toContain("/admin/assets/*");
     expect(headers).toContain("/editor/assets/*");
+    expect(headers).toContain("/assets/worker-:hash.js");
+    expect(headers).toContain("/assets/vm-worker-:hash.js");
+    expect(headers).toContain("/assets/ring-buffer-worker-:hash.js");
+    expect(headers).toContain("/assets/online-worker-:hash.js");
+    expect(headers).toContain("/assets/monaco-editor.worker-:hash.js");
+    const headerRules = headers.split("\n").filter((line) => line.startsWith("/"));
+    expect(headerRules.every((rule) => (rule.match(/\*/g)?.length ?? 0) <= 1),
+      "Wrangler header rules allow at most one wildcard").toBe(true);
+    expect(headers).toContain("script-src 'self' 'unsafe-eval'");
     expect(headers).toContain("Cache-Control: public, max-age=31536000, immutable");
+    expect(headers).toContain("Cache-Control: no-cache");
     expect(headers).toContain("Permissions-Policy: camera=(), microphone=(), geolocation=()");
   });
 });

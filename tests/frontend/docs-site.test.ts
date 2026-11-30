@@ -72,13 +72,51 @@ describe("独立 Docusaurus 文档站", () => {
     expect(readRepositoryFile("scripts/package-docs.mjs")).toContain('/docs/* /docs/404/ 200');
   });
 
+  it("文档站注册本地 KaTeX 支持并在 classic 页展示真实公式", () => {
+    const config = read("docusaurus.config.ts");
+    expect(config).toContain('import remarkMath from "remark-math";');
+    expect(config).toContain('import rehypeKatex from "rehype-katex";');
+    expect(config).toContain("remarkPlugins: [remarkMath]");
+    expect(config).toContain("rehypePlugins: [rehypeKatex]");
+    expect(config).not.toContain("trust:");
+
+    const docsPackage = JSON.parse(read("package.json")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(docsPackage.dependencies).toMatchObject({
+      "remark-math": "^6.0.0",
+      "rehype-katex": "^7.0.1",
+      katex: "^0.16.47",
+    });
+
+    const css = read("src/css/custom.css");
+    expect(css).toMatch(/^@import ["']katex\/dist\/katex\.min\.css["'];/);
+    expect(css).toMatch(/\.katex-display\s*\{[^}]*overflow-x:\s*auto;/s);
+
+    for (const { path, heading } of [
+      { path: "docs/guide/classic.md", heading: "## Markdown 与数学公式" },
+      {
+        path: "i18n/en/docusaurus-plugin-content-docs/current/guide/classic.md",
+        heading: "## Markdown and mathematical formulas",
+      },
+    ]) {
+      const page = read(path);
+      expect(page, path).toContain(heading);
+      expect(page, path).toContain("$...$");
+      expect(page, path).toContain("$$...$$");
+      expect(page, path).toContain("\\(...\\)");
+      expect(page, path).toContain("\\[...\\]");
+      expect(page, path).toContain("$a^2+b^2=c^2$");
+      expect(page, path).toContain("$$\n\\frac{a}{b}\n$$");
+    }
+  });
+
   it("学习端旧文档实现已删除，导航只保留静态站入口", () => {
     for (const path of [
       "apps/web/src/docs", "apps/web/src/components/DocsPage.tsx",
       "apps/web/src/i18n/docs-en.ts", "apps/web/src/i18n/docs-zh.ts",
     ]) expect(existsSync(join(repositoryRoot, path)), path).toBe(false);
     expect(readRepositoryFile("apps/web/src/components/AppShell.tsx")).toContain('href="/docs/"');
-    expect(readRepositoryFile("apps/web/src/components/Screens.tsx")).toContain('href="/docs/"');
     expect(readRepositoryFile("apps/web/src/router.ts")).not.toContain('name: "docs"');
   });
 });

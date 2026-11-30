@@ -85,7 +85,15 @@ try {
   await context.addInitScript(() => localStorage.setItem("codequest-locale", "zh"));
   const page = await context.newPage();
   const browserErrors = [];
-  page.on("pageerror", (error) => browserErrors.push(String(error)));
+  const classicMediaRequests = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/api/v1/courses/classic-demo/files/")) classicMediaRequests.push(path);
+  });
+  page.on("pageerror", (error) => {
+    browserErrors.push(String(error));
+    console.error("PAGEERROR", error);
+  });
 
   // 未登录静态文档：首页、深链接、本地搜索、深色对比度、英文与 600px 布局。
   let docsApiRequests = 0;
@@ -109,6 +117,17 @@ try {
   assert.equal(await search.evaluate((node) => node === document.activeElement), true, "Ctrl+K 应聚焦本地搜索");
   console.log("PASS /docs 未登录静态直达、指南目录与本地搜索快捷键，且无 API 请求");
 
+  await page.goto(`${origin}/docs/guide/classic/`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "classic 按关挑战", exact: true }).waitFor();
+  const docsMath = page.locator(".theme-doc-markdown .katex");
+  await docsMath.first().waitFor();
+  assert.ok(await docsMath.count() >= 2, "Docusaurus 应渲染行内与块级 KaTeX 公式");
+  assert.ok(await page.locator(".theme-doc-markdown .katex-display").count() >= 1, "Docusaurus 应渲染块级公式");
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.evaluate(() => document.fonts.check("16px KaTeX_Main")), true, "KaTeX 本地字体应成功加载");
+  console.log("PASS /docs classic 页 KaTeX 行内/块级公式与本地字体");
+
+  await page.goto(`${origin}/docs/guide/start/`, { waitUntil: "domcontentloaded" });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator('html[data-theme="dark"]').waitFor();
@@ -254,7 +273,7 @@ try {
         chapters: [{ id: "ch1", title: "第一章", summary: "", levelIds: ["l1", "l2"], completed: classicState.completed ? 1 : 0, total: 2 }],
         levels: [
           { id: "l1", chapterId: "ch1", order: 1, title: "Hello", summary: "", objective: "输出 hello", lang: "javascript", rewardPoints: 10, status: classicState.completed ? "completed" : "in_progress", attemptCount: classicState.attempts, bestScore: classicState.completed ? 100 : undefined, introDialogueId: "d1", outroDialogueId: "d2" },
-          { id: "l2", chapterId: "ch1", order: 2, title: "Locked", summary: "", objective: "下一关", lang: "javascript", rewardPoints: 10, status: classicState.completed ? "in_progress" : "locked", attemptCount: 0, unlockReason: "previous_level" },
+          { id: "l2", chapterId: "ch1", order: 2, title: "Next", summary: "", objective: "下一关", lang: "javascript", rewardPoints: 10, status: classicState.completed ? "in_progress" : "locked", attemptCount: 0, unlockReason: "previous_level" },
         ],
         progress: { revision: classicState.revision, currentLevelId: classicState.completed ? "l2" : "l1", completed: classicState.completed ? 1 : 0, total: 2, points: classicState.completed ? 10 : 0, variables: { greeted: classicState.completed } },
       }) : unauthorized();
@@ -262,16 +281,27 @@ try {
       result = state.authenticated ? json({
         courseVersion: "1.0.0", revision: classicState.revision,
         level: { id: "l1", chapterId: "ch1", order: 1, title: "Hello", summary: "", objective: "输出 hello", lang: "javascript", rewardPoints: 10, status: "in_progress", attemptCount: classicState.attempts },
-        challenge: { id: "ch_l1", title: "Hello", description: "输出 hello", lang: "javascript", mode: "code", template: "console.log('hi')\n", goals: [], requireAllGoals: false, presetFiles: {} },
+        challenge: { id: "ch_l1", title: "Hello", description: "**目标**：输出 hello。\n\n行内公式 $a^2+b^2=c^2$。\n\n$$\\frac{a}{b}$$", lang: "javascript", mode: "code", template: "console.log('hi')\n", goals: [], requireAllGoals: false, presetFiles: {} },
         publicJudge: { id: "j1", cases: [{ id: "c1", name: "case 1", stdin: "", expected: "hello\n", mode: "eol" }] },
         dialogues: {
-          intro: { id: "d1", title: "Intro", startNodeId: "n1", speakers: [{ id: "m", name: "导师" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "开始吧", next: "n2" }, { id: "n2", type: "end" }] },
+          intro: { id: "d1", title: "Intro", startNodeId: "n1", speakers: [{ id: "m", name: "导师", subtitle: "编程引路人", portraitMediaId: "mentor" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "开始吧", voiceMediaId: "intro", guide: { target: "levels", title: "选择关卡" }, next: "n2" }, { id: "n2", type: "end" }] },
           outro: { id: "d2", title: "Outro", startNodeId: "n1", speakers: [{ id: "m", name: "导师" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "完成", next: "n2" }, { id: "n2", type: "end" }] },
         },
+        media: { mentor: ["sounds/mentor.png"], intro: ["media/intro.wav"] },
         variables: { greeted: classicState.completed },
       }) : unauthorized();
+    } else if (path === "/api/v1/courses/classic-demo/files/sounds/mentor.png") {
+      result = { status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z4WQAAAAASUVORK5CYII=", "base64") };
+    } else if (path === "/api/v1/courses/classic-demo/files/media/intro.wav") {
+      result = { status: 200, contentType: "audio/wav", body: Buffer.from("UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=", "base64") };
     } else if (path === "/api/v1/courses/classic-demo/classic/levels/l2") {
-      result = state.authenticated ? json({ error: { code: "LEVEL_LOCKED", message: "locked" } }, 403) : unauthorized();
+      result = !state.authenticated ? unauthorized() : classicState.completed ? json({
+        courseVersion: "1.0.0", revision: classicState.revision,
+        level: { id: "l2", chapterId: "ch1", order: 2, title: "Next", summary: "", objective: "下一关", lang: "javascript", rewardPoints: 10, status: "in_progress", attemptCount: 0 },
+        challenge: { id: "ch_l2", title: "Next", description: "输出 next", lang: "javascript", mode: "code", template: "console.log('next')\n", goals: [], requireAllGoals: false, presetFiles: {} },
+        publicJudge: { id: "j2", cases: [{ id: "c2", name: "case 2", stdin: "", expected: "next\n", mode: "eol" }] },
+        dialogues: {}, variables: { greeted: true },
+      }) : json({ error: { code: "LEVEL_LOCKED", message: "locked" } }, 403);
     } else if (path === "/api/v1/courses/classic-demo/classic/levels/l1/attempt" && method === "POST") {
       classicState.attempts += 1;
       classicState.revision += 1;
@@ -356,7 +386,13 @@ try {
   assert.equal(state.progressRequests, 0, "只读课程预览不应再请求进度接口");
   console.log("PASS 课程深链接刷新后重新拉取课程包（只读预览不请求进度）");
 
+  const expectedClassicMedia = [
+    "/api/v1/courses/classic-demo/files/sounds/mentor.png",
+    "/api/v1/courses/classic-demo/files/media/intro.wav",
+  ];
+  const portraitResponse = page.waitForResponse((response) => new URL(response.url()).pathname === expectedClassicMedia[0]);
   await page.goto(`${origin}/courses/classic-demo?level=l1`, { waitUntil: "domcontentloaded" });
+  await portraitResponse;
   await page.getByRole("heading", { name: "经典验收课程", exact: true }).waitFor();
   assert.equal(new URL(page.url()).pathname, "/courses/classic-demo");
   assert.equal(new URL(page.url()).searchParams.get("level"), "l1");
@@ -367,12 +403,218 @@ try {
     await page.locator(".driver-tour-noshow, .driver-popover-close-btn").first().click({ timeout: 2000 }).catch(() => {});
   }
   await page.getByRole("heading", { name: "Intro", exact: true }).waitFor();
+  const introFrame = page.getByTestId("classic-dialogue-frame");
+  await introFrame.waitFor({ state: "visible" });
+  assert.equal(await introFrame.getAttribute("data-variant"), "portrait", "准确媒体路径应加载头像变体");
+  assert.match(await introFrame.innerText(), /编程引路人/);
+  assert(classicMediaRequests.includes(expectedClassicMedia[0]), "头像必须使用服务端返回的准确路径");
+  assert(classicMediaRequests.every((path) => expectedClassicMedia.includes(path)),
+    "媒体加载不得尝试不存在的候选路径");
+  await page.waitForFunction(() => document.querySelector('[data-testid="classic-dialogue-frame"]')?.getAttribute("data-phase") === "ready");
+  assert.equal(await page.locator(".classic-dialogue-frame").count(), 1, "学习端同时只应显示一个对话组件");
+  assert.equal(await page.locator(".classic-dialogue-panel-actions .classic-dialogue-manual-hint").count(), 1, "手动模式箭头应位于面板操作区");
+  const dialogueLayout = await page.evaluate(() => {
+    const player = document.querySelector(".classic-dialogue");
+    const frame = document.querySelector('[data-testid="classic-dialogue-frame"]');
+    const placeholder = document.querySelector('[data-testid="classic-dialogue-frame-placeholder"]');
+    const avatar = document.querySelector(".classic-dialogue-avatar");
+    const panel = document.querySelector(".classic-dialogue-panel");
+    const content = document.querySelector(".classic-dialogue-content");
+    const text = document.querySelector(".classic-dialogue-text");
+    const main = document.querySelector(".classic-main");
+    if (!(player instanceof HTMLElement) || !(frame instanceof HTMLElement) || !(placeholder instanceof HTMLElement) || !(avatar instanceof HTMLElement) || !(panel instanceof HTMLElement) || !(content instanceof HTMLElement) || !(text instanceof HTMLElement) || !(main instanceof HTMLElement)) throw new Error("classic dialogue layout missing");
+    const frameRect = frame.getBoundingClientRect();
+    const placeholderRect = placeholder.getBoundingClientRect();
+    const avatarRect = avatar.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const contentRect = content.getBoundingClientRect();
+    return {
+      playerPosition: getComputedStyle(player).position,
+      position: getComputedStyle(frame).position,
+      left: frameRect.left,
+      top: frameRect.top,
+      mainLeft: main.getBoundingClientRect().left,
+      avatarWidth: avatarRect.width,
+      avatarCenter: avatarRect.left + avatarRect.width / 2,
+      avatarRight: avatarRect.right,
+      panelLeft: panelRect.left,
+      panelWidth: panelRect.width,
+      contentLeft: contentRect.left,
+      textWhiteSpace: getComputedStyle(text).whiteSpace,
+      frameOverflow: getComputedStyle(frame).overflow,
+      panelOverflow: getComputedStyle(panel).overflow,
+      frameScrollWidth: frame.scrollWidth,
+      frameClientWidth: frame.clientWidth,
+      frameWidth: frameRect.width,
+      frameHeight: frameRect.height,
+      placeholderWidth: placeholderRect.width,
+      placeholderHeight: placeholderRect.height,
+      right: frameRect.right,
+      viewportWidth: window.innerWidth,
+    };
+  });
+  assert.equal(dialogueLayout.playerPosition, "static", "剧情卡片固定后播放器仍应保留正常文档流");
+  assert.equal(dialogueLayout.position, "fixed", "学员端剧情卡片应固定定位");
+  assert.ok(Math.abs(dialogueLayout.left - dialogueLayout.mainLeft) <= 1, "桌面端剧情卡片左边缘应与主玩家区对齐");
+  assert.ok(dialogueLayout.top >= 68 && dialogueLayout.top <= 100, "剧情卡片应位于页头下方左上角");
+  assert.ok(Math.abs(dialogueLayout.placeholderWidth - dialogueLayout.frameWidth) <= 1 && Math.abs(dialogueLayout.placeholderHeight - dialogueLayout.frameHeight) <= 1, "固定剧情卡片应保留等尺寸占位");
+  assert.ok(dialogueLayout.frameHeight <= dialogueLayout.avatarWidth + 1, `桌面端剧情框架高度不得超过头像直径：${dialogueLayout.frameHeight}>${dialogueLayout.avatarWidth}`);
+  assert.equal(dialogueLayout.textWhiteSpace, "pre-wrap", "桌面端剧情文字应在空间不足时换行并保留手动换行");
+  assert.equal(dialogueLayout.frameOverflow, "clip", "桌面端剧情框架不得显示或允许滚动条");
+  assert.equal(dialogueLayout.panelOverflow, "clip", "桌面端剧情面板不得显示或允许滚动条");
+  assert.ok(dialogueLayout.frameScrollWidth <= dialogueLayout.frameClientWidth + 1, "桌面端剧情框架不得产生横向滚动内容");
+  assert.ok(Math.abs(dialogueLayout.panelLeft - dialogueLayout.avatarCenter) <= 1, "桌面端剧情面板左边框应与头像圆心对齐");
+  assert.ok(dialogueLayout.contentLeft >= dialogueLayout.avatarRight, "桌面端剧情文字应从头像右端点之后开始");
+  assert.ok(dialogueLayout.right <= dialogueLayout.viewportWidth, "剧情卡片不得超出视口");
+  const tocToggle = page.getByTestId("classic-toc-toggle");
+  const toc = page.getByTestId("classic-toc");
+  assert.equal(await tocToggle.getAttribute("aria-expanded"), "true", "桌面目录默认展开");
+  assert.equal(await page.getByTestId("classic-level-l1").getAttribute("aria-current"), "page", "目录应标记深链接当前关卡");
+  assert.match(await toc.innerText(), /0\/2 已完成/);
+  await tocToggle.click();
+  await toc.waitFor({ state: "hidden" });
+  assert.equal(await tocToggle.getAttribute("aria-expanded"), "false", "桌面目录应可折叠");
+  const collapsedLayout = await page.evaluate(() => {
+    const main = document.querySelector(".classic-main");
+    const frame = document.querySelector('[data-testid="classic-dialogue-frame"]');
+    if (!(main instanceof HTMLElement) || !(frame instanceof HTMLElement)) throw new Error("classic collapsed layout missing");
+    return { mainLeft: main.getBoundingClientRect().left, frameLeft: frame.getBoundingClientRect().left };
+  });
+  assert.ok(collapsedLayout.mainLeft < dialogueLayout.mainLeft, "折叠目录后主工作区应扩展");
+  assert.ok(Math.abs(collapsedLayout.frameLeft - collapsedLayout.mainLeft) <= 1, "折叠目录后固定对话仍应与主工作区对齐");
+  await page.getByTestId("tour-replay").click();
+  await toc.waitFor({ state: "visible" });
+  assert.equal(await tocToggle.getAttribute("aria-expanded"), "true", "重播目录引导时应自动展开目录");
+  await page.locator(".driver-popover").waitFor();
+  await page.getByTestId("tour-skip").click();
+  await page.locator(".driver-popover").waitFor({ state: "detached" });
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.waitForFunction(() => {
+    const main = document.querySelector(".classic-main");
+    const frame = document.querySelector('[data-testid="classic-dialogue-frame"]');
+    return main instanceof HTMLElement && frame instanceof HTMLElement
+      && Math.abs(main.getBoundingClientRect().left - frame.getBoundingClientRect().left) <= 1;
+  });
+  const narrowDesktopDialogue = await page.evaluate(() => {
+    const toc = document.querySelector('[data-testid="classic-toc"]');
+    const main = document.querySelector(".classic-main");
+    const frame = document.querySelector('[data-testid="classic-dialogue-frame"]');
+    if (!(toc instanceof HTMLElement) || !(main instanceof HTMLElement) || !(frame instanceof HTMLElement)) throw new Error("classic narrow desktop dialogue layout missing");
+    return {
+      tocRight: toc.getBoundingClientRect().right,
+      mainLeft: main.getBoundingClientRect().left,
+      frameLeft: frame.getBoundingClientRect().left,
+    };
+  });
+  assert.ok(narrowDesktopDialogue.tocRight <= narrowDesktopDialogue.frameLeft + 1, "1024px 对话卡片不得覆盖目录侧栏");
+  assert.ok(Math.abs(narrowDesktopDialogue.mainLeft - narrowDesktopDialogue.frameLeft) <= 1, "1024px 对话卡片应与主工作区左边缘对齐");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => window.scrollTo(0, 200));
+  assert.equal(await page.getByTestId("classic-dialogue-frame").evaluate((node) => node.getBoundingClientRect().top), dialogueLayout.top, "页面滚动时剧情卡片应保持固定");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.setViewportSize({ width: 600, height: 900 });
+  const mobileDialogueLayout = await page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="classic-dialogue-frame"]');
+    if (!(frame instanceof HTMLElement)) throw new Error("classic dialogue frame missing");
+    const avatar = document.querySelector(".classic-dialogue-avatar");
+    const panel = document.querySelector(".classic-dialogue-panel");
+    const content = document.querySelector(".classic-dialogue-content");
+    const text = document.querySelector(".classic-dialogue-text");
+    if (!(avatar instanceof HTMLElement) || !(panel instanceof HTMLElement) || !(content instanceof HTMLElement) || !(text instanceof HTMLElement)) throw new Error("classic dialogue frame content missing");
+    const rect = frame.getBoundingClientRect();
+    const avatarRect = avatar.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const contentRect = content.getBoundingClientRect();
+    return {
+      left: rect.left,
+      top: rect.top,
+      right: rect.right,
+      avatarWidth: avatarRect.width,
+      avatarCenter: avatarRect.left + avatarRect.width / 2,
+      avatarRight: avatarRect.right,
+      panelLeft: panelRect.left,
+      panelWidth: panelRect.width,
+      contentLeft: contentRect.left,
+      textWhiteSpace: getComputedStyle(text).whiteSpace,
+      frameOverflow: getComputedStyle(frame).overflow,
+      panelOverflow: getComputedStyle(panel).overflow,
+      frameScrollWidth: frame.scrollWidth,
+      frameClientWidth: frame.clientWidth,
+      frameHeight: rect.height,
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    };
+  });
+  assert.equal(mobileDialogueLayout.left, 16, "窄屏剧情卡片应贴视口左侧");
+  assert.equal(mobileDialogueLayout.top, 73, "窄屏剧情卡片应位于页头下方");
+  assert.ok(mobileDialogueLayout.frameHeight <= mobileDialogueLayout.avatarWidth + 1, `窄屏剧情框架高度不得超过头像直径：${mobileDialogueLayout.frameHeight}>${mobileDialogueLayout.avatarWidth}`);
+  assert.equal(mobileDialogueLayout.textWhiteSpace, "pre-wrap", "窄屏剧情文字应在空间不足时换行并保留手动换行");
+  assert.equal(mobileDialogueLayout.frameOverflow, "clip", "窄屏剧情框架不得显示或允许滚动条");
+  assert.equal(mobileDialogueLayout.panelOverflow, "clip", "窄屏剧情面板不得显示或允许滚动条");
+  assert.ok(mobileDialogueLayout.frameScrollWidth <= mobileDialogueLayout.frameClientWidth + 1, "窄屏剧情框架不得产生横向滚动内容");
+  assert.ok(Math.abs(mobileDialogueLayout.panelLeft - mobileDialogueLayout.avatarCenter) <= 1, "窄屏剧情面板左边框应与头像圆心对齐");
+  assert.ok(mobileDialogueLayout.contentLeft >= mobileDialogueLayout.avatarRight, "窄屏剧情文字应从头像右端点之后开始");
+  assert.ok(mobileDialogueLayout.right <= 600, "窄屏剧情卡片不得超出视口");
+  assert.ok(mobileDialogueLayout.scrollWidth <= mobileDialogueLayout.clientWidth + 1, "窄屏剧情卡片不得引起横向滚动");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator(".classic-dialogue-avatar img").dispatchEvent("error");
+  await page.waitForFunction(() => document.querySelector('[data-testid="classic-dialogue-frame"]')?.getAttribute("data-variant") === "plain");
+  const plainDialogueLayout = await page.evaluate(() => {
+    const player = document.querySelector(".classic-dialogue");
+    const frame = document.querySelector('[data-testid="classic-dialogue-frame"]');
+    const placeholder = document.querySelector('[data-testid="classic-dialogue-frame-placeholder"]');
+    if (!(player instanceof HTMLElement) || !(frame instanceof HTMLElement) || !(placeholder instanceof HTMLElement)) throw new Error("plain classic dialogue layout missing");
+    const rect = frame.getBoundingClientRect();
+    const placeholderRect = placeholder.getBoundingClientRect();
+    return {
+      playerPosition: getComputedStyle(player).position,
+      position: getComputedStyle(frame).position,
+      placement: frame.getAttribute("data-fixed-placement"),
+      variant: frame.getAttribute("data-variant"),
+      center: rect.left + rect.width / 2,
+      top: rect.top,
+      frameWidth: rect.width,
+      frameHeight: rect.height,
+      placeholderWidth: placeholderRect.width,
+      placeholderHeight: placeholderRect.height,
+      placeholderPlacement: placeholder.getAttribute("data-placement"),
+      viewportCenter: window.innerWidth / 2,
+    };
+  });
+  assert.equal(plainDialogueLayout.playerPosition, "static", "无头像对话固定后播放器仍应保留正常文档流");
+  assert.equal(plainDialogueLayout.position, "fixed", "无头像 mid-top 对话卡片应固定定位");
+  assert.equal(plainDialogueLayout.placement, "mid-top", "无头像对话应使用 mid-top 固定位置");
+  assert.equal(plainDialogueLayout.variant, "plain", "无头像对话应使用 plain 变体");
+  assert.ok(Math.abs(plainDialogueLayout.center - plainDialogueLayout.viewportCenter) <= 1, "无头像对话应水平居中");
+  assert.ok(plainDialogueLayout.top >= 68 && plainDialogueLayout.top <= 100, "无头像对话应位于页头下方");
+  assert.equal(plainDialogueLayout.placeholderPlacement, "mid-top", "无头像对话应保留 mid-top 布局占位");
+  assert.ok(Math.abs(plainDialogueLayout.placeholderWidth - plainDialogueLayout.frameWidth) <= 1 && Math.abs(plainDialogueLayout.placeholderHeight - plainDialogueLayout.frameHeight) <= 1, "无头像固定对话应保留等尺寸占位");
+  const dialogueMode = page.locator(".classic-dialogue-mode");
+  await dialogueMode.getByRole("button", { name: "自动", exact: true }).click();
+  assert.equal(await dialogueMode.getByRole("button", { name: "自动", exact: true }).getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator(".classic-dialogue-manual-hint").count(), 0, "自动模式应隐藏手动箭头");
   await page.getByRole("button", { name: "跳过", exact: true }).first().click();
+  await page.locator(".driver-popover").waitFor({ timeout: 3000 });
+  assert.equal(await page.locator(".driver-popover-title").innerText(), "选择关卡");
+  assert.match(await page.locator(".driver-popover-description").innerText(), /开始吧/);
+  await page.getByTestId("tour-skip").click();
+  await page.locator(".driver-popover").waitFor({ state: "detached" });
   await page.getByTestId("classic-submit").waitFor();
+  const problemMarkdown = page.getByTestId("classic-problem-markdown");
+  await problemMarkdown.locator(".katex").first().waitFor();
+  assert.ok(await problemMarkdown.locator(".katex").count() >= 2, "学员题面应渲染行内与块级公式");
+  assert.equal(await problemMarkdown.locator(".katex-display").count(), 1, "学员题面应渲染块级公式");
+  assert.equal(await problemMarkdown.locator("strong").innerText(), "目标", "学员题面应保留 Markdown 强调");
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.evaluate(() => document.fonts.check("16px KaTeX_Main")), true, "学员端 KaTeX 本地字体应成功加载");
+  console.log("PASS classic 学员题面 Markdown 强调、KaTeX 行内/块级公式与本地字体");
   const attemptResp = page.waitForResponse((r) => r.url().includes("/classic/levels/l1/attempt") && r.request().method() === "POST", { timeout: 45000 });
   await page.getByTestId("classic-submit").click();
   await attemptResp;
-  await page.getByRole("heading", { name: "Outro", exact: true }).waitFor({ timeout: 20000 });
+  await page.getByRole("heading", { name: "Outro", exact: true }).waitFor({ timeout: 20000 }).catch(async (error) => {
+    console.error("CLASSIC_PAGE_AFTER_SUBMIT", await page.locator("body").innerText());
+    throw error;
+  });
   await page.getByRole("button", { name: "跳过", exact: true }).first().click();
   await page.getByText(/已完成/).first().waitFor({ timeout: 5000 }).catch(() => {});
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -386,8 +628,31 @@ try {
   assert.equal(await page.locator(".driver-popover").count(), 0, "600px 不应自动弹出引导");
   const classicOverflow = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
   assert.ok(classicOverflow.scrollWidth <= classicOverflow.clientWidth + 1, `600px classic 不应横向滚动：${classicOverflow.scrollWidth}>${classicOverflow.clientWidth}`);
+  assert.equal(await tocToggle.getAttribute("aria-expanded"), "false", "窄屏目录默认收起");
+  await toc.waitFor({ state: "hidden" });
+  await tocToggle.click();
+  await toc.waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "classic-toc-close");
+  await page.keyboard.press("Shift+Tab");
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "classic-level-l2");
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "classic-toc-close");
+  await page.keyboard.press("Escape");
+  await toc.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "classic-toc-toggle");
+  assert.equal(await page.evaluate(() => document.body.style.overflow), "", "关闭目录后应恢复页面滚动");
+  await tocToggle.click();
+  await toc.waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("classic-level-l2").getAttribute("aria-disabled"), null, "已完成上一关后第二关应可选");
+  await page.getByTestId("classic-level-l2").click();
+  await page.waitForURL((url) => url.pathname === "/courses/classic-demo" && url.searchParams.get("level") === "l2");
+  await toc.waitFor({ state: "hidden" });
+  assert.equal(await page.getByTestId("classic-level-l2").getAttribute("aria-current"), "page", "目录跳转后应更新当前关卡");
+  await page.getByRole("heading", { name: "Next", exact: true }).waitFor();
+  const classicOverflowAfterJump = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+  assert.ok(classicOverflowAfterJump.scrollWidth <= classicOverflowAfterJump.clientWidth + 1, "目录跳转后 600px classic 不应横向滚动");
   await page.setViewportSize({ width: 1280, height: 900 });
-  console.log("PASS 经典课程深链接、对话推进、提交判题、引导跳过/不重复/600px 不自动弹出");
+  console.log("PASS 经典课程深链接、桌面折叠目录、移动目录抽屉/键盘关闭/关卡跳转、左上角固定头像对话、mid-top 固定无头像对话及占位、对话推进、提交判题、引导跳过/不重复/600px 不自动弹出");
 
   await page.goto(`${origin}/container`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: /Container Shell/ }).waitFor();

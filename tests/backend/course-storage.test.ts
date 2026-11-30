@@ -19,7 +19,7 @@ function fixture(r2?: MemoryR2) {
   applyAllMigrations(db);
   const env = {
     DB: db.asD1(), TOKEN_PEPPER: "test-pepper", ENVIRONMENT: "test",
-    ...(r2 ? { COURSE_PACKS: r2.asR2() } : {}),
+    ...(r2 ? { CQ_SEALED: r2.asR2() } : {}),
   } as Env;
   const app = createApp();
   const call = (path: string, body?: unknown, cookie?: string, method?: string) =>
@@ -110,7 +110,7 @@ describe("课程包 R2 主存储与 D1 回读", () => {
     expect(await readCoursePack(f.env, localRow)).toEqual(demoPack);
 
     const r2 = new MemoryR2();
-    f.env.COURSE_PACKS = r2.asR2();
+    f.env.CQ_SEALED = r2.asR2();
     await expect(readCoursePack(f.env, localRow)).rejects.toMatchObject({
       status: 503, code: "COURSE_PACK_UNAVAILABLE",
     });

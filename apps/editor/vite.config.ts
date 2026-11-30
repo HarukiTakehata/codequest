@@ -89,13 +89,25 @@ export default defineConfig({
   server: {
     port: 5175,
     strictPort: true,
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    },
   },
   preview: {
     port: 5175,
     strictPort: true,
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Cross-Origin-Embedder-Policy": "require-corp",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    },
   },
   build: {
     outDir: process.env.VITE_EDITOR_BASE === "/editor/" ? "../../apps/web/dist/editor" : "dist",
     emptyOutDir: process.env.VITE_EDITOR_BASE !== "/editor/",
+    assetsInlineLimit: 0,
   },
+  worker: { format: "es" },
 });

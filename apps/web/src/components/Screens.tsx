@@ -62,7 +62,6 @@ export function LoginPage({ onDone, notice, onForgot }: AuthProps & { notice?: M
           >{t("forgot.title")}<ArrowUpRight size={14} aria-hidden="true" /></a>
         </div>
         <p className="auth-notice"><LockKeyhole size={14} aria-hidden="true" />{t("login.notice")}</p>
-        <a className="auth-docs-link" href="/docs/">{t("docs.nav.fromLogin")}<ArrowUpRight size={14} aria-hidden="true" /></a>
       </form>
     </div>
   );

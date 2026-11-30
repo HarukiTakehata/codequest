@@ -19,7 +19,7 @@ import type { MailTransport } from "./lib/mail/transport";
 import type { Env } from "./types";
 
 const ADMIN_SECURITY_HEADERS = {
-  "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   "Strict-Transport-Security": "max-age=31536000",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Cross-Origin-Opener-Policy": "same-origin",
@@ -28,8 +28,24 @@ const ADMIN_SECURITY_HEADERS = {
   "X-Frame-Options": "DENY",
 } as const;
 
-function applyAdminSecurityHeaders(headers: Headers): Headers {
-  for (const [name, value] of Object.entries(ADMIN_SECURITY_HEADERS)) headers.set(name, value);
+/** Worker-only CSP: JS/Java runtimes compile sandboxed code inside dedicated workers. */
+const WORKER_SECURITY_HEADERS = {
+  ...ADMIN_SECURITY_HEADERS,
+  // 安全策略变更必须能及时生效，不能复用旧版一年 immutable 缓存中的 CSP。
+  "Cache-Control": "no-cache",
+  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+} as const;
+
+function isRuntimeWorkerAsset(path: string): boolean {
+  return /^\/(?:editor\/)?assets\/[^/]*worker[^/]*\.js$/.test(path);
+}
+
+function securityHeadersForPath(path: string) {
+  return isRuntimeWorkerAsset(path) ? WORKER_SECURITY_HEADERS : ADMIN_SECURITY_HEADERS;
+}
+
+function applySecurityHeaders(headers: Headers, path: string): Headers {
+  for (const [name, value] of Object.entries(securityHeadersForPath(path))) headers.set(name, value);
   return headers;
 }
 
@@ -78,7 +94,8 @@ export function createApp(options: AppOptions = {}) {
     if (c.req.path === "/admin" || c.req.path.startsWith("/admin/")
       || c.req.path === "/editor" || c.req.path.startsWith("/editor/")) {
       // /admin/* 与 /editor/* 由 Worker 返回，不能依赖静态资源 _headers。
-      for (const [name, value] of Object.entries(ADMIN_SECURITY_HEADERS)) c.header(name, value);
+      // 仅 Worker 脚本放宽 eval；编辑器文档与普通脚本仍保持严格 CSP。
+      for (const [name, value] of Object.entries(securityHeadersForPath(c.req.path))) c.header(name, value);
     }
     await next();
   });
@@ -126,14 +143,14 @@ export function createApp(options: AppOptions = {}) {
       return c.text("管理面板资源不存在，请先运行 npm run build。", 404);
     }
     if (asset) {
-      const headers = applyAdminSecurityHeaders(new Headers(response.headers));
+      const headers = applySecurityHeaders(new Headers(response.headers), c.req.path);
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
     const html = await response.text();
     if (!html.includes('name="codequest-app" content="admin"')) {
       return c.text("管理面板未构建，请先运行 npm run build。", 404);
     }
-    const headers = applyAdminSecurityHeaders(new Headers(response.headers));
+    const headers = applySecurityHeaders(new Headers(response.headers), c.req.path);
     headers.set("Cache-Control", "no-cache");
     return new Response(html, { status: 200, headers });
   });
@@ -154,20 +171,20 @@ export function createApp(options: AppOptions = {}) {
       return c.text("地图编辑器资源不存在，请先运行 npm run build。", 404);
     }
     if (asset) {
-      const headers = applyAdminSecurityHeaders(new Headers(response.headers));
+      const headers = applySecurityHeaders(new Headers(response.headers), c.req.path);
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
     const html = await response.text();
     if (!html.includes('name="codequest-app" content="editor"')) {
       return c.text("地图编辑器未构建，请先运行 npm run build。", 404);
     }
-    const headers = applyAdminSecurityHeaders(new Headers(response.headers));
+    const headers = applySecurityHeaders(new Headers(response.headers), c.req.path);
     headers.set("Cache-Control", "no-cache");
     return new Response(html, { status: 200, headers });
   });
 
   // 学习端显式页面路由：深层导航统一返回学习端 index，课程内容仍只走鉴权 API。
-  for (const path of ["/setup", "/login", "/password", "/courses", "/courses/*", "/free", "/container"]) {
+  for (const path of ["/setup", "/login", "/password", "/courses", "/courses/*", "/free", "/container", "/preview/classic"]) {
     app.get(path, learnerPage);
   }
 

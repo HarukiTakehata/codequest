@@ -60,6 +60,7 @@ export const zh: Record<keyof typeof en, string> = {
   "settings.smtpPassword": "SMTP 密码",
   "settings.smtpFrom": "发件人",
   "settings.envLocked": "来自环境变量 {name} · 已锁定",
+  "settings.secretWarning": "建议通过环境变量 {name} 配置；面板保存会以明文存入 D1",
   "settings.passwordSet": "已设置",
   "settings.passwordUnset": "未设置",
   "settings.passwordPlaceholder": "留空保持当前密码",

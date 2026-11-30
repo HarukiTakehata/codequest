@@ -17,10 +17,10 @@ describe("editor layout contract", () => {
 
   it("exposes a 44px collapsed rail and deterministic grid templates", () => {
     expect(COLLAPSED_RAIL).toBe(44);
-    expect(GRID_DEFAULT).toBe("296px minmax(0, 1fr) 336px");
-    expect(GRID_LEFT_COLLAPSED).toBe("44px minmax(0, 1fr) 336px");
-    expect(GRID_RIGHT_COLLAPSED).toBe("296px minmax(0, 1fr) 44px");
-    expect(GRID_BOTH_COLLAPSED).toBe("44px minmax(0, 1fr) 44px");
+    expect(GRID_DEFAULT).toBe("minmax(180px, 1fr) minmax(0, 3fr) minmax(180px, 1fr)");
+    expect(GRID_LEFT_COLLAPSED).toBe("44px minmax(0, 3fr) minmax(180px, 1fr)");
+    expect(GRID_RIGHT_COLLAPSED).toBe("minmax(180px, 1fr) minmax(0, 3fr) 44px");
+    expect(GRID_BOTH_COLLAPSED).toBe("44px minmax(0, 3fr) 44px");
     expect(GRID_TWO_COLUMN).toBe("280px minmax(0, 1fr)");
     expect(GRID_TWO_COLUMN_LEFT).toBe("44px minmax(0, 1fr)");
     expect(GRID_TWO_COLUMN_BOTH).toBe("44px minmax(0, 1fr)");

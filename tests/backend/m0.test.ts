@@ -232,7 +232,7 @@ describe("M0 · 账号与课程下发（设计书 §8 验收标准）", () => {
     expect(setCookie).toContain("Domain=.example.test");
     const admin = setCookie.split(";")[0]!;
 
-    // nginx auth_request：管理员 204，未登录 401。
+    // 管理员权限检查：管理员 204，未登录 401。
     expect((await f.call("/api/v1/admin/check", undefined, admin)).status).toBe(204);
     expect((await f.call("/api/v1/admin/check")).status).toBe(401);
   });

@@ -177,6 +177,26 @@ describe("classic 课程读取与鉴权", () => {
     expect(text).not.toContain('"judge"');
   });
 
+  it("关卡详情返回准确媒体路径，避免客户端尝试不存在的扩展名", async () => {
+    const pack = classicDemoPack();
+    pack["sounds/mentor.png"] = "data:image/png;base64,iVBORw0KGgo=";
+    pack["media/intro.ogg"] = "data:audio/ogg;base64,T2dnUw==";
+    pack["licenses/lic_mentor.json"] = JSON.stringify({
+      schemaVersion: 1, id: "lic_mentor", asset: "mentor", license: "CC0-1.0",
+      author: "Test", source: "test", registeredAt: "2026-11-29T00:00:00.000Z",
+    });
+    pack["licenses/lic_intro.json"] = JSON.stringify({
+      schemaVersion: 1, id: "lic_intro", asset: "intro", license: "CC0-1.0",
+      author: "Test", source: "test", registeredAt: "2026-11-29T00:00:00.000Z",
+    });
+    const f = await fixture(pack);
+    const detail = await f.call("/api/v1/courses/classic-demo/classic/levels/l01_hello", undefined, f.cookie);
+    expect(detail.status).toBe(200);
+    expect(await detail.json()).toMatchObject({
+      media: { mentor: ["sounds/mentor.png"], intro: ["media/intro.ogg"] },
+    });
+  });
+
   it("课程列表暴露 kind，整包与通用内容路由不能绕过关卡锁定", async () => {
     const f = await fixture();
     const list = await f.call("/api/v1/courses", undefined, f.cookie);
@@ -273,7 +293,9 @@ describe("classic attempt 幂等与密封判题", () => {
     expect(body.verdict.passed).toBe(true);
     expect(body.verdict.results.every((result) => result.visibility === "sealed")).toBe(true);
     expect([...f.content.objects.keys()].some((key) => key.includes("sealed/judges"))).toBe(false);
-    expect(f.sealed.puts.length).toBe(4);
+    // 4 个密封判题 blob；另有 1 个 legacy 整包快照也存放在 CQ_SEALED（服务端专用）。
+    expect(f.sealed.puts.filter((key) => key.startsWith("blob/")).length).toBe(4);
+    expect(f.sealed.puts.length).toBe(5);
   });
 
   it("同一 attempt 并发提交只产生一个 completion 和一次计数", async () => {

@@ -8,6 +8,12 @@ import { useAsyncData } from "../hooks/useAsyncData";
 import { Badge, Button, ErrorState, LoadingState, PageHeader } from "../components/ui";
 
 interface SettingsDraft extends AdminSettings { smtp_password: string }
+const SECRET_FIELDS = { smtp_password: "SMTP_PASS" } as const satisfies Partial<Record<SettingsField, string>>;
+
+export function getInsecureSecretEnv(field: keyof typeof SECRET_FIELDS, value: string, lock: string | null, secretSet: boolean) {
+  return !lock && (value.length > 0 || secretSet) ? SECRET_FIELDS[field] : null;
+}
+
 const EMPTY_FORM: SettingsDraft = {
   instance_name: "CodeQuest", registration_enabled: false, maintenance_mode: false,
   download_link_ttl_hours: 24, editor_url: "/editor/", learner_url: "",
@@ -72,6 +78,9 @@ export function SettingsPage({ adminEmail, onUpdated }: { adminEmail: string | n
   if (loaded.error) return <ErrorState error={loaded.error} onRetry={loaded.reload} title={t("settings.loadFailed")} />;
   if (!loaded.data) return null;
   const locks = loaded.data.locks;
+  const smtpPasswordEnvWarning = getInsecureSecretEnv(
+    "smtp_password", draft.smtp_password, locks.smtp_password, loaded.data.secrets.smtpPasswordSet,
+  );
 
   return (
     <div className="page-stack">
@@ -113,6 +122,7 @@ export function SettingsPage({ adminEmail, onUpdated }: { adminEmail: string | n
             <TextField id="settings-smtp-password" label={t("settings.smtpPassword")} value={draft.smtp_password}
               lock={locks.smtp_password} onChange={(value) => setField("smtp_password", value)} type="password"
               maxLength={300} autoComplete="new-password" placeholder={t("settings.passwordPlaceholder")} hint={t("settings.passwordHint")}
+              warning={smtpPasswordEnvWarning ? t("settings.secretWarning", { name: smtpPasswordEnvWarning }) : undefined}
               status={<Badge tone={loaded.data.secrets.smtpPasswordSet ? "success" : "neutral"}>
                 {t(loaded.data.secrets.smtpPasswordSet ? "settings.passwordSet" : "settings.passwordUnset")}
               </Badge>} />
@@ -145,25 +155,29 @@ function SettingsSection({ title, children }: { title: string; children: ReactNo
   return <section className="panel settings-section"><div className="panel-heading"><h2>{title}</h2></div><div className="settings-section-body">{children}</div></section>;
 }
 
-function FieldFrame({ id, label, lock, hint, status, children }: {
-  id: string; label: string; lock: string | null; hint?: string; status?: ReactNode; children: ReactNode;
+function FieldFrame({ id, label, lock, hint, status, warning, children }: {
+  id: string; label: string; lock: string | null; hint?: string; status?: ReactNode; warning?: string; children: ReactNode;
 }) {
   const { t } = useI18n();
   return <div className="settings-field">
     <div className="settings-label-row"><label htmlFor={id}>{label}</label>{status}</div>
     {lock && <Badge tone="warning"><LockKeyhole size={12} />{t("settings.envLocked", { name: lock })}</Badge>}
     {children}
+    {warning && <p id={`${id}-secret-warning`} className="settings-secret-warning" role="note">
+      <CircleAlert size={14} aria-hidden="true" />{warning}
+    </p>}
     {hint && <p className="field-hint">{hint}</p>}
   </div>;
 }
 
-function TextField({ id, label, value, lock, onChange, hint, status, ...input }: {
+function TextField({ id, label, value, lock, onChange, hint, status, warning, ...input }: {
   id: string; label: string; value: string | number; lock: string | null; onChange: (value: string) => void;
-  hint?: string; status?: ReactNode; type?: "text" | "password" | "number"; min?: number; max?: number;
+  hint?: string; status?: ReactNode; warning?: string; type?: "text" | "password" | "number"; min?: number; max?: number;
   maxLength?: number; autoComplete?: string; placeholder?: string;
 }) {
-  return <FieldFrame id={id} label={label} lock={lock} hint={hint} status={status}>
-    <input {...input} id={id} className="field" value={value} disabled={Boolean(lock)} onChange={(event) => onChange(event.target.value)} />
+  return <FieldFrame id={id} label={label} lock={lock} hint={hint} status={status} warning={warning}>
+    <input {...input} id={id} className="field" value={value} disabled={Boolean(lock)}
+      aria-describedby={warning ? `${id}-secret-warning` : undefined} onChange={(event) => onChange(event.target.value)} />
   </FieldFrame>;
 }
 

@@ -8,7 +8,6 @@ dist/
 dist-export/
 build/
 *.tsbuildinfo
-/deploy/admin/
 
 # Env & secrets
 .env

@@ -51,14 +51,13 @@
 		{
 			"binding": "DB",
 			"database_name": "codequest_local",
-			"migrations_dir": "migrations",
-			"database_id": "a94815a3-1d33-47ff-80c9-106b7e19441e"
+			"migrations_dir": "migrations"
 		}
 	],
 	"r2_buckets": [
 		{
-			"binding": "COURSE_PACKS",
-			"bucket_name": "codequest-course-packs"
+			"binding": "CQ_SHELL",
+			"bucket_name": "codequest-shell"
 		},
 		{
 			"binding": "CQ_CONTENT",

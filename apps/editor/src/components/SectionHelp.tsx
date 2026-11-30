@@ -5,7 +5,7 @@ import { useEditorI18n } from "../i18n/editorStrings";
 export type DocsHelpAnchor =
   | "editor" | "editor-map" | "editor-collision" | "editor-tools"
   | "editor-events" | "editor-assets" | "editor-save" | "editor-publish"
-  | "editor-preview" | "editor-new";
+  | "editor-preview" | "editor-new" | "classic";
 
 const DOCS_HELP_PATHS: Record<DocsHelpAnchor, string> = {
   editor: "/docs/guide/editor",
@@ -18,6 +18,7 @@ const DOCS_HELP_PATHS: Record<DocsHelpAnchor, string> = {
   "editor-publish": "/docs/editor/publish",
   "editor-preview": "/docs/editor/preview",
   "editor-new": "/docs/editor/new",
+  classic: "/docs/guide/classic",
 };
 
 interface SectionHelpProps {

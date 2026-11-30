@@ -10,6 +10,7 @@ export type LearnerRoute =
   | { name: "course"; courseId: string; level?: string }
   | { name: "free" }
   | { name: "container" }
+  | { name: "classicPreview" }
   | { name: "notfound" };
 
 export type NavigableLearnerRoute = Exclude<LearnerRoute, { name: "notfound" }>;
@@ -23,6 +24,7 @@ export const LEARNER_PATHS = {
   courses: "/courses",
   free: "/free",
   container: "/container",
+  classicPreview: "/preview/classic",
 } as const;
 
 export function coursePath(courseId: string): string {
@@ -42,6 +44,7 @@ export function routeFromPath(pathname: string, search = ""): LearnerRoute {
   if (path === LEARNER_PATHS.password) return { name: "password" };
   if (path === LEARNER_PATHS.free) return { name: "free" };
   if (path === LEARNER_PATHS.container) return { name: "container" };
+  if (path === LEARNER_PATHS.classicPreview) return { name: "classicPreview" };
 
   const course = /^\/courses\/([^/]+)$/.exec(path)?.[1];
   if (course) {
@@ -84,12 +87,13 @@ export function pathForRoute(route: NavigableLearnerRoute): string {
     case "course": return coursePath(route.courseId);
     case "free": return LEARNER_PATHS.free;
     case "container": return LEARNER_PATHS.container;
+    case "classicPreview": return LEARNER_PATHS.classicPreview;
   }
 }
 
-/** Recovery pages stay reachable without a session and bypass auth redirects. */
-export function isPublicRoute(route: LearnerRoute): route is Extract<LearnerRoute, { name: "forgot" | "reset" }> {
-  return route.name === "forgot" || route.name === "reset";
+/** Recovery pages and the editor-only preview stay reachable without a session. */
+export function isPublicRoute(route: LearnerRoute): route is Extract<LearnerRoute, { name: "forgot" | "reset" | "classicPreview" }> {
+  return route.name === "forgot" || route.name === "reset" || route.name === "classicPreview";
 }
 
 export function isProtectedRoute(route: LearnerRoute): route is Extract<LearnerRoute, { name: "courses" | "course" | "free" | "container" }> {

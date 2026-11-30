@@ -172,11 +172,11 @@ async function readPublishedPack(c: Context<AppEnv>, row: StoredCourse, version:
 
 async function readUploadedPack(c: Context<AppEnv>, row: StoredCourse): Promise<Record<string, string>> {
   let raw: string;
-  if (c.env.COURSE_PACKS) {
+  if (c.env.CQ_SEALED) {
     let object: R2ObjectBody | null;
-    try { object = await c.env.COURSE_PACKS.get(row.pack_key); }
+    try { object = await c.env.CQ_SEALED.get(row.pack_key); }
     catch { throw new HttpError(503, "COURSE_PACK_UNAVAILABLE", "课程包存储暂不可用，请稍后重试"); }
-    if (!object || object.size !== row.bytes) throw new HttpError(503, "COURSE_PACK_UNAVAILABLE", "课程包对象缺失或大小不符，该课程需重新发布");
+    if (!object) throw new HttpError(503, "COURSE_PACK_UNAVAILABLE", "课程包对象缺失，该课程需重新发布");
     raw = await object.text();
   } else if (row.pack_json !== null) raw = row.pack_json;
   else throw new HttpError(503, "COURSE_PACK_UNAVAILABLE", "课程包存储未配置或内容缺失，该课程需重新发布");

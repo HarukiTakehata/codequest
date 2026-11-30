@@ -17,8 +17,16 @@ import { SectionHelp } from "./components/SectionHelp";
 import { ScriptPreview } from "./components/ScriptPreview";
 import { StatusBar } from "./components/StatusBar";
 import { useTheme } from "./theme/ThemeProvider";
-import { TopBar } from "./components/TopBar";
+import { TopBar, type EditorMode } from "./components/TopBar";
 import { Wizard } from "./components/Wizard";
+import { ClassicEditor } from "./components/classic/ClassicEditor";
+import { ClassicPublishDialog } from "./components/classic/ClassicPublishDialog";
+import {
+  createStarterClassic, type ClassicDocument, type ClassicUi,
+} from "./classic/model";
+import { CLASSIC_MANIFEST_SCHEMA, parseClassicImport, serializeClassic } from "./classic/serialize";
+import { validateClassicDocument } from "./classic/validate";
+import { loadClassicDraft, saveClassicDraft } from "./storage/classic-draft";
 import { useMediaImages } from "./hooks/useMediaImages";
 import { useEditorI18n, type EditorKey } from "./i18n/editorStrings";
 import { pathOf, removeKeyPatch, replacePatch } from "./model/history";
@@ -47,7 +55,7 @@ import {
   tilesetIdForAsset, tilesetIdForSheet, type TileSlice,
 } from "./model/tile-slices";
 import { loadDraft, loadDraftSync, loadLegacyMap, mirrorLegacyMap, saveDraft } from "./storage/draft";
-import { createInitialState, workspaceReducer, type UiState, type WorkspaceState } from "./state/workspace";
+import { createInitialState, workspaceReducer, type SaveState, type UiState, type WorkspaceState } from "./state/workspace";
 
 interface Notice {
   kind: "error" | "success" | "info";
@@ -101,6 +109,12 @@ export default function App() {
   const { tx, locale } = useEditorI18n();
   const { theme } = useTheme();
   const [state, dispatch] = useReducer(workspaceReducer, undefined, makeInitialState);
+  const initialClassic = useMemo(() => loadClassicDraft(), []);
+  const [mode, setMode] = useState<EditorMode>("classic");
+  const [classicDoc, setClassicDoc] = useState<ClassicDocument>(() => initialClassic?.document ?? createStarterClassic());
+  const [classicUi, setClassicUi] = useState<ClassicUi>(() => initialClassic?.ui ?? { tab: "course", levelId: null, dialogueId: null, nodeId: null });
+  const [classicSaveState, setClassicSaveState] = useState<SaveState>(() => initialClassic ? "saved" : "unsaved");
+  const [classicPublishOpen, setClassicPublishOpen] = useState(false);
   const [mediaState, setMediaState] = useState<{ cache: MediaCache | null; error: boolean; loading: boolean }>({ cache: null, error: false, loading: true });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -313,9 +327,27 @@ export default function App() {
   }, []);
 
   const localIssues = useMemo(() => validateBundle(bundle, mediaState.cache), [bundle, mediaState.cache]);
-  const issues = useMemo(() => mergeIssues(localIssues, remoteIssues), [localIssues, remoteIssues]);
+  const classicIssues = useMemo(() => validateClassicDocument(classicDoc), [classicDoc]);
+  const issues = useMemo(() => mode === "classic" ? classicIssues : mergeIssues(localIssues, remoteIssues), [mode, classicIssues, localIssues, remoteIssues]);
   const summary = useMemo(() => summarize(issues), [issues]);
   const activeLayer = map?.layers.find((layer) => layer.id === ui.activeLayerId) ?? map?.layers[0];
+
+  const updateClassic = useCallback((next: ClassicDocument) => {
+    setClassicDoc(next);
+    setClassicSaveState("unsaved");
+  }, []);
+  const updateClassicUi = useCallback((patch: Partial<ClassicUi>) => {
+    setClassicUi((current) => ({ ...current, ...patch }));
+    setClassicSaveState("unsaved");
+  }, []);
+
+  useEffect(() => {
+    if (classicSaveState !== "unsaved") return;
+    const timer = window.setTimeout(() => {
+      setClassicSaveState(saveClassicDraft(classicDoc, classicUi) ? "saved" : "failed");
+    }, AUTOSAVE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [classicDoc, classicUi, classicSaveState]);
 
   function command(label: string, patches: Patch[], mergeKey?: string) {
     dispatch({ type: "command", label, patches, mergeKey });
@@ -685,7 +717,56 @@ export default function App() {
     } catch (error) { log(error instanceof Error ? error.message : String(error), "error"); }
   }
 
+  function switchMode(next: EditorMode) {
+    if (next === mode) return;
+    setMode(next);
+    dispatch({ type: "ui", patch: { screen: "workspace", issuesOpen: false } });
+  }
+
+  async function importClassic(file: File) {
+    if (file.size > 8 * 1024 * 1024) { showNotice("error", "editor.error.fileTooLarge"); return; }
+    try {
+      const next = parseClassicImport(file.name, await file.text(), classicDoc);
+      updateClassic(next);
+      updateClassicUi({ tab: "course", levelId: next.course.levelOrder[0] ?? null, dialogueId: Object.keys(next.dialogues)[0] ?? null, nodeId: null });
+      showNotice("success", "cx.classic.notice.imported");
+      log(`${tx("cx.classic.notice.imported")}: ${file.name}`, "success");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      showNotice("error", "cx.classic.notice.importError", { message });
+      log(tx("cx.classic.notice.importError", { message }), "error");
+    }
+  }
+
+  function exportClassic() {
+    try {
+      const manifest = {
+        schema: CLASSIC_MANIFEST_SCHEMA,
+        files: serializeClassic(classicDoc),
+      };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${classicDoc.course.slug || "classic-course"}.classic.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      showNotice("success", "cx.classic.notice.exported");
+    } catch (error) { log(error instanceof Error ? error.message : String(error), "error"); }
+  }
+
   function jumpToIssue(issue: ValidationIssue) {
+    if (mode === "classic") {
+      const file = issue.path.split(" → ")[0] ?? "";
+      const levelId = /^classic\/levels\/([a-z0-9_-]+)\.json$/.exec(file)?.[1];
+      const dialogueId = /^classic\/dialogues\/([a-z0-9_-]+)\.json$/.exec(file)?.[1];
+      if (levelId) updateClassicUi({ tab: "levels", levelId, nodeId: null });
+      else if (dialogueId) updateClassicUi({ tab: "dialogues", dialogueId, nodeId: null });
+      else updateClassicUi({ tab: "course", nodeId: null });
+      dispatch({ type: "ui", patch: { focusedIssue: issue.code } });
+      return;
+    }
     const [file] = issue.path.split(" → ");
     if (file.endsWith(".tmx")) {
       const id = file.split("/")[1]?.replace(".tmx", "");
@@ -812,34 +893,62 @@ export default function App() {
   }
 
   return (
-    <div className="editor-app">
+    <div className={`editor-app${mode === "classic" ? " is-classic" : ""}`}>
       <a className="skip-link" href="#editor-main">{t("editor.skipToContent")}</a>
       <TopBar
         project={bundle.project}
-        saveState={state.saveState}
+        mode={mode}
+        onMode={switchMode}
+        displayTitle={mode === "classic" ? classicDoc.course.title : undefined}
+        saveState={mode === "classic" ? classicSaveState : state.saveState}
         errors={summary.errors}
         warnings={summary.warnings}
         onValidate={() => {
           dispatch({ type: "ui", patch: { issuesOpen: true } });
-          log(`${tx("cx.top.validate")}: ${summary.errors} / ${summary.warnings}`, summary.errors ? "error" : "success");
+          if (mode === "classic") {
+            log(summary.errors
+              ? tx("cx.classic.notice.invalid", { count: summary.errors })
+              : tx("cx.classic.notice.valid", {
+                levels: classicDoc.course.levelOrder.length,
+                dialogues: Object.keys(classicDoc.dialogues).length,
+                nodes: Object.values(classicDoc.dialogues).reduce((total, item) => total + item.nodes.length, 0),
+              }), summary.errors ? "error" : "success");
+          } else log(`${tx("cx.top.validate")}: ${summary.errors} / ${summary.warnings}`, summary.errors ? "error" : "success");
         }}
         onPreview={() => setPreviewOpen(true)}
         onRunPreview={() => { setPreviewOpen(false); setRunPreviewOpen(true); }}
         onCourses={() => setCoursesOpen(true)}
-        onPublish={() => setPublishOpen(true)}
+        onPublish={() => mode === "classic" ? setClassicPublishOpen(true) : setPublishOpen(true)}
         onHelp={() => dispatch({ type: "ui", patch: { helpOpen: true } })}
-        onNewCourse={() => dispatch({ type: "ui", patch: { screen: "wizard" } })}
-        onReset={() => { dispatch({ type: "reset", document: createStarterBundle() }); log(tx("cx.top.reset")); }}
-        onRetrySave={() => void saveDraft(draftRecord()).then((target) => dispatch(target === "failed" ? { type: "saveFailed" } : { type: "saved", fallback: target === "localstorage" }))}
-        onImport={(file) => void importFile(file)}
-        onExport={exportMap}
+        onNewCourse={() => {
+          if (mode === "classic") {
+            updateClassic(createStarterClassic());
+            updateClassicUi({ tab: "course", levelId: null, dialogueId: null, nodeId: null });
+          } else dispatch({ type: "ui", patch: { screen: "wizard" } });
+        }}
+        onReset={() => {
+          if (mode === "classic") {
+            updateClassic(createStarterClassic());
+            updateClassicUi({ tab: "course", levelId: null, dialogueId: null, nodeId: null });
+          } else { dispatch({ type: "reset", document: createStarterBundle() }); log(tx("cx.top.reset")); }
+        }}
+        onRetrySave={() => {
+          if (mode === "classic") setClassicSaveState(saveClassicDraft(classicDoc, classicUi) ? "saved" : "failed");
+          else void saveDraft(draftRecord()).then((target) => dispatch(target === "failed" ? { type: "saveFailed" } : { type: "saved", fallback: target === "localstorage" }));
+        }}
+        onImport={(file) => void (mode === "classic" ? importClassic(file) : importFile(file))}
+        onExport={() => mode === "classic" ? exportClassic() : exportMap()}
       />
       {notice && <div className={`notice notice-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
         <span>{tx(notice.key, notice.params)}</span>
         <button type="button" className="icon-button" onClick={() => setNotice(null)} aria-label={t("editor.actions.close")}>×</button>
       </div>}
-      {ui.screen === "wizard" ? (
+      {ui.screen === "wizard" && mode === "rpgjs" ? (
         <Wizard packs={mediaState.cache ? [...mediaState.cache.packs.values()] : []} onCreate={createCourse} onCancel={() => dispatch({ type: "ui", patch: { screen: "workspace" } })} />
+      ) : mode === "classic" ? (
+        <main id="editor-main" className="classic-main">
+          <ClassicEditor doc={classicDoc} ui={classicUi} issues={issues} onDoc={updateClassic} onUi={updateClassicUi} />
+        </main>
       ) : (
         <div className={workspaceClass(ui.leftCollapsed, ui.rightCollapsed)}>
           {!ui.leftCollapsed ? <aside className="left-panel" aria-label={tx("cx.panel.scene")}>
@@ -947,6 +1056,11 @@ export default function App() {
         onCancel={cancelResize} onConfirm={confirmResize}
       />}
       {coursesOpen && <CourseBrowser onClose={() => setCoursesOpen(false)} onLoad={(course) => void loadCourse(course)} />}
+      {classicPublishOpen && <ClassicPublishDialog
+        doc={classicDoc}
+        errors={summary.errors}
+        onClose={() => setClassicPublishOpen(false)}
+      />}
       {publishOpen && <PublishDialog
         bundle={bundle}
         onClose={() => setPublishOpen(false)}

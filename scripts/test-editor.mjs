@@ -9,7 +9,9 @@ import { chromium } from "playwright-core";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = resolve(root, "apps/web/dist");
-const editorIndex = resolve(dist, "editor/index.html");
+const editorDist = resolve(dist, "editor");
+const editorIndex = resolve(editorDist, "index.html");
+const webIndex = resolve(dist, "index.html");
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -22,25 +24,35 @@ const mime = {
 
 try {
   assert((await stat(editorIndex)).isFile(), "缺少 apps/web/dist/editor/index.html");
+  assert((await stat(webIndex)).isFile(), "缺少 apps/web/dist/index.html（classic 预览 iframe 需要学习端产物）");
 } catch (error) {
-  console.error("请先运行 npm run build:editor:embedded。", error instanceof Error ? error.message : error);
+  console.error("请先运行 npm run build:editor。", error instanceof Error ? error.message : error);
   process.exit(1);
 }
 
 const server = http.createServer(async (req, res) => {
   try {
     const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    const workerAsset = /^\/(?:editor\/)?assets\/[^/]*worker[^/]*\.js$/.test(pathname);
+    const contentSecurityPolicy = workerAsset
+      ? "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
     if (pathname === "/editor") {
       res.writeHead(302, { Location: "/editor/" }).end();
       return;
     }
-    if (!pathname.startsWith("/editor/")) {
+    // The classic preview iframe loads the real learner build from the same origin.
+    const previewRoute = pathname === "/preview/classic";
+    if (!pathname.startsWith("/editor/") && !previewRoute && !pathname.startsWith("/assets/")) {
       res.writeHead(404).end("not found");
       return;
     }
-    const relative = pathname.slice("/editor/".length);
-    const candidate = resolve(dist, "editor", relative || "index.html");
-    if (!candidate.startsWith(`${resolve(dist, "editor")}/`)) {
+    const base = pathname.startsWith("/editor/") ? editorDist : dist;
+    const relative = pathname.startsWith("/editor/")
+      ? pathname.slice("/editor/".length)
+      : pathname.replace(/^\/+/, "");
+    const candidate = resolve(base, relative || "index.html");
+    if (!candidate.startsWith(`${base}/`)) {
       res.writeHead(403).end();
       return;
     }
@@ -49,20 +61,22 @@ const server = http.createServer(async (req, res) => {
       if ((await stat(file)).isDirectory()) file = resolve(file, "index.html");
     } catch {
       if (extname(pathname)) {
-        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("editor asset missing");
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("asset missing");
         return;
       }
-      file = editorIndex;
+      file = pathname.startsWith("/editor/") ? editorIndex : webIndex;
     }
     const body = await readFile(file);
     res.writeHead(200, {
       "Content-Type": mime[extname(file)] ?? "application/octet-stream",
-      "Cache-Control": file.endsWith(".html") ? "no-cache" : "public, max-age=31536000, immutable",
+      "Cache-Control": workerAsset || file.endsWith(".html") ? "no-cache" : "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
-      "X-Frame-Options": "DENY",
-      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-      "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+      ...(pathname.startsWith("/editor/") ? {
+        "X-Frame-Options": "DENY",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      } : {}),
+      "Content-Security-Policy": contentSecurityPolicy,
     }).end(body);
   } catch (error) {
     res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" }).end(String(error));
@@ -84,14 +98,44 @@ try {
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   const browserErrors = [];
+  const evalErrors = [];
+  const mediaCspErrors = [];
+  const htmlPatternErrors = [];
+  const runtimeWorkerResponses = [];
+  let externalMediaRequests = 0;
   page.on("pageerror", (error) => browserErrors.push(String(error)));
+  page.on("request", (request) => {
+    if (new URL(request.url()).hostname === "example.test") externalMediaRequests += 1;
+  });
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    if (/unsafe-eval|EvalError/.test(message.text())) evalErrors.push(message.text());
+    if (/media-src|Refused to load (?:media|the image)/.test(message.text())) mediaCspErrors.push(message.text());
+    if (/Pattern attribute value/.test(message.text())) htmlPatternErrors.push(message.text());
+  });
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (/^\/(?:editor\/)?assets\/[^/]*worker[^/]*\.js$/.test(url.pathname)) {
+      runtimeWorkerResponses.push({ url: response.url(), csp: response.headers()["content-security-policy"] ?? "", cache: response.headers()["cache-control"] ?? "" });
+    }
+  });
 
   await page.goto(`${origin}/editor/`);
+  await page.getByTestId("editor-mode-switch").waitFor({ state: "visible" });
+  const exportButton = page.getByTestId("export-map");
+  assert.equal(await exportButton.getAttribute("title"), "导出 JSON", "export button should use an action label");
+  assert.equal(await exportButton.getAttribute("aria-label"), "导出 JSON", "export button should have an accessible action label");
+  assert.equal(await page.getByTestId("editor-mode-classic").getAttribute("aria-pressed"), "true", "classic should be the default editor mode");
+  await page.getByTestId("editor-mode-rpgjs").click();
   const canvas = page.getByTestId("map-canvas");
   await canvas.waitFor({ state: "visible" });
   await page.waitForFunction(() => document.title === "CodeQuest · RPGJS 地图编辑器");
   assert.equal(await canvas.getAttribute("width"), "640");
   assert.equal(await canvas.getAttribute("height"), "480");
+  const rpgColumns = await page.evaluate(() => [".left-panel", ".center-panel", ".right-panel"]
+    .map((selector) => document.querySelector(selector).getBoundingClientRect().width));
+  assertThreeColumnRatio(rpgColumns, "RPGJS");
+  console.log("PASS RPGJS 桌面三栏宽度比接近 1:3:1");
   const mediaIndex = JSON.parse(await readFile(resolve(dist, "editor/assets/media-index.json"), "utf8"));
 
   async function assertDocsHelp(testId, path) {
@@ -126,6 +170,12 @@ try {
     const path = await download.path();
     assert(path, "download has no local path");
     return JSON.parse(await readFile(path, "utf8"));
+  }
+
+  function assertThreeColumnRatio(widths, label) {
+    const [left, center, right] = widths;
+    assert(Math.abs(left - right) <= 1, `${label} side columns should be equal: ${widths.join("/")}`);
+    assert(Math.abs(center / left - 3) <= 0.02, `${label} columns should be close to 1:3:1: ${widths.join("/")}`);
   }
 
   async function canvasMatches(width, height) {
@@ -320,6 +370,7 @@ try {
   assert(!document.layers[2].objects.some((object) => object.properties.some((property) => property.name === "eventId" && property.value === "event-1")), "redo must drop the original event id");
 
   await page.reload();
+  await page.getByTestId("editor-mode-rpgjs").click();
   await canvas.waitFor({ state: "visible" });
   document = await exportMap();
   assert.equal(document.layers[0].data[5 * 20 + 5], 2);
@@ -449,6 +500,8 @@ try {
   console.log("PASS 深色模式棋盘格底色与图块不冲突");
   await assertPalettePreviews("深色 1440");
   await page.reload();
+  await page.getByTestId("editor-mode-switch").waitFor({ state: "visible" });
+  await page.getByTestId("editor-mode-rpgjs").click();
   await canvas.waitFor({ state: "visible" });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "theme must survive reload");
   assert.equal(await page.getByTestId("theme-toggle").getAttribute("aria-pressed"), "true");
@@ -473,8 +526,15 @@ try {
   await assertDocsHelp("help-editor-assets", "/docs/editor/assets");
 
   // 刷新恢复：持久化的 assets tab 必须直接落在素材区，而不是停在场景顶部。
+  // 经典编辑是默认模式；先切回 RPGJS 才能观察地图工作区的持久化 UI 状态。
   await page.reload();
+  await page.getByTestId("editor-mode-switch").waitFor({ state: "visible" });
+  await page.getByTestId("editor-mode-rpgjs").click();
   await canvas.waitFor({ state: "visible" });
+  // The classic default mode does not mount the map scroll container, so re-selecting the
+  // persisted assets tab is what triggers its scroll restore after switching to RPGJS.
+  await page.getByTestId("tab-scene").click();
+  await page.getByTestId("tab-assets").click();
   await page.waitForFunction(() => {
     const box = document.querySelector(".left-scroll");
     const panel = document.querySelector("#panel-assets");
@@ -666,6 +726,8 @@ try {
     localStorage.setItem(key, JSON.stringify(record));
   });
   await page.reload();
+  await page.getByTestId("editor-mode-switch").waitFor({ state: "visible" });
+  await page.getByTestId("editor-mode-rpgjs").click();
   await canvas.waitFor({ state: "visible" });
   await applyInspectorSize(22, 16);
   await page.getByTestId("run-preview").click();
@@ -696,6 +758,328 @@ try {
   await assertDocsHelp("help-editor-new", "/docs/editor/new");
   await page.locator('[data-testid="course-wizard"] .section-heading button').click();
   assert.equal((await exportMap()).width, 22, "closing dialogs must keep the current draft");
+
+  // Classic mode: separate draft storage, level + dialogue authoring, validation and file-tree export.
+  await page.getByTestId("editor-mode-classic").click();
+  await page.getByTestId("classic-workspace").waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("editor-mode-classic").getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator(".header-more .section-help").count(), 0,
+    "classic header-more should not contain the duplicate text help button");
+  assert.equal(await page.getByTestId("help").count(), 1, "classic header should keep the help icon button");
+  const classicPanelStructure = await page.evaluate(() => {
+    const pane = document.querySelector(".classic-flow-pane");
+    const panel = pane?.querySelector(".classic-flow-panel");
+    if (!pane || !panel) throw new Error("classic flow panel missing");
+    return {
+      cards: pane.querySelectorAll(".classic-section").length,
+      stacks: pane.querySelectorAll(".classic-panel-stack").length,
+      directSections: [...panel.children].filter((child) => child.classList.contains("classic-panel-section")).length,
+    };
+  });
+  assert.equal(classicPanelStructure.cards, 0, "classic right pane should not contain nested cards");
+  assert.equal(classicPanelStructure.stacks, 0, "classic course sections should not use nested panel stacks");
+  assert(classicPanelStructure.directSections >= 3, "classic course sections should render directly inside the active tab panel");
+  console.log("PASS classic 右栏页签面板移除 classic-section 卡片与嵌套堆栈");
+
+  await page.getByTestId("classic-lang-python").check();
+  await page.getByTestId("classic-add-level").click();
+  await page.getByTestId("classic-level-l01").waitFor({ state: "visible" });
+  await page.getByTestId("classic-level-form").waitFor({ state: "visible" });
+  assert.equal(await page.locator('.classic-flow-panel > [data-testid="classic-level-form"]').count(), 1,
+    "classic level form should render directly inside the active tab panel");
+  await page.getByTestId("classic-level-title").fill("第一关");
+  await page.getByTestId("classic-template-language").selectOption("python");
+  await page.getByTestId("classic-challenge-template").fill('print("hello")\n');
+  await page.getByTestId("classic-template-language").selectOption("javascript");
+  await page.getByTestId("classic-challenge-template").fill('console.log("hello");\n');
+
+  // Add a second chapter/level through the authoring UI so the real player contents has real groups to navigate.
+  await page.locator(".classic-explorer-item").first().click();
+  await page.getByTestId("classic-add-chapter").click();
+  await page.getByLabel("章节标题").nth(1).fill("进阶章节");
+  await page.getByTestId("classic-add-level").click();
+  await page.getByTestId("classic-level-l02").waitFor({ state: "visible" });
+  await page.getByTestId("classic-level-title").fill("第二关");
+  await page.getByTestId("classic-level-chapter").selectOption({ label: "进阶章节" });
+  await page.getByTestId("classic-level-objective").fill("完成进阶挑战。");
+  await page.getByTestId("classic-level-l01").click();
+
+  await page.getByTestId("classic-add-dialogue").click();
+  await page.getByTestId("classic-dialogue-d01").waitFor({ state: "visible" });
+  await page.getByTestId("classic-dialogue-d01").click();
+  await page.getByTestId("classic-node-text-n1").waitFor({ state: "visible" });
+  await page.getByTestId("classic-node-text-n1").fill("你好，冒险者");
+  await page.getByTestId("classic-dialogue-graph").waitFor({ state: "visible" });
+  assert.match(await page.getByTestId("classic-dialogue-graph").innerText(), /n1.*n2/s);
+  await page.getByTestId("classic-play-dialogue").click();
+
+  // The toolbar now leads with playback; the second button toggles the speaker metadata panel.
+  await page.locator(".classic-flow-toolbar .button").nth(1).click();
+  await page.getByTestId("classic-speaker-subtitle-mentor").fill("编程引路人");
+  await page.getByTestId("classic-speaker-portrait-mentor").fill("https://example.test/portrait.png");
+  await page.waitForTimeout(100);
+  assert.equal(externalMediaRequests, 0, "editor preview must not request external media URLs blocked by CSP");
+  await page.getByTestId("classic-speaker-portrait-mentor").fill("");
+
+  // The editor hosts the real learner player in an iframe and only posts the draft pack.
+  const previewFrame = page.getByTestId("classic-preview-frame");
+  await previewFrame.waitFor({ state: "visible" });
+  await page.getByTestId("classic-preview-loading").waitFor({ state: "detached" });
+  const player = page.frameLocator('[data-testid="classic-preview-frame"]');
+  await player.locator(".classic-page").waitFor({ state: "visible" });
+  assert.equal(await page.locator('[data-testid="classic-student-workbench"]').count(), 0,
+    "editor must not mount its old inline student workbench");
+  const dialogueFrame = player.locator(".classic-dialogue-frame");
+  await dialogueFrame.waitFor({ state: "visible" });
+  await dialogueFrame.locator(".classic-dialogue-text").filter({ hasText: "你好，冒险者" }).waitFor();
+  const placement = await dialogueFrame.evaluate((node) => ({
+    position: getComputedStyle(node).position,
+    placement: node.getAttribute("data-fixed-placement"),
+    variant: node.getAttribute("data-variant"),
+  }));
+  assert.deepEqual(placement, { position: "fixed", placement: "mid-top", variant: "plain" },
+    "a fixed dialogue without an avatar must stay at mid-top");
+  assert.equal(await player.locator(".classic-dialogue-frame").count(), 1, "only one dialogue frame may render");
+  await page.getByTestId("classic-node-text-n1").fill("你好，新的冒险者");
+  await dialogueFrame.locator(".classic-dialogue-text").filter({ hasText: "你好，新的冒险者" }).waitFor();
+  await page.getByTestId("classic-node-text-n1").fill("你好，冒险者");
+  await dialogueFrame.locator(".classic-dialogue-text").filter({ hasText: "你好，冒险者" }).waitFor();
+  console.log("PASS classic 真实播放器 iframe：postMessage 实时文本更新、无头像 mid-top 固定对话与单实例");
+
+  // Teacher notes stay an editor-side Markdown panel below the iframe.
+  await page.locator('[data-testid="classic-preview-notes"] summary').click();
+  const teacherContent = page.getByTestId("classic-teacher-content-input");
+  await teacherContent.waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("classic-teacher-content-preview").locator('[data-testid="classic-preview-frame"]').count(), 0,
+    "teacher Markdown preview must not mount the dialogue player");
+  await teacherContent.fill("# 教师笔记\n\n**重点**：stdout，行内公式 $a^2+b^2=c^2$。\n\n$$\\frac{a}{b}$$\n\n<script>window.__teacherMarkdown = true</script>\n\n```javascript\nconst answer = 42;\n```");
+  const teacherPreview = page.getByTestId("classic-teacher-content-preview");
+  await teacherPreview.getByRole("heading", { name: "教师笔记", exact: true }).waitFor();
+  assert.equal(await teacherPreview.locator("strong").innerText(), "重点");
+  await teacherPreview.locator(".katex").first().waitFor();
+  assert.ok(await teacherPreview.locator(".katex").count() >= 2, "teacher Markdown should render inline and display math");
+  assert.equal(await teacherPreview.locator(".katex-display").count(), 1, "teacher Markdown should render display math");
+  assert.match(await teacherPreview.locator("code").last().innerText(), /const answer = 42/);
+  assert.ok(await teacherPreview.locator(".hljs-keyword").count() > 0,
+    "fenced JavaScript must receive syntax highlighting");
+  assert.equal(await teacherPreview.locator("script, img").count(), 0,
+    "raw HTML must stay escaped in teacher Markdown");
+  assert.equal(await page.evaluate(() => window.__teacherMarkdown === undefined), true,
+    "teacher Markdown must not execute raw scripts");
+  console.log("PASS classic 教师内容文本框：Markdown 渲染、代码高亮、原始 HTML 转义与对话解耦");
+
+  // The preview pane itself is narrow, so the real player uses a collapsible contents drawer.
+  const tocToggle = player.getByTestId("classic-toc-toggle");
+  const previewToc = player.getByTestId("classic-toc");
+  assert.equal(await tocToggle.getAttribute("aria-expanded"), "false", "narrow preview should collapse contents by default");
+  await tocToggle.click();
+  await previewToc.waitFor({ state: "visible" });
+  assert.deepEqual(await previewToc.locator(".classic-chapter h3").allInnerTexts(), ["第一章节", "进阶章节"]);
+  assert.equal(await player.getByTestId("classic-level-l01").getAttribute("aria-current"), "page");
+  await player.getByTestId("classic-level-l02").click();
+  await previewToc.waitFor({ state: "hidden" });
+  await player.locator(".classic-level-head h2").filter({ hasText: "第二关" }).waitFor();
+  await tocToggle.click();
+  await previewToc.waitFor({ state: "visible" });
+  assert.equal(await player.getByTestId("classic-level-l02").getAttribute("aria-current"), "page");
+  await player.getByTestId("classic-level-l01").click();
+  await previewToc.waitFor({ state: "hidden" });
+  await player.locator(".classic-level-head h2").filter({ hasText: "第一关" }).waitFor();
+  await tocToggle.click();
+  await previewToc.waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await previewToc.waitFor({ state: "hidden" });
+  assert.equal(await tocToggle.getAttribute("aria-expanded"), "false", "Escape should collapse the real player contents");
+  console.log("PASS classic 真实播放器目录：抽屉展开、章节分组、翻关与 Esc 折叠");
+
+  // Finish the event-flow preview, then run the authored template inside the iframe judge panel.
+  const skipButton = player.locator(".classic-dialogue-actions").getByRole("button", { name: "跳过" });
+  await skipButton.waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const frame = document.querySelector('[data-testid="classic-preview-frame"]')?.contentDocument;
+    return frame?.querySelector('.classic-dialogue-frame')?.getAttribute('data-phase') === 'ready'
+      && !frame?.querySelector('.classic-dialogue-actions button:last-child')?.disabled;
+  });
+  await skipButton.click();
+  await dialogueFrame.waitFor({ state: "detached" });
+  await player.getByTestId("classic-run").click();
+  await player.locator(".judge-panel .cases").waitFor({ state: "visible" });
+  assert.match(await player.locator(".judge-panel").innerText(), /hello/);
+  assert(runtimeWorkerResponses.length > 0, "JavaScript preview must request the runtime worker");
+  assert(runtimeWorkerResponses.every((response) => response.csp.includes("script-src 'self' 'unsafe-eval'")),
+    "runtime worker responses must allow eval only inside the worker");
+  assert(runtimeWorkerResponses.every((response) => response.cache === "no-cache"),
+    "runtime worker CSP responses must be revalidated");
+  assert.deepEqual(evalErrors, [], `unsafe-eval console errors: ${evalErrors.join("\n")}`);
+  console.log("PASS classic JavaScript 预览：iframe 内真实判题面板、Worker eval-only CSP、no-cache 与无控制台错误");
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const narrowLayout = await player.locator("body").evaluate(() => ({
+    pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+  }));
+  assert.deepEqual(narrowLayout, { pageOverflow: false },
+    "real player should stay inside the narrow iframe without horizontal overflow");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  console.log("PASS classic 学生预览：窄屏 iframe 内无横向溢出");
+
+  assert.equal(await page.getByTestId("classic-tour-replay").count(), 0, "driver.js should not be embedded in the editor");
+  await page.getByTestId("classic-node-guide-n1").selectOption("judge");
+  await page.getByTestId("classic-node-guide-title-n1").fill("开始挑战");
+  assert.match(await page.getByTestId("classic-dialogue-graph").innerText(), /GUIDE · judge/);
+  console.log("PASS classic 可编辑引导剧情：节点目标与标题写入对话图");
+
+  await page.route("**/api/v1/editor/media", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ mediaId: "intro", path: "sounds/intro.wav", sha256: "a".repeat(64), size: 44 }),
+  }));
+  await page.getByTestId("classic-media-import").click();
+  await page.getByTestId("classic-media-upload-dialog").waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("classic-media-file").count(), 1);
+  assert.equal(await page.getByTestId("classic-media-id").count(), 1);
+  assert.equal(await page.getByTestId("classic-media-license-mode").inputValue(), "none");
+  assert.equal(await page.getByTestId("classic-media-license").count(), 0, "no-declaration mode should hide license fields");
+  assert.equal(await page.getByTestId("classic-media-author").count(), 0, "no-declaration mode should hide attribution fields");
+  await page.getByTestId("classic-media-license-mode").selectOption("declare");
+  assert.equal(await page.getByTestId("classic-media-license").count(), 1);
+  assert.match(await page.getByTestId("classic-media-license").innerText(), /ARR/);
+  assert.match(await page.getByTestId("classic-media-license").innerText(), /CC-BY-SA-4\.0/);
+  await page.getByTestId("classic-media-license-mode").selectOption("none");
+  await page.getByTestId("classic-media-file").setInputFiles({
+    name: "intro.wav",
+    mimeType: "audio/wav",
+    buffer: Buffer.from("UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=", "base64"),
+  });
+  await page.getByTestId("classic-media-upload-submit").click();
+  await page.getByTestId("classic-media-upload-success").waitFor({ state: "visible" });
+  await page.locator('[data-testid="classic-media-upload-dialog"] .publish-actions button').last().click();
+  await page.getByTestId("classic-media-upload-dialog").waitFor({ state: "detached" });
+  await page.getByTestId("classic-node-voice-n1").fill("intro");
+  await page.waitForTimeout(150);
+  assert.deepEqual(mediaCspErrors, [], `media CSP console errors: ${mediaCspErrors.join("\n")}`);
+  assert.deepEqual(htmlPatternErrors, [], `HTML pattern console errors: ${htmlPatternErrors.join("\n")}`);
+  await page.getByTestId("classic-node-voice-n1").fill("");
+  console.log("PASS classic 媒体上传、许可表单与 data URL 音频无 media-src 控制台错误");
+
+  assert.equal(await page.getByTestId("classic-remove-node-n2").isDisabled(), true,
+    "the terminal end node must not be deletable");
+  await page.getByTestId("classic-add-node-line").click();
+  await page.getByTestId("classic-remove-node-n01").waitFor({ state: "visible" });
+  await page.getByTestId("classic-remove-node-n01").click();
+  await page.getByTestId("classic-delete-node-dialog").waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("classic-delete-node-dialog").evaluate((node) => node.parentElement?.parentElement === document.body), true,
+    "delete confirmation should portal to body instead of rendering inside the scroll pane");
+  assert.equal(await page.getByTestId("classic-node-select-n01").count(), 1,
+    "opening the confirmation must not delete the node yet");
+  await page.getByTestId("classic-delete-node-cancel").click();
+  await page.getByTestId("classic-delete-node-dialog").waitFor({ state: "detached" });
+  assert.equal(await page.getByTestId("classic-node-select-n01").count(), 1,
+    "cancelling must keep the node");
+  await page.getByTestId("classic-remove-node-n01").click();
+  await page.getByTestId("classic-delete-node-confirm").click();
+  await page.getByTestId("classic-node-select-n01").waitFor({ state: "detached" });
+  assert.match(await page.getByTestId("classic-dialogue-graph").innerText(), /n1.*n2/s);
+  console.log("PASS classic 事件流节点删除：卡片入口、二次确认、取消保留、确认删除与结束节点保护");
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+    { width: 1280, height: 800 },
+    { width: 1024, height: 768 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const layout = await page.evaluate(() => {
+      const measure = (selector) => {
+        const element = document.querySelector(selector);
+        if (!element) throw new Error(`missing layout element: ${selector}`);
+        const box = element.getBoundingClientRect();
+        return {
+          top: box.top, bottom: box.bottom, width: box.width, height: box.height,
+          clientWidth: element.clientWidth, scrollWidth: element.scrollWidth,
+        };
+      };
+      return {
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        documentWidth: document.documentElement.scrollWidth,
+        documentHeight: document.documentElement.scrollHeight,
+        workspace: measure(".classic-workspace"),
+        grid: measure(".classic-flow-grid"),
+        explorer: measure(".classic-explorer-pane"),
+        preview: measure(".classic-preview-pane"),
+        flow: measure(".classic-flow-pane"),
+        footer: measure(".editor-footer"),
+      };
+    });
+    assert(layout.documentWidth <= layout.viewportWidth, `classic horizontal overflow at ${viewport.width}px`);
+    assert(layout.documentHeight <= layout.viewportHeight + 1, `classic should fit the viewport height at ${viewport.width}px`);
+    assert(layout.workspace.width >= layout.viewportWidth - 40, `classic should use the available width at ${viewport.width}px`);
+    assert(layout.grid.scrollWidth <= layout.grid.clientWidth + 1, `classic grid overflows at ${viewport.width}px`);
+    assert(layout.explorer.width >= 180, `classic explorer is too narrow at ${viewport.width}px`);
+    assertThreeColumnRatio([layout.explorer.width, layout.preview.width, layout.flow.width], `classic ${viewport.width}px`);
+    assert(Math.max(layout.explorer.top, layout.preview.top, layout.flow.top) - Math.min(layout.explorer.top, layout.preview.top, layout.flow.top) < 1,
+      `classic desktop panes should share one row at ${viewport.width}px`);
+    assert(layout.workspace.bottom <= layout.footer.top + 1 && layout.footer.bottom <= layout.viewportHeight + 1,
+      `classic panes should stay above the footer at ${viewport.width}px`);
+  }
+
+  await page.setViewportSize({ width: 960, height: 800 });
+  const tabletLayout = await page.evaluate(() => {
+    const explorer = document.querySelector(".classic-explorer-pane").getBoundingClientRect();
+    const preview = document.querySelector(".classic-preview-pane").getBoundingClientRect();
+    const flow = document.querySelector(".classic-flow-pane").getBoundingClientRect();
+    const grid = document.querySelector(".classic-flow-grid");
+    return {
+      explorerTop: explorer.top, previewTop: preview.top, flowTop: flow.top,
+      overflow: grid.scrollWidth > grid.clientWidth + 1 || document.documentElement.scrollWidth > window.innerWidth,
+      pageHeight: document.documentElement.scrollHeight, viewportHeight: window.innerHeight,
+    };
+  });
+  assert.equal(tabletLayout.overflow, false, "classic tablet layout should not overflow");
+  assert(Math.abs(tabletLayout.explorerTop - tabletLayout.flowTop) < 1 && tabletLayout.previewTop > tabletLayout.flowTop,
+    "classic tablet preview should move below the authoring row");
+  assert(tabletLayout.pageHeight <= tabletLayout.viewportHeight + 1, "classic tablet layout should fit the viewport");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  console.log("PASS 经典课程三栏布局：宽度比接近 1:3:1、宽屏铺满、桌面同高、平板重排且无页面溢出");
+
+  await page.getByTestId("validate").click();
+  assert.equal((await page.locator(".header-count").innerText()).trim(), "0 / 0");
+
+  await page.waitForFunction(() => {
+    const raw = localStorage.getItem("codequest-classic-draft-v1");
+    if (!raw) return false;
+    const record = JSON.parse(raw);
+    return record.document?.course?.levelOrder?.[0] === "l01"
+      && Object.keys(record.document.dialogues ?? {}).includes("d01");
+  });
+  const drafts = await page.evaluate(() => ({
+    rpg: JSON.parse(localStorage.getItem("codequest-editor-draft-v1") ?? "null"),
+    classic: JSON.parse(localStorage.getItem("codequest-classic-draft-v1") ?? "null"),
+  }));
+  assert(drafts.rpg?.bundle, "RPGJS draft must be preserved when editing classic mode");
+  assert.equal(drafts.classic.document.course.levelOrder[0], "l01");
+
+  const exportedClassic = await exportMap();
+  assert.equal(exportedClassic.schema, "codequest-classic-pack-1");
+  for (const path of [
+    "classic/course.json", "classic/levels/l01.json", "classic/dialogues/d01.json",
+    "challenges/ch_first.json", "judges/j_first_public.json",
+  ]) assert(exportedClassic.files[path], `classic export must contain ${path}`);
+  assert(!Object.keys(exportedClassic.files).some((path) => /^(?:project\.json|maps\/|events\/|tilesets\/)/.test(path)),
+    "classic export must not contain RPGJS files");
+  assert.equal(JSON.parse(exportedClassic.files["classic/course.json"]).levelOrder[0], "l01");
+  const exportedDialogue = JSON.parse(exportedClassic.files["classic/dialogues/d01.json"]);
+  assert.equal(exportedDialogue.nodes[0].text, "你好，冒险者");
+  assert.equal(exportedDialogue.nodes[0].next, "n2", "deleting a node must preserve the original flow");
+  assert(!exportedDialogue.nodes.some((node) => node.id === "n01"), "deleted node must not be exported");
+
+  await page.getByTestId("publish").click();
+  await page.getByTestId("classic-publish-dialog").waitFor({ state: "visible" });
+  assert.match(await page.getByTestId("classic-publish-dialog").innerText(), /api\/v1\/editor\/publish/);
+  await page.getByTestId("classic-publish-close").click();
+  await page.getByTestId("classic-publish-dialog").waitFor({ state: "detached" });
+  assert.deepEqual(browserErrors, [], `classic pageerror: ${browserErrors.join("\n")}`);
+  console.log("PASS 经典课程模式：独立草稿/关卡与对话编辑/校验/文件树导出/发布说明，无 pageerror");
 
   await page.setViewportSize({ width: 390, height: 844 });
   overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);

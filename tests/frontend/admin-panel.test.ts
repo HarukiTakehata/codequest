@@ -15,7 +15,7 @@ import { AuditPage } from "../../apps/admin/src/pages/AuditPage";
 import { BatchesPage } from "../../apps/admin/src/pages/BatchesPage";
 import { CoursesPage } from "../../apps/admin/src/pages/CoursesPage";
 import { OverviewPage } from "../../apps/admin/src/pages/OverviewPage";
-import { SettingsPage } from "../../apps/admin/src/pages/SettingsPage";
+import { getInsecureSecretEnv, SettingsPage } from "../../apps/admin/src/pages/SettingsPage";
 import { useAsyncData } from "../../apps/admin/src/hooks/useAsyncData";
 import { auditActionLabel, auditTargetLabel, batchStatusLabel, formatDate, formatNumber, initials, safeExternalUrl } from "../../apps/admin/src/lib/format";
 import { routeFromPath } from "../../apps/admin/src/lib/router";
@@ -282,7 +282,7 @@ describe("M6.1 管理面板前端", () => {
     expect(html).not.toContain(">未配置<");
   });
 
-  it("维护环境页显示 env 锁定、密码已设置且从不回显密钥", () => {
+  it("维护环境页显示 env 锁定、已保存密码警告且从不回显密钥", () => {
     vi.mocked(useAsyncData).mockReturnValueOnce({
       data: settingsResponse, loading: false, error: null, reload: vi.fn(), updateData: vi.fn(),
     } as never);
@@ -292,10 +292,43 @@ describe("M6.1 管理面板前端", () => {
     expect(html).toMatch(/<input[^>]*id="settings-smtp-host"[^>]*disabled=""/);
     expect(html).toMatch(/<input[^>]*id="settings-editor-url"[^>]*disabled=""/);
     expect(html).toMatch(/<input[^>]*type="password"[^>]*id="settings-smtp-password"[^>]*value=""/);
+    expect(html).toContain('class="settings-secret-warning"');
+    expect(html).toContain('id="settings-smtp-password-secret-warning"');
+    expect(html).toContain('aria-describedby="settings-smtp-password-secret-warning"');
+    expect(html).toContain("建议通过环境变量 SMTP_PASS 配置；面板保存会以明文存入 D1");
     expect(html).toContain("已设置");
     expect(html).toContain("留空保持当前密码");
     expect(html).toContain("尚未接入请求拦截");
+    expect(html).not.toContain("来自环境变量 SMTP_PASS · 已锁定");
     expect(html).not.toContain("stored-smtp-secret");
+  });
+
+  it("SMTP 密码由环境变量锁定时只显示锁定徽标而不显示明文风险警告", () => {
+    vi.mocked(useAsyncData).mockReturnValueOnce({
+      data: {
+        ...settingsResponse,
+        locks: { ...settingsResponse.locks, smtp_password: "SMTP_PASS" },
+      },
+      loading: false, error: null, reload: vi.fn(), updateData: vi.fn(),
+    } as never);
+    const html = renderWithI18n(createElement(SettingsPage, { adminEmail: adminUser.email, onUpdated: () => undefined }));
+    expect(html).toContain("来自环境变量 SMTP_PASS · 已锁定");
+    expect(html).toMatch(/<input[^>]*type="password"[^>]*id="settings-smtp-password"[^>]*disabled=""/);
+    expect(html).toContain("已设置");
+    expect(html).not.toContain("settings-secret-warning");
+    expect(html).not.toContain("面板保存会以明文存入 D1");
+  });
+
+  it("SMTP 密钥警告随输入、清空、已保存状态与环境变量锁定即时切换", () => {
+    expect(getInsecureSecretEnv("smtp_password", "", null, false)).toBeNull();
+    expect(getInsecureSecretEnv("smtp_password", "new-smtp-password", null, false)).toBe("SMTP_PASS");
+    expect(getInsecureSecretEnv("smtp_password", "", null, false)).toBeNull();
+    expect(getInsecureSecretEnv("smtp_password", "", null, true)).toBe("SMTP_PASS");
+    expect(getInsecureSecretEnv("smtp_password", "ignored", "SMTP_PASS", true)).toBeNull();
+    expect(getTranslator("zh")("settings.secretWarning", { name: "SMTP_PASS" }))
+      .toBe("建议通过环境变量 SMTP_PASS 配置；面板保存会以明文存入 D1");
+    expect(getTranslator("en")("settings.secretWarning", { name: "SMTP_PASS" }))
+      .toBe("We recommend using environment variable SMTP_PASS instead; panel saves are stored in plaintext in D1.");
   });
 
   it("维护环境页主要文案支持英文", () => {
@@ -305,8 +338,10 @@ describe("M6.1 管理面板前端", () => {
     const html = renderWithI18n(createElement(SettingsPage, { adminEmail: adminUser.email, onUpdated: () => undefined }), "en");
     expect(html).toContain("Environment &amp; settings");
     expect(html).toContain("From environment variable SMTP_HOST · Locked");
+    expect(html).toContain("We recommend using environment variable SMTP_PASS instead; panel saves are stored in plaintext in D1.");
     expect(html).toContain("Send test email");
     expect(html).not.toContain("维护环境");
+    expect(html).not.toContain("面板保存会以明文存入 D1");
   });
 
   it("教师工作台隐藏审计并显示当前角色，管理员保留审计入口", () => {

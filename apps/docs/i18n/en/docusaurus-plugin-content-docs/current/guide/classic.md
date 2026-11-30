@@ -30,6 +30,16 @@ Classic is a distinct course type organized around chapters and levels. It does 
 4. Local success is shown as “pending sync” until the server confirms it and does not unlock the next level.
 5. After a pass, the outro plays and completion, first rewards, and unlocks commit together.
 
+## Markdown and mathematical formulas
+
+Classic prompts support Markdown, with mathematical formulas rendered by KaTeX. Use `$...$` or `\(...\)` for inline formulas and `$$...$$` or `\[...\]` for display formulas.
+
+For example, the Pythagorean theorem can be written as $a^2+b^2=c^2$, and a fraction can be displayed on its own:
+
+$$
+\frac{a}{b}
+$$
+
 :::note First-release scope
 
 Classic reuses JavaScript, Python, Java, C/C++, and Shell runtimes but accepts only OI stdio judges. `term/explore` and RPGJS `kind: "script"` judges are not supported. The map editor does not yet author classic courses; validate pack files and upload them through the admin panel.

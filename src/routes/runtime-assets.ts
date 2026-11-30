@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 
-type Bindings = { COURSE_PACKS?: R2Bucket };
+type Bindings = { CQ_SHELL?: R2Bucket };
 type Env = { Bindings: Bindings };
 const LANGUAGE_IDS = new Set(["shell", "cpp", "java", "python", "javascript"]);
 
@@ -21,8 +21,8 @@ function headersFor(size: number, etag?: string | null) {
 }
 
 async function serveRuntimeAsset(c: Context<Env>, key: string) {
-  const bucket = c.env.COURSE_PACKS;
-  if (!bucket) return c.text("R2 bucket not configured", 503);
+  const bucket = c.env.CQ_SHELL;
+  if (!bucket) return c.text("CQ_SHELL R2 bucket not configured", 503);
   const object = await bucket.get(key);
   if (!object) return c.text(`runtime asset not uploaded; run npm run runtime:upload: ${key}`, 404);
   return new Response(object.body as ReadableStream, { headers: headersFor(object.size, object.httpEtag) });

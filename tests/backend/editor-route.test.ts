@@ -52,6 +52,7 @@ describe("同源 RPGJS 地图编辑器 /editor 路由", () => {
       expect(html).not.toContain("learning app");
       expect(response.headers.get("cache-control")).toBe("no-cache");
       expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+      expect(response.headers.get("content-security-policy")).toContain("media-src 'self' data: blob:");
       expect(response.headers.get("strict-transport-security")).toBe("max-age=31536000");
       expect(response.headers.get("permissions-policy")).toBe("camera=(), microphone=(), geolocation=()");
       expect(response.headers.get("cross-origin-opener-policy")).toBe("same-origin");
@@ -82,6 +83,33 @@ describe("同源 RPGJS 地图编辑器 /editor 路由", () => {
     const missing = await call("/editor/assets/missing.js", fetcher);
     expect(missing.status).toBe(404);
     expect(await missing.text()).not.toContain("learning app");
+  });
+
+  it("仅运行时 Worker 脚本响应允许 unsafe-eval，且不使用 immutable CSP 缓存", async () => {
+    const fetcher = assets({
+      "/editor/index.html": editorHtml,
+      "/editor/assets/app.js": "console.log('editor')",
+      "/editor/assets/worker-CssJms-y.js": "self.onmessage = () => {}",
+      "/editor/assets/vm-worker-CLN09mMK.js": "self.onmessage = () => {}",
+      "/editor/assets/ring-buffer-worker-BCGAumLU.js": "self.onmessage = () => {}",
+      "/editor/assets/online-worker-BmBCKNBz.js": "self.onmessage = () => {}",
+    });
+    for (const path of [
+      "/editor/assets/worker-CssJms-y.js",
+      "/editor/assets/vm-worker-CLN09mMK.js",
+      "/editor/assets/ring-buffer-worker-BCGAumLU.js",
+      "/editor/assets/online-worker-BmBCKNBz.js",
+    ]) {
+      const response = await call(path, fetcher);
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get("content-security-policy"), path).toContain("script-src 'self' 'unsafe-eval'");
+      expect(response.headers.get("cache-control"), path).toBe("no-cache");
+    }
+    for (const path of ["/editor/", "/editor/assets/app.js"]) {
+      const response = await call(path, fetcher);
+      expect(response.headers.get("content-security-policy"), path).toContain("script-src 'self'");
+      expect(response.headers.get("content-security-policy"), path).not.toContain("unsafe-eval");
+    }
   });
 
   it("素材索引与 Kenney 媒体按静态资源返回，深层路径不回退到编辑器 HTML", async () => {

@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../context";
 import type { Database } from "../db";
-import { idSchema, mediaIdSchema } from "../lib/course-format";
+import { idSchema, LICENSE_NAMES, mediaIdSchema } from "../lib/course-format";
 import { sha256Hex } from "../lib/crypto";
 import { readCoursePack } from "../lib/course";
 import { HttpError } from "../lib/http-error";
@@ -242,7 +242,7 @@ editorRoutes.post("/media", async (c) => {
   if (!extension || mimeForPath(body.name) !== body.mime) {
     throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE", "MIME 与扩展名不在白名单或不一致");
   }
-  if (!["CC0-1.0", "CC-BY-3.0", "CC-BY-4.0"].includes(body.license.license) && !body.license.evidence) {
+  if (!(LICENSE_NAMES as readonly string[]).includes(body.license.license) && !body.license.evidence) {
     throw new HttpError(400, "INVALID_REQUEST", "自定义许可必须提供可核验 evidence");
   }
   if (!c.env.CQ_CONTENT) throw new HttpError(503, "STORAGE_UNAVAILABLE", "CQ_CONTENT R2 绑定未配置");

@@ -137,7 +137,8 @@ function isCoursePackConflict(error: unknown): boolean {
     /UNIQUE constraint failed:\s*courses\.(?:id|slug)/i.test(error instanceof Error ? error.message : String(error));
 }
 
-/** 暂存 R2 正文并准备带版本 CAS 的 D1 元数据语句，供上传与初始化共用。 */
+/** 暂存课程包正文并准备带版本 CAS 的 D1 元数据语句，供上传与初始化共用。
+ * 配置 CQ_SEALED 时，整包写入 CQ_SEALED（服务端专用，无客户端读路由）；未配置时回退 D1 pack_json（本地测试路径）。 */
 export async function prepareCoursePackWrite(
   env: Env, db: Database, pack: CoursePack, adminId: string,
   existing: CourseRow | null, courseId = newId("crs"),
@@ -155,21 +156,22 @@ export async function prepareCoursePackWrite(
   const bytes = new TextEncoder().encode(packJson).length;
   const sha256 = await sha256Hex(packJson);
   const expectedVersion = existing?.version ?? 0;
+  const useR2 = Boolean(env.CQ_SEALED);
   const row: CourseRow = {
     id: existing?.id ?? courseId,
     slug: meta.slug, title: meta.title, summary: meta.summary,
     langs: meta.langs.join(","), difficulty: meta.difficulty, entry: kind === "classic" ? "classic/course.json" : "project.json",
     version: expectedVersion + 1,
-    pack_json: env.COURSE_PACKS ? null : packJson,
+    pack_json: useR2 ? null : packJson,
     // 尝试唯一 key：并发失败方只能清理自己的对象，不能覆盖或删除获胜方正文。
     pack_key: `courses/${existing?.id ?? courseId}/${expectedVersion + 1}/${newId("upl")}.json`,
     bytes, sha256,
     enabled: 1, created_by: adminId, created_at: existing?.created_at ?? now, updated_at: now,
   };
   let staged = false;
-  if (env.COURSE_PACKS) {
+  if (useR2) {
     try {
-      await env.COURSE_PACKS.put(row.pack_key, packJson, {
+      await env.CQ_SEALED!.put(row.pack_key, packJson, {
         httpMetadata: { contentType: "application/json" },
         customMetadata: { sha256: row.sha256, course_id: row.id },
       });
@@ -193,7 +195,7 @@ export async function prepareCoursePackWrite(
     row,
     statement,
     cleanup: async () => {
-      if (staged && env.COURSE_PACKS) await env.COURSE_PACKS.delete(row.pack_key).catch(() => undefined);
+      if (staged) await env.CQ_SEALED?.delete(row.pack_key).catch(() => undefined);
     },
   };
 }
@@ -240,26 +242,26 @@ async function verifiedStoredPack(raw: string, row: CourseRow): Promise<CoursePa
   return parseStoredPack(raw);
 }
 
-/** 配置 R2 时只读 R2；未配置 R2 时只读 D1 本地正文。 */
+/** 配置 CQ_SEALED 时从 R2 读取整包（服务端专用）；未配置时只读 D1 本地正文。 */
 export async function readCoursePack(env: Env, row: CourseRow): Promise<CoursePack> {
-  if (env.COURSE_PACKS) {
+  if (env.CQ_SEALED) {
     let object: R2ObjectBody | null;
     try {
-      object = await env.COURSE_PACKS.get(row.pack_key);
+      object = await env.CQ_SEALED.get(row.pack_key);
     } catch {
       throw new HttpError(503, "COURSE_PACK_UNAVAILABLE", "课程包存储暂不可用，请稍后重试");
     }
     if (!object) throw new HttpError(503, "COURSE_PACK_UNAVAILABLE", "课程包对象缺失");
-    if (object.size !== row.bytes) {
-      throw new HttpError(503, "COURSE_PACK_UNAVAILABLE", "课程包完整性校验失败");
-    }
     let raw: string;
     try {
       raw = await object.text();
     } catch {
       throw new HttpError(503, "COURSE_PACK_UNAVAILABLE", "课程包读取失败，请稍后重试");
     }
-    return verifiedStoredPack(raw, row);
+    if (new TextEncoder().encode(raw).length !== row.bytes || await sha256Hex(raw) !== row.sha256) {
+      throw new HttpError(503, "COURSE_PACK_UNAVAILABLE", "课程包完整性校验失败");
+    }
+    return parseStoredPack(raw);
   }
   if (row.pack_json === null) {
     throw new HttpError(503, "COURSE_PACK_UNAVAILABLE", "课程包存储未配置或内容缺失");

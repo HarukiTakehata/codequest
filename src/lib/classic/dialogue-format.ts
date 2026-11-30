@@ -7,6 +7,7 @@ import {
 export const classicSpeakerSchema = z.object({
   id: classicIdSchema,
   name: z.string().min(1).max(120),
+  subtitle: z.string().max(120).optional(),
   portraitMediaId: classicMediaIdSchema.optional(),
 }).strict();
 
@@ -23,10 +24,17 @@ export const classicChoiceOptionSchema = z.object({
   next: classicIdSchema,
 }).strict();
 
+export const classicGuideTargetSchema = z.enum(["levels", "level", "dialogue", "judge"]);
+export const classicGuideStepSchema = z.object({
+  target: classicGuideTargetSchema,
+  title: z.string().max(120).optional(),
+}).strict();
+
 export const classicDialogueNodeSchema = z.discriminatedUnion("type", [
   z.object({
     id: classicIdSchema, type: z.literal("line"), speakerId: classicIdSchema.optional(),
-    text: z.string().min(1).max(4000), next: classicIdSchema,
+    text: z.string().min(1).max(4000), voiceMediaId: classicMediaIdSchema.optional(), next: classicIdSchema,
+    guide: classicGuideStepSchema.optional(),
   }).strict(),
   z.object({
     id: classicIdSchema, type: z.literal("choice"), speakerId: classicIdSchema.optional(),
@@ -66,6 +74,8 @@ export const classicDialogueTraceSchema = z.array(classicDialogueTraceStepSchema
 
 export type ClassicSpeaker = z.infer<typeof classicSpeakerSchema>;
 export type ClassicTypewriter = z.infer<typeof classicTypewriterSchema>;
+export type ClassicGuideTarget = z.infer<typeof classicGuideTargetSchema>;
+export type ClassicGuideStep = z.infer<typeof classicGuideStepSchema>;
 export type ClassicDialogueNode = z.infer<typeof classicDialogueNodeSchema>;
 export type ClassicDialogueJson = z.infer<typeof classicDialogueSchema>;
 export type ClassicDialogueTraceStep = z.infer<typeof classicDialogueTraceStepSchema>;

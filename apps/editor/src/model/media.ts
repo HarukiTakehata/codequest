@@ -87,6 +87,8 @@ export function sliceAssets(cache: MediaCache, options: MediaQuery = {}): { item
     for (const [key, bucket] of cache.byPackKind) if (key.endsWith(`|${kind}`)) candidates.push(...bucket);
   } else {
     for (const bucket of cache.byPackKind.values()) candidates.push(...bucket);
+    // 图块集的切片不注册成独立图块，「全部」必须同时列出表本身，否则它无法被选中导入。
+    for (const bucket of cache.bySheet.values()) candidates.push(...bucket);
   }
   const matched = normalized ? candidates.filter((asset) => {
     const packName = cache.packs.get(asset.pack)?.name ?? "";

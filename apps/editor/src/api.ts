@@ -301,6 +301,36 @@ export function normalizeValidation(response: ValidationResponse): { ok: boolean
   };
 }
 
+export const ADMIN_COURSES_PATH = "/api/v1/admin/courses";
+
+/**
+ * Classic packs use the admin raw-pack endpoint, not `/editor/publish` (RPGJS-only).
+ * The server validates the pack, splits sealed judges and switches the version pointer.
+ */
+export async function publishClassicPack(
+  pack: Record<string, string>, options: ApiRequestOptions = {},
+): Promise<{ course: { id: string; slug: string; title: string; version: number } }> {
+  let response: Response;
+  try {
+    response = await fetch(ADMIN_COURSES_PATH, {
+      method: "POST", credentials: "same-origin",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ pack }), signal: options.signal,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw new EditorApiError("ABORTED", "请求已取消");
+    throw new EditorApiError("NETWORK_ERROR", "无法连接发布服务");
+  }
+  const text = await response.text();
+  let payload: unknown = null;
+  try { payload = text ? JSON.parse(text) as unknown : null; } catch { payload = null; }
+  if (!response.ok) throw errorFromPayload(payload, response.status);
+  if (!payload || typeof payload !== "object" || !("course" in payload)) {
+    throw new EditorApiError("INVALID_REQUEST", "服务端未返回课程信息。", response.status);
+  }
+  return payload as { course: { id: string; slug: string; title: string; version: number } };
+}
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   if (bytes < 1024) return `${bytes} B`;

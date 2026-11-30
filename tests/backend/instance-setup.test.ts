@@ -15,7 +15,7 @@ function fixture(overrides: Partial<Env> = {}) {
   dbs.push(db);
   applyAllMigrations(db);
   const r2 = new MemoryR2();
-  const env = { DB: db.asD1(), COURSE_PACKS: r2.asR2(), TOKEN_PEPPER: "test-pepper", ENVIRONMENT: "test", ...overrides } as Env;
+  const env = { DB: db.asD1(), CQ_SEALED: r2.asR2(), TOKEN_PEPPER: "test-pepper", ENVIRONMENT: "test", ...overrides } as Env;
   const app = createApp();
   const call = (path: string, body?: unknown, cookie?: string, method?: string) =>
     app.fetch(new Request(`https://test.local${path}`, {

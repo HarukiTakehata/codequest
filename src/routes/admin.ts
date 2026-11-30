@@ -286,7 +286,7 @@ const accountPatchSchema = z.object({
   body.display_name !== undefined || body.role !== undefined || body.status !== undefined,
 "至少提供一个要修改的字段");
 
-/** nginx auth_request：管理员 204，未登录 401 / 非管理员 403。 */
+/** 管理员权限检查：管理员 204，未登录 401 / 非管理员 403。 */
 adminRoutes.get("/check", requireAdmin, (c) => c.body(null, 204));
 adminRoutes.route("/settings", adminSettingsRoutes);
 

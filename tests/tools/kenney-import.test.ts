@@ -212,6 +212,7 @@ function writeZip(path: string, entries: Array<{ name: string; data: Uint8Array 
 
 const fixturePacks = [
   "tiny-city", "tiny-factory", "tiny-farm", "tiny-town", "minimap-pack",
+  "pixel-platformer-blocks", "roguelike-indoors", "toon-characters",
   "ui-pack-pixel-adventure", "ui-pack-space-expansion",
   "casino-audio", "digital-audio", "impact-sounds", "interface-sounds", "music-jingles", "rpg-audio", "ui-audio",
 ] as const;
@@ -238,6 +239,24 @@ function createSourceFixture(root: string) {
         { name: `Tilemap/Style ${style}/tilemap.png`, data: transparentPixel },
         { name: `Tilemap/Style ${style}/tilemap_packed.png`, data: transparentPixel },
         { name: `Tiles/Style ${style}/tile_0000.png`, data: transparentPixel },
+      );
+    } else if (pack === "pixel-platformer-blocks") {
+      entries.push({ name: "Tilesheet.txt", data: oneTileSheet(1) });
+      for (const style of ["Marble", "Rock", "Sand", "Stone"]) entries.push(
+        { name: `Tilemap/${style.toLowerCase()}.png`, data: transparentPixel },
+        { name: `Tilemap/${style.toLowerCase()}_packed.png`, data: transparentPixel },
+        { name: `Tiles/${style}/tile_0000.png`, data: transparentPixel },
+      );
+    } else if (pack === "roguelike-indoors") {
+      entries.push(
+        { name: "Tilesheets/tilesheetInfo.txt", data: encoder.encode("TILE SIZE: 1 x 1\nMARGIN: 0\n") },
+        { name: "Tilesheets/roguelikeIndoor_transparent.png", data: transparentPixel },
+        { name: "Tilesheets/roguelikeIndoor_magenta.png", data: transparentPixel },
+      );
+    } else if (pack === "toon-characters") {
+      entries.push(
+        { name: "Robot/PNG/Poses/character_robot_idle.png", data: transparentPixel },
+        { name: "Robot/Tilesheet/character_robot_sheet.png", data: transparentPixel },
       );
     } else if (pack === "ui-pack-pixel-adventure") {
       entries.push(
@@ -277,16 +296,16 @@ function snapshot(root: string, normalizeIndex: boolean) {
 }
 
 describe("Kenney 媒体索引", () => {
-  it("严格符合 PLAN v0 schema，14 个包与 2471 个条目", () => {
+  it("严格符合 PLAN v0 schema，17 个包与 3962 个条目", () => {
     expect(mediaIndex.version).toBe(1);
-    expect(mediaIndex.packs).toHaveLength(14);
-    expect(mediaIndex.assets).toHaveLength(2471);
-    expect(new Set(mediaIndex.packs.map((pack) => pack.id)).size).toBe(14);
+    expect(mediaIndex.packs).toHaveLength(17);
+    expect(mediaIndex.assets).toHaveLength(3962);
+    expect(new Set(mediaIndex.packs.map((pack) => pack.id)).size).toBe(17);
     // Pixel Adventure 的 504 张 Tiles/ PNG 现在也是可拼图块，ui 仅保留给非图块元素。
     expect(mediaIndex.assets.reduce<Record<string, number>>((counts, asset) => {
       counts[asset.kind] = (counts[asset.kind] ?? 0) + 1;
       return counts;
-    }, {})).toEqual({ audio: 533, tile: 1182, tilesheet: 14, ui: 740, font: 2 });
+    }, {})).toEqual({ audio: 533, tile: 1992, tilesheet: 19, ui: 1416, font: 2 });
   });
 
   it("每个 tilesheet 都有真实尺寸的 tile 切片，atlas 不越界且不等于整表", () => {
@@ -302,6 +321,11 @@ describe("Kenney 媒体索引", () => {
       "kenney/minimap-pack/style-d-tilemap": [25, 8, 8],
       "kenney/minimap-pack/style-e-tilemap": [25, 8, 8],
       "kenney/minimap-pack/style-f-tilemap": [25, 8, 8],
+      "kenney/pixel-platformer-blocks/style-marble-tilemap": [81, 18, 18],
+      "kenney/pixel-platformer-blocks/style-rock-tilemap": [81, 18, 18],
+      "kenney/pixel-platformer-blocks/style-sand-tilemap": [81, 18, 18],
+      "kenney/pixel-platformer-blocks/style-stone-tilemap": [81, 18, 18],
+      "kenney/roguelike-indoors/roguelike-indoor-tilemap": [486, 16, 16],
       "kenney/ui-pack-pixel-adventure/large-tiles-thick-outline-tilemap": [91, 32, 32],
       "kenney/ui-pack-pixel-adventure/large-tiles-thin-outline-tilemap": [91, 32, 32],
       "kenney/ui-pack-pixel-adventure/small-tiles-thick-outline-tilemap": [161, 16, 16],
@@ -361,8 +385,8 @@ describe("Kenney 媒体索引", () => {
       }
     }
     expect(mismatches).toEqual([]);
-    expect(mediaIndex.assets.filter((asset) => "atlas" in asset && asset.atlas)).toHaveLength(1182);
-    expect(mediaIndex.assets.filter((asset) => asset.kind === "tile" && "atlas" in asset && asset.atlas)).toHaveLength(1182);
+    expect(mediaIndex.assets.filter((asset) => "atlas" in asset && asset.atlas)).toHaveLength(1992);
+    expect(mediaIndex.assets.filter((asset) => asset.kind === "tile" && "atlas" in asset && asset.atlas)).toHaveLength(1992);
   }, 30_000);
 
   it("不包含 zip、Preview/Sample、packed tilesheet 或 SVG，辅助文件受控", () => {
@@ -380,9 +404,9 @@ describe("Kenney 媒体索引", () => {
       expect(path).not.toMatch(/tilemap_packed|\.zip$|\.svg$/i);
     }
     expect(unexpected).toEqual([]);
-    expect(licenses).toBe(14);
-    expect(atlases).toBe(14);
-    expect(files.length + 1).toBe(2500);
+    expect(licenses).toBe(17);
+    expect(atlases).toBe(19);
+    expect(files.length + 1).toBe(3999);
 
     const byId = new Map(mediaIndex.assets.map((asset) => [asset.id, asset]));
     const byPath = new Map(mediaIndex.assets.map((asset) => [asset.path, asset]));
@@ -408,9 +432,9 @@ describe("Kenney 导入幂等性", () => {
       const output = join(root, "output");
       const first = runImport(source, output);
       expect(first.status).toBe(0);
-      expect(first.json.packs).toBe(14);
-      expect(first.json.generatedSlices).toBe(10);
-      expect(first.json.indexedSlices).toBe(11);
+      expect(first.json.packs).toBe(17);
+      expect(first.json.generatedSlices).toBe(15);
+      expect(first.json.indexedSlices).toBe(16);
       const before = snapshot(output, true);
       const rawBefore = snapshot(output, false);
 

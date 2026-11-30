@@ -1,10 +1,11 @@
 export interface Env {
   DB: D1Database;
   ASSETS?: Fetcher;
-  /** 历史整包上传存储；未配置时只使用 D1 pack_json（本地测试路径）。 */
-  COURSE_PACKS?: R2Bucket;
-  /** M5 三桶：鉴权内容与无读路由密封判题。未配置时 editor publish 明确拒绝。 */
+  /** 公开壳/运行时工件（c2w wasm 等不可变资产），不含课程内容。 */
+  CQ_SHELL?: R2Bucket;
+  /** 鉴权课程内容：manifest、content blob、编辑器 draft/media。 */
   CQ_CONTENT?: R2Bucket;
+  /** 无客户端读路由的密封判题数据，仅服务端判题读取。 */
   CQ_SEALED?: R2Bucket;
   TOKEN_PEPPER: string;
   ENVIRONMENT?: string;

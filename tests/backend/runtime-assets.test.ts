@@ -17,7 +17,7 @@ function fixture(withObject: boolean) {
   } : null;
   const keys: string[] = [];
   const bucket = { get: async (key: string) => { keys.push(key); return object; } } as unknown as R2Bucket;
-  const env = { DB: db.asD1(), COURSE_PACKS: bucket, TOKEN_PEPPER: "test" } as Env;
+  const env = { DB: db.asD1(), CQ_SHELL: bucket, TOKEN_PEPPER: "test" } as Env;
   const app = createApp();
   return {
     fetch: (path: string) => app.fetch(new Request(`https://test.local${path}`), env),

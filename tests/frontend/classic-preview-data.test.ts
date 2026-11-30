@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { addDialogue, addLevel, createStarterClassic, updateLevel } from "../../apps/editor/src/classic/model";
+import { serializeClassic } from "../../apps/editor/src/classic/serialize";
+import { parseClassicPreviewPack } from "../../apps/web/src/classic-preview-data";
+import {
+  CLASSIC_PREVIEW_DOCUMENT, CLASSIC_PREVIEW_READY, isClassicPreviewMessage,
+} from "../../src/lib/classic/preview-protocol";
+
+function draftPack() {
+  let doc = createStarterClassic();
+  doc = addLevel(doc);
+  doc = addLevel(doc);
+  doc = addDialogue(doc);
+  const dialogueId = Object.keys(doc.dialogues)[0]!;
+  doc = updateLevel(doc, "l01", { dialogue: { introDialogueId: dialogueId } });
+  return { doc, dialogueId, files: serializeClassic(doc) };
+}
+
+describe("classic editor preview handshake", () => {
+  it("accepts only versioned, data-only preview messages", () => {
+    expect(isClassicPreviewMessage({ type: CLASSIC_PREVIEW_READY, v: 1 })).toBe(true);
+    expect(isClassicPreviewMessage({ type: CLASSIC_PREVIEW_DOCUMENT, v: 1, files: { "classic/course.json": "{}" } })).toBe(true);
+    expect(isClassicPreviewMessage({ type: CLASSIC_PREVIEW_DOCUMENT, v: 1, files: { "classic/course.json": 1 } })).toBe(false);
+    expect(isClassicPreviewMessage({ type: CLASSIC_PREVIEW_DOCUMENT, v: 2, files: {} })).toBe(false);
+    expect(isClassicPreviewMessage(null)).toBe(false);
+  });
+
+  it("builds the real outline and level detail from a serialized draft pack", () => {
+    const { files, dialogueId } = draftPack();
+    const parsed = parseClassicPreviewPack(files);
+    expect(parsed.error).toBeUndefined();
+    const data = parsed.data!;
+    expect(data.course.kind).toBe("classic");
+    expect(data.outline.levels.map((level) => level.id)).toEqual(["l01", "l02"]);
+    expect(data.outline.levels.every((level) => level.status === "in_progress")).toBe(true);
+    expect(data.outline.chapters[0]).toMatchObject({ id: "ch_main", total: 2, completed: 0 });
+    expect(data.outline.progress).toMatchObject({ completed: 0, total: 2 });
+
+    const detail = data.levels.l01!;
+    expect(detail.challenge.template).toContain("console.log");
+    expect(detail.publicJudge.cases[0]).toMatchObject({ id: "t1", expected: "hello\n" });
+    expect(detail.dialogues.intro?.id).toBe(dialogueId);
+    expect(data.dialogues[dialogueId]?.id).toBe(dialogueId);
+  });
+
+  it("exposes draft media as data URLs and never forwards blob URLs", () => {
+    const { files } = draftPack();
+    files["media/mentor.png"] = "data:image/png;base64,AAAA";
+    files["sounds/hello.ogg"] = "data:audio/ogg;base64,BBBB";
+    files["media/blob.png"] = "blob:http://localhost/abc";
+    const data = parseClassicPreviewPack(files).data!;
+    expect(data.mediaUrls.images.mentor).toEqual(["data:image/png;base64,AAAA"]);
+    expect(data.mediaUrls.audio.hello).toEqual(["data:audio/ogg;base64,BBBB"]);
+    expect(data.mediaUrls.images.blob).toBeUndefined();
+  });
+
+  it("reports a readable error instead of throwing on an invalid course document", () => {
+    const parsed = parseClassicPreviewPack({ "classic/course.json": "{}" });
+    expect(parsed.data).toBeUndefined();
+    expect(parsed.error).toContain("classic/course.json");
+  });
+});

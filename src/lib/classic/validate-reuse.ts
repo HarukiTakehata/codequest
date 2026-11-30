@@ -16,6 +16,7 @@ export interface ClassicReuse {
   judgeById: Map<string, ClassicJudgeEntry>;
   licenses: LicenseEntry[];
   mediaIds: Set<string>;
+  mediaPaths: Map<string, string[]>;
 }
 
 export function validateClassicReuse(files: Record<string, string>, issues: ClassicValidationIssue[]): ClassicReuse {
@@ -65,12 +66,15 @@ export function validateClassicReuse(files: Record<string, string>, issues: Clas
     licenseIds.add(parsed.data.id);
     licenses.push(parsed.data);
   }
-  const mediaIds = new Set(Object.keys(files).filter((path) => /^(?:media|sounds)\//.test(path)).map(mediaIdFromPackagePath));
+  const mediaIds = new Set<string>();
+  const mediaPaths = new Map<string, string[]>();
   for (const path of Object.keys(files).filter((item) => /^(?:media|sounds)\//.test(item))) {
     const mediaId = mediaIdFromPackagePath(path);
+    mediaIds.add(mediaId);
+    mediaPaths.set(mediaId, [...(mediaPaths.get(mediaId) ?? []), path]);
     if (!licenses.some((license) => license.asset === mediaId || (license.pack && mediaId.startsWith(`${license.pack}/`)))) {
       issues.push(classicIssue("E_LICENSE_MISSING", path, `媒体缺少许可登记: ${mediaId}`, "$.asset"));
     }
   }
-  return { challenges, judges, challengeById, judgeById, licenses, mediaIds };
+  return { challenges, judges, challengeById, judgeById, licenses, mediaIds, mediaPaths };
 }

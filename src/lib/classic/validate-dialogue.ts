@@ -36,7 +36,10 @@ export function validateClassicDialogue(
     if ("speakerId" in node && node.speakerId && !speakers.has(node.speakerId)) {
       issues.push(classicIssue("CLASSIC_DIALOGUE_GRAPH_INVALID", path, `说话人不存在: ${node.speakerId}`, `${base}.speakerId`));
     }
-    if (node.type === "line") addEdge(node.id, node.next, `${base}.next`);
+    if (node.type === "line") {
+      if (node.voiceMediaId) mediaRefs.add(node.voiceMediaId);
+      addEdge(node.id, node.next, `${base}.next`);
+    }
     if (node.type === "set") {
       for (const write of node.writes) {
         if (!(write.key in variables)) issues.push(classicIssue("CLASSIC_VARIABLE_INVALID", path, `变量未声明: ${write.key}`, `${base}.writes`));

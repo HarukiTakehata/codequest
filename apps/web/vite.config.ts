@@ -10,7 +10,9 @@ export default defineConfig({
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin",
       "Cross-Origin-Embedder-Policy": "require-corp",
-      "Cross-Origin-Resource-Policy": "same-origin",
+      // The classic editor embeds /preview/classic from localhost:5175 in dev,
+      // so the learner document must be embeddable cross-origin there.
+      "Cross-Origin-Resource-Policy": "cross-origin",
     },
     proxy: {
       "/api": { target: "http://localhost:8787", changeOrigin: true },
@@ -22,7 +24,7 @@ export default defineConfig({
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin",
       "Cross-Origin-Embedder-Policy": "require-corp",
-      "Cross-Origin-Resource-Policy": "same-origin",
+      "Cross-Origin-Resource-Policy": "cross-origin",
     },
   },
   build: {

@@ -1,0 +1,53 @@
+import type { ReactNode } from "react";
+
+interface FieldProps {
+  label: string;
+  value: string | number;
+  onChange: (value: string) => void;
+  testId?: string;
+  type?: "text" | "number";
+  multiline?: boolean;
+  options?: Array<{ value: string; label: string }>;
+  hint?: string;
+  children?: ReactNode;
+  disabled?: boolean;
+}
+
+/** Small shared form row so every classic panel uses the same labels and theme variables. */
+export function Field({ label, value, onChange, testId, type = "text", multiline = false, options, hint, children, disabled }: FieldProps) {
+  return (
+    <label className="classic-field">
+      <span>{label}</span>
+      {options ? (
+        <select className="field" value={value} onChange={(event) => onChange(event.target.value)} data-testid={testId} disabled={disabled}>
+          {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      ) : multiline ? (
+        <textarea className="field" rows={3} value={value} onChange={(event) => onChange(event.target.value)} data-testid={testId} disabled={disabled} />
+      ) : (
+        <input className="field" type={type} value={value} onChange={(event) => onChange(event.target.value)} data-testid={testId} disabled={disabled} />
+      )}
+      {hint && <small>{hint}</small>}
+      {children}
+    </label>
+  );
+}
+
+interface RowProps {
+  title: string;
+  help?: ReactNode;
+  children: ReactNode;
+  testId?: string;
+}
+
+export function PanelSection({ title, help, children, testId }: RowProps) {
+  return (
+    <section className="classic-panel-section" data-testid={testId}>
+      <div className="section-heading">
+        <h3>{title}</h3>
+        {help}
+      </div>
+      {children}
+    </section>
+  );
+}

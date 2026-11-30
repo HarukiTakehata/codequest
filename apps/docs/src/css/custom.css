@@ -1,3 +1,5 @@
+@import "katex/dist/katex.min.css";
+
 :root {
   --ifm-color-primary: #4f46e5;
   --ifm-color-primary-dark: #4338ca;
@@ -75,6 +77,13 @@ html {
   max-width: 100%;
   overflow-x: auto;
   font-size: 0.9rem;
+}
+
+.theme-doc-markdown .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
 }
 
 .theme-doc-markdown pre,

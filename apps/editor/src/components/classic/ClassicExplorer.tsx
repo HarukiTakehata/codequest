@@ -1,0 +1,144 @@
+import { useState, type DragEvent } from "react";
+import { File, GripVertical, Music2, Upload } from "lucide-react";
+import { useEditorI18n } from "../../i18n/editorStrings";
+import {
+  addDialogue, addLevel, moveLevel, removeDialogue, removeLevel, reorderDialogue, reorderLevel, type ClassicDocument, type ClassicUi,
+} from "../../classic/model";
+import { addClassicMedia, type ClassicMediaUpload } from "../../classic/media";
+import { ClassicMediaUploadDialog } from "./ClassicMediaUploadDialog";
+
+interface Props {
+  doc: ClassicDocument;
+  ui: ClassicUi;
+  onDoc: (next: ClassicDocument) => void;
+  onUi: (patch: Partial<ClassicUi>) => void;
+}
+
+export function ClassicExplorer({ doc, ui, onDoc, onUi }: Props) {
+  const { tx } = useEditorI18n();
+  const mediaFiles = Object.keys(doc.files).filter((p) => /^(media|sounds)\//.test(p)).sort();
+  const dialogueIds = Object.keys(doc.dialogues);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [dragging, setDragging] = useState<{ kind: "level" | "dialogue"; id: string } | null>(null);
+  const [dragOver, setDragOver] = useState<string | null>(null);
+
+  function startDrag(event: DragEvent<HTMLElement>, kind: "level" | "dialogue", id: string) {
+    setDragging({ kind, id });
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData(`application/x-codequest-classic-${kind}`, id);
+    event.dataTransfer.setData("text/plain", id);
+  }
+
+  function dropOn(event: DragEvent<HTMLElement>, kind: "level" | "dialogue", targetId: string) {
+    event.preventDefault();
+    const sourceId = dragging?.kind === kind ? dragging.id : event.dataTransfer.getData(`application/x-codequest-classic-${kind}`);
+    if (sourceId) onDoc(kind === "level" ? reorderLevel(doc, sourceId, targetId) : reorderDialogue(doc, sourceId, targetId));
+    setDragging(null);
+    setDragOver(null);
+  }
+
+  function storeUploadedMedia(media: ClassicMediaUpload) {
+    onDoc(addClassicMedia(doc, media));
+  }
+
+  return (
+    <div className="classic-explorer">
+      <div className="classic-explorer-section">
+        <div className="classic-explorer-head">
+          <strong>{tx("cx.classic.tab.course")}</strong>
+        </div>
+        <button type="button" className={`classic-explorer-item${ui.tab === "course" ? " is-active" : ""}`}
+          onClick={() => onUi({ tab: "course" })}>
+          {doc.course.title || doc.course.id}
+        </button>
+      </div>
+
+      <div className="classic-explorer-section">
+        <div className="classic-explorer-head">
+          <strong>{tx("cx.classic.tab.levels")}</strong>
+          <button type="button" className="button button-ghost button-small" data-testid="classic-add-level" onClick={() => {
+            const next = addLevel(doc);
+            const id = next.course.levelOrder.at(-1) ?? null;
+            onDoc(next); onUi({ tab: "levels", levelId: id });
+          }}>+</button>
+        </div>
+        {doc.course.levelOrder.map((id) => {
+          const level = doc.levels[id];
+          if (!level) return null;
+          return <div key={id} className={`classic-explorer-row${ui.levelId === id ? " is-active" : ""}${dragging?.id === id ? " is-dragging" : ""}${dragOver === `level:${id}` ? " is-drag-over" : ""}`}
+            onDragOver={(event) => { if (dragging?.kind === "level") { event.preventDefault(); setDragOver(`level:${id}`); } }}
+            onDrop={(event) => dropOn(event, "level", id)}>
+            <span className="classic-drag-handle" draggable role="button" tabIndex={0} aria-label={tx("cx.classic.dragReorder")} data-testid={`classic-drag-level-${id}`}
+              onDragStart={(event) => startDrag(event, "level", id)} onDragEnd={() => { setDragging(null); setDragOver(null); }}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                event.preventDefault();
+                onDoc(moveLevel(doc, id, event.key === "ArrowUp" ? -1 : 1));
+              }}><GripVertical size={13} aria-hidden="true" /></span>
+            <button type="button" className="classic-explorer-item" data-testid={`classic-level-${id}`} onClick={() => onUi({ tab: "levels", levelId: id })}>
+              {level.title || id}
+            </button>
+            <button type="button" className="button button-ghost button-small" aria-label={tx("cx.classic.removeLevel")}
+              onClick={() => { onDoc(removeLevel(doc, id)); if (ui.levelId === id) onUi({ levelId: doc.course.levelOrder.find((x) => x !== id) ?? null }); }}>×</button>
+          </div>;
+        })}
+      </div>
+
+      <div className="classic-explorer-section">
+        <div className="classic-explorer-head">
+          <strong>{tx("cx.classic.tab.dialogues")}</strong>
+          <button type="button" className="button button-ghost button-small" data-testid="classic-add-dialogue" onClick={() => {
+            const next = addDialogue(doc);
+            const id = Object.keys(next.dialogues).at(-1) ?? null;
+            onDoc(next); onUi({ tab: "dialogues", dialogueId: id, nodeId: null });
+          }}>+</button>
+        </div>
+        {dialogueIds.map((id) => {
+          const dialogue = doc.dialogues[id];
+          return <div key={id} className={`classic-explorer-row${ui.dialogueId === id ? " is-active" : ""}${dragging?.id === id ? " is-dragging" : ""}${dragOver === `dialogue:${id}` ? " is-drag-over" : ""}`}
+            onDragOver={(event) => { if (dragging?.kind === "dialogue") { event.preventDefault(); setDragOver(`dialogue:${id}`); } }}
+            onDrop={(event) => dropOn(event, "dialogue", id)}>
+            <span className="classic-drag-handle" draggable role="button" tabIndex={0} aria-label={tx("cx.classic.dragReorder")} data-testid={`classic-drag-dialogue-${id}`}
+              onDragStart={(event) => startDrag(event, "dialogue", id)} onDragEnd={() => { setDragging(null); setDragOver(null); }}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                event.preventDefault();
+                const index = dialogueIds.indexOf(id);
+                const target = dialogueIds[index + (event.key === "ArrowUp" ? -1 : 1)];
+                if (target) onDoc(reorderDialogue(doc, id, target));
+              }}><GripVertical size={13} aria-hidden="true" /></span>
+            <button type="button" className="classic-explorer-item" data-testid={`classic-dialogue-${id}`}
+              onClick={() => onUi({ tab: "dialogues", dialogueId: id, nodeId: dialogue?.startNodeId ?? null })}>
+              {dialogue?.title || id}
+            </button>
+            <button type="button" className="button button-ghost button-small" aria-label={tx("cx.classic.removeDialogue")}
+              onClick={() => { onDoc(removeDialogue(doc, id)); if (ui.dialogueId === id) onUi({ dialogueId: dialogueIds.find((x) => x !== id) ?? null, nodeId: null }); }}>×</button>
+          </div>;
+        })}
+      </div>
+
+      <div className="classic-explorer-section">
+        <div className="classic-explorer-head">
+          <strong>{tx("cx.panel.assets")}</strong>
+          <button type="button" className="button button-ghost button-small" data-testid="classic-media-import"
+            onClick={() => setUploadOpen(true)} title={tx("cx.classic.media.title")}>
+            <Upload size={13} aria-hidden="true" />
+          </button>
+        </div>
+        {mediaFiles.length === 0
+          ? <p className="classic-explorer-empty">{tx("cx.asset.empty")}</p>
+          : <ul className="classic-explorer-files">
+              {mediaFiles.map((path) => {
+                const content = doc.files[path];
+                const image = /\.(?:png|jpe?g|webp|svg|gif)$/i.test(path) && content?.startsWith("data:image/");
+                return <li key={path} className="classic-media-file">
+                  {image ? <img src={content} alt="" loading="lazy" /> : <span className="classic-media-file-icon" aria-hidden="true">{path.startsWith("sounds/") ? <Music2 size={13} /> : <File size={13} />}</span>}
+                  <code>{path}</code>
+                </li>;
+              })}
+            </ul>}
+      </div>
+      {uploadOpen && <ClassicMediaUploadDialog onClose={() => setUploadOpen(false)} onUploaded={storeUploadedMedia} />}
+    </div>
+  );
+}
