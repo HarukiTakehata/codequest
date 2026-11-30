@@ -417,18 +417,18 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
 
               {showDialogueOverride && dialogueOverride && (
                 <section className="classic-dialogue-preview" data-testid="classic-preview-dialogue">
-                  <ClassicDialoguePlayer key={dialogueOverrideKey} courseId={course.id} dialogue={dialogueOverride.dialogue} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={completeDialogueOverride} />
+                  <ClassicDialoguePlayer key={dialogueOverrideKey} courseId={course.id} speakers={detail.speakers} dialogue={dialogueOverride.dialogue} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={completeDialogueOverride} />
                 </section>
               )}
 
               {!showDialogueOverride && (
                 <>
                   {!introDone && detail.dialogues.intro && (
-                    <ClassicDialoguePlayer courseId={course.id} dialogue={detail.dialogues.intro} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={(trace) => { setIntroTrace(trace); setIntroDone(true); }} />
+                    <ClassicDialoguePlayer courseId={course.id} speakers={detail.speakers} dialogue={detail.dialogues.intro} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={(trace) => { setIntroTrace(trace); setIntroDone(true); }} />
                   )}
 
                   {introDone && showOutro && detail.dialogues.outro && (
-                    <ClassicDialoguePlayer courseId={course.id} dialogue={detail.dialogues.outro} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={(trace) => { void completeLevel(trace); }} />
+                    <ClassicDialoguePlayer courseId={course.id} speakers={detail.speakers} dialogue={detail.dialogues.outro} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={(trace) => { void completeLevel(trace); }} />
                   )}
 
                   {introDone && pendingCompletion && !showOutro && (

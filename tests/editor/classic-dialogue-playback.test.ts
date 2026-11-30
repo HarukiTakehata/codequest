@@ -11,7 +11,6 @@ import { evaluateCondition } from "../../src/lib/classic/conditions";
 const dialogue: DialoguePlaybackDialogue = {
   id: "d01",
   startNodeId: "set",
-  speakers: [],
   typewriter: { enabled: true, charsPerSecond: 30, autoAdvanceMs: 0 },
   nodes: [
     { id: "set", type: "set", writes: [{ key: "score", op: "add", value: 2 }], next: "branch" },

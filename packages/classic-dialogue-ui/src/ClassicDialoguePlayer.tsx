@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Music2 } from "lucide-react";
 import { ClassicDialogueFrame } from "./ClassicDialogueFrame";
 import { useClassicDialoguePlayback } from "./useClassicDialoguePlayback";
-import type { DialoguePlaybackDialogue, DialogueTraceEntry } from "./playback";
+import type { DialoguePlaybackDialogue, DialoguePlaybackSpeaker, DialogueTraceEntry } from "./playback";
 
 export interface ClassicDialoguePlayerLabels {
   dialogue: string;
@@ -17,6 +17,8 @@ export interface ClassicDialoguePlayerLabels {
 
 interface Props {
   dialogue: DialoguePlaybackDialogue;
+  /** Project-level speaker registry resolved against node.speakerId. */
+  speakers: DialoguePlaybackSpeaker[];
   variables: Record<string, unknown>;
   isCompleted?: (levelId: string) => boolean;
   onComplete: (trace: DialogueTraceEntry[]) => void;
@@ -30,6 +32,7 @@ interface Props {
 
 export function ClassicDialoguePlayer({
   dialogue,
+  speakers,
   variables,
   isCompleted,
   onComplete,
@@ -42,7 +45,7 @@ export function ClassicDialoguePlayer({
 }: Props) {
   const playback = useClassicDialoguePlayback({ dialogue, initialVariables: variables, isCompleted, onComplete, keyboard });
   const { node, shown, typing, phase, mode, setMode, done, options, transitioning, advance, choose, skip, completePhase } = playback;
-  const speakerInfo = dialogue.speakers.find((speaker) => speaker.id === node?.speakerId);
+  const speakerInfo = speakers.find((speaker) => speaker.id === node?.speakerId);
   const portraits = useMemo(
     () => speakerInfo?.portraitMediaId ? portraitCandidates(speakerInfo.portraitMediaId) : [],
     [portraitCandidates, speakerInfo?.portraitMediaId],

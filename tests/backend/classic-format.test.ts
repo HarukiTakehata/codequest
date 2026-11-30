@@ -22,16 +22,16 @@ describe("classic 课程格式校验", () => {
     expect(result.stats).toMatchObject({ levels: 4, dialogues: 3, challenges: 4, hiddenCases: 13 });
   });
 
-  it("接受可选说话人副标题并拒绝超长副标题", () => {
+  it("接受课程级说话人副标题并拒绝超长副标题", () => {
     const valid = classicDemoPack();
-    editJson(valid, "classic/dialogues/d01_intro.json", (dialogue) => {
-      ((dialogue.speakers as Array<Record<string, unknown>>)[0]!).subtitle = "编程引路人";
+    editJson(valid, "classic/course.json", (course) => {
+      ((course.speakers as Array<Record<string, unknown>>)[0]!).subtitle = "编程引路人";
     });
     expect(validateClassicPack(valid).ok).toBe(true);
 
     const invalid = classicDemoPack();
-    editJson(invalid, "classic/dialogues/d01_intro.json", (dialogue) => {
-      ((dialogue.speakers as Array<Record<string, unknown>>)[0]!).subtitle = "x".repeat(121);
+    editJson(invalid, "classic/course.json", (course) => {
+      ((course.speakers as Array<Record<string, unknown>>)[0]!).subtitle = "x".repeat(121);
     });
     expect(codes(invalid)).toContain("CLASSIC_SCHEMA_INVALID");
   });

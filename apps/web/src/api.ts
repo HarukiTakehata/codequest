@@ -127,7 +127,6 @@ export interface ClassicDialogueNode {
 }
 export interface ClassicDialogue {
   id: string; title: string; startNodeId: string;
-  speakers: Array<{ id: string; name: string; subtitle?: string; portraitMediaId?: string }>;
   backgroundMediaId?: string;
   typewriter: { enabled: boolean; charsPerSecond: number; autoAdvanceMs: number };
   nodes: ClassicDialogueNode[];
@@ -138,6 +137,8 @@ export interface ClassicLevelDetail {
   challenge: { id: string; title: string; description: string; lang: string; mode: string; template: string; templates?: Partial<Record<string, string>>; goals: unknown[]; requireAllGoals: boolean; presetFiles: Record<string, string>; termMode?: string; hint?: string };
   publicJudge: { id: string; cases: Array<{ id: string; name: string; stdin: string; expected: string; mode: string; weight?: number }> };
   dialogues: { intro?: ClassicDialogue; outro?: ClassicDialogue };
+  /** Project-level speaker registry shared by all dialogues of the course. */
+  speakers: Array<{ id: string; name: string; subtitle?: string; portraitMediaId?: string }>;
   /** Exact package paths keyed by media-id; avoids probing missing extensions. */
   media?: Record<string, string[]>;
   variables: Record<string, unknown>;

@@ -15,8 +15,8 @@ export function NodeEditor({ doc, node, onPatch, onRename }: NodeEditorProps) {
   const { tx } = useEditorI18n();
   const targets = [...new Set(Object.values(doc.dialogues).flatMap((item) => item.nodes.map((entry) => entry.id)))]
     .map((value) => ({ value, label: value }));
-  const speakers = [...new Set(Object.values(doc.dialogues).flatMap((item) => item.speakers.map((speaker) => speaker.id)))]
-    .map((value) => ({ value, label: value }));
+  const speakers = doc.course.speakers
+    .map((speaker) => ({ value: speaker.id, label: speaker.id }));
   const speakerField = (
     <Field label={tx("cx.classic.speaker")} value={"speakerId" in node ? node.speakerId ?? "" : ""}
       options={[{ value: "", label: tx("cx.classic.none") }, ...speakers]}

@@ -6,7 +6,6 @@ const dialogue: ClassicDialogue = {
   id: "d1",
   title: "引导",
   startNodeId: "n1",
-  speakers: [],
   typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 },
   nodes: [
     { id: "n1", type: "line", text: "先选择关卡", guide: { target: "levels", title: "选择关卡" }, next: "n2" },

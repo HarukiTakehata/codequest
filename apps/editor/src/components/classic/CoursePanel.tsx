@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useEditorI18n } from "../../i18n/editorStrings";
 import {
-  addChapter, parsePrimitive, removeChapter, setVariables, updateChapter, updateCourse,
-  CLASSIC_LANGS, type ClassicDocument,
+  addChapter, addSpeaker, parsePrimitive, removeChapter, removeSpeaker, setVariables,
+  updateChapter, updateCourse, updateSpeaker, CLASSIC_LANGS, type ClassicDocument,
 } from "../../classic/model";
 import { SectionHelp } from "../SectionHelp";
 import { Field, PanelSection } from "./Fields";
@@ -39,6 +39,18 @@ export function CoursePanel({ doc, onChange }: CoursePanelProps) {
             })} /> {lang}
           </label>)}
         </fieldset>
+      </PanelSection>
+
+      <PanelSection title={tx("cx.classic.speakers")} help={<SectionHelp anchor="classic" section={tx("cx.classic.speakers")} />} testId="classic-speakers">
+        {course.speakers.map((speaker) => <div key={speaker.id} className="classic-list-row">
+          <Field label={tx("cx.classic.speakerId")} value={speaker.id} testId={`classic-speaker-id-${speaker.id}`} onChange={(id) => onChange(updateSpeaker(doc, speaker.id, { id }))} />
+          <Field label={tx("cx.classic.speakerName")} value={speaker.name} onChange={(name) => onChange(updateSpeaker(doc, speaker.id, { name }))} />
+          <Field label={tx("cx.classic.speakerSubtitle")} value={speaker.subtitle ?? ""} testId={`classic-speaker-subtitle-${speaker.id}`} onChange={(subtitle) => onChange(updateSpeaker(doc, speaker.id, { subtitle }))} />
+          <Field label={tx("cx.classic.speakerPortrait")} value={speaker.portraitMediaId ?? ""} testId={`classic-speaker-portrait-${speaker.id}`} onChange={(portraitMediaId) => onChange(updateSpeaker(doc, speaker.id, { portraitMediaId }))} />
+          <button type="button" className="button button-ghost button-small" aria-label={tx("cx.classic.removeSpeaker")}
+            onClick={() => onChange(removeSpeaker(doc, speaker.id))}>×</button>
+        </div>)}
+        <button type="button" className="button button-outline button-small" data-testid="classic-add-speaker" onClick={() => onChange(addSpeaker(doc))}>{tx("cx.classic.addSpeaker")}</button>
       </PanelSection>
 
       <PanelSection title={tx("cx.classic.chapters")} help={<SectionHelp anchor="classic" section={tx("cx.classic.chapters")} />}>

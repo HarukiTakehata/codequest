@@ -3,7 +3,6 @@
   "id": "d04_finale",
   "title": "课程通关",
   "startNodeId": "b1",
-  "speakers": [{ "id": "mentor", "name": "导师" }],
   "typewriter": { "enabled": true, "charsPerSecond": 30, "autoAdvanceMs": 0 },
   "nodes": [
     {

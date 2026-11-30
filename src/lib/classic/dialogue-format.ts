@@ -4,13 +4,6 @@ import {
   classicConditionsSchema, classicConditionSchema, classicVariableWritesSchema,
 } from "./conditions.ts";
 
-export const classicSpeakerSchema = z.object({
-  id: classicIdSchema,
-  name: z.string().min(1).max(120),
-  subtitle: z.string().max(120).optional(),
-  portraitMediaId: classicMediaIdSchema.optional(),
-}).strict();
-
 export const classicTypewriterSchema = z.object({
   enabled: z.boolean(),
   charsPerSecond: z.number().int().min(5).max(120),
@@ -60,7 +53,6 @@ export const classicDialogueSchema = z.object({
   id: classicIdSchema,
   title: z.string().min(1).max(120),
   startNodeId: classicIdSchema,
-  speakers: z.array(classicSpeakerSchema).max(32),
   backgroundMediaId: classicMediaIdSchema.optional(),
   typewriter: classicTypewriterSchema,
   nodes: z.array(classicDialogueNodeSchema).min(1).max(200),
@@ -72,7 +64,6 @@ export const classicDialogueTraceStepSchema = z.object({
 }).strict();
 export const classicDialogueTraceSchema = z.array(classicDialogueTraceStepSchema).max(200);
 
-export type ClassicSpeaker = z.infer<typeof classicSpeakerSchema>;
 export type ClassicTypewriter = z.infer<typeof classicTypewriterSchema>;
 export type ClassicGuideTarget = z.infer<typeof classicGuideTargetSchema>;
 export type ClassicGuideStep = z.infer<typeof classicGuideStepSchema>;

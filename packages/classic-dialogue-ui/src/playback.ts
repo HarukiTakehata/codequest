@@ -38,7 +38,6 @@ export interface DialoguePlaybackDialogue {
   id?: string;
   title?: string;
   startNodeId: string;
-  speakers: DialoguePlaybackSpeaker[];
   typewriter: { enabled: boolean; charsPerSecond: number; autoAdvanceMs: number };
   nodes: DialoguePlaybackNode[];
 }

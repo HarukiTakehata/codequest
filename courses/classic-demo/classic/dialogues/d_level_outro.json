@@ -3,7 +3,6 @@
   "id": "d_level_outro",
   "title": "关卡完成",
   "startNodeId": "b1",
-  "speakers": [{ "id": "mentor", "name": "导师" }],
   "typewriter": { "enabled": true, "charsPerSecond": 30, "autoAdvanceMs": 0 },
   "nodes": [
     {

@@ -29,7 +29,7 @@ export function DialoguePanel({ doc, selectedId, onSelect, onChange }: DialogueP
   const selectedNode = dialogue?.nodes.find((node) => node.id === nodeId) ?? dialogue?.nodes[0];
   const issues: ClassicValidationIssue[] = [];
   if (dialogue) validateClassicDialogue(dialogue, `classic/dialogues/${dialogue.id}.json`, doc.course.variables,
-    new Set(doc.course.levelOrder), new Set(), issues);
+    new Set(doc.course.levelOrder), new Set(doc.course.speakers.map((speaker) => speaker.id)), new Set(), issues);
 
   return (
     <div className="classic-panel-stack">
@@ -61,32 +61,6 @@ export function DialoguePanel({ doc, selectedId, onSelect, onChange }: DialogueP
         <Field label={tx("cx.classic.startNode")} value={dialogue.startNodeId} testId="classic-dialogue-start"
           options={dialogue.nodes.map((node) => ({ value: node.id, label: node.id }))}
           onChange={(startNodeId) => onChange(updateDialogue(doc, dialogue.id, { startNodeId }))} />
-        <fieldset className="classic-speakers">
-          <legend>{tx("cx.classic.speakers")}</legend>
-          {dialogue.speakers.map((speaker) => <div key={speaker.id} className="classic-list-row">
-            <Field label={tx("cx.classic.speakerId")} value={speaker.id} onChange={(id) => onChange(updateDialogue(doc, dialogue.id, {
-              speakers: dialogue.speakers.map((item) => item.id === speaker.id ? { ...item, id } : item),
-              nodes: dialogue.nodes.map((node) => "speakerId" in node && node.speakerId === speaker.id ? { ...node, speakerId: id || undefined } : node),
-            }))} />
-            <Field label={tx("cx.classic.speakerName")} value={speaker.name} onChange={(name) => onChange(updateDialogue(doc, dialogue.id, {
-              speakers: dialogue.speakers.map((item) => item.id === speaker.id ? { ...item, name } : item),
-            }))} />
-            <Field label={tx("cx.classic.speakerSubtitle")} value={speaker.subtitle ?? ""} testId={`classic-speaker-subtitle-${speaker.id}`} onChange={(subtitle) => onChange(updateDialogue(doc, dialogue.id, {
-              speakers: dialogue.speakers.map((item) => item.id === speaker.id ? { ...item, subtitle: subtitle.trim() || undefined } : item),
-            }))} />
-            <Field label={tx("cx.classic.speakerPortrait")} value={speaker.portraitMediaId ?? ""} onChange={(portraitMediaId) => onChange(updateDialogue(doc, dialogue.id, {
-              speakers: dialogue.speakers.map((item) => item.id === speaker.id ? { ...item, portraitMediaId: portraitMediaId.trim() || undefined } : item),
-            }))} />
-            <button type="button" className="button button-ghost button-small" aria-label={tx("cx.classic.removeSpeaker")}
-              onClick={() => onChange(updateDialogue(doc, dialogue.id, {
-                speakers: dialogue.speakers.filter((item) => item.id !== speaker.id),
-                nodes: dialogue.nodes.map((node) => "speakerId" in node && node.speakerId === speaker.id ? { ...node, speakerId: undefined } : node),
-              }))}>×</button>
-          </div>)}
-          <button type="button" className="button button-outline button-small" onClick={() => onChange(updateDialogue(doc, dialogue.id, {
-            speakers: [...dialogue.speakers, { id: `speaker${dialogue.speakers.length + 1}`, name: `Speaker ${dialogue.speakers.length + 1}` }],
-          }))}>{tx("cx.classic.addSpeaker")}</button>
-        </fieldset>
         <div className="classic-list-row">
           <label><input type="checkbox" checked={dialogue.typewriter.enabled} onChange={(event) => onChange(updateDialogue(doc, dialogue.id, {
             typewriter: { ...dialogue.typewriter, enabled: event.target.checked },

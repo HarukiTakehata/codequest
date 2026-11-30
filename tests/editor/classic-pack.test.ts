@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDialogue, addLevel, createStarterClassic, updateLevel } from "../../apps/editor/src/classic/model";
+import { addDialogue, addLevel, createStarterClassic, updateLevel, updateSpeaker } from "../../apps/editor/src/classic/model";
 import { CLASSIC_MANIFEST_SCHEMA, parseClassicImport, serializeClassic } from "../../apps/editor/src/classic/serialize";
 import { validateClassicDocument } from "../../apps/editor/src/classic/validate";
 import { validateClassicPack } from "../../src/lib/classic/validate";
@@ -8,16 +8,7 @@ describe("classic pack import/export", () => {
   it("round-trips a course with one level and one dialogue", () => {
     let doc = addDialogue(addLevel(createStarterClassic()));
     const dialogueId = Object.keys(doc.dialogues)[0]!;
-    doc = {
-      ...doc,
-      dialogues: {
-        ...doc.dialogues,
-        [dialogueId]: {
-          ...doc.dialogues[dialogueId]!,
-          speakers: doc.dialogues[dialogueId]!.speakers.map((speaker) => ({ ...speaker, subtitle: "编程引路人" })),
-        },
-      },
-    };
+    doc = updateSpeaker(doc, "mentor", { subtitle: "编程引路人" });
     doc = updateLevel(doc, "l01", { dialogue: { introDialogueId: dialogueId } });
     const files = serializeClassic(doc);
     for (const path of [

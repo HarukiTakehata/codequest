@@ -8,15 +8,10 @@ export function validateClassicDialogue(
   path: string,
   variables: ClassicVariables,
   levelIds: Set<string>,
+  speakerIds: Set<string>,
   mediaRefs: Set<string>,
   issues: ClassicValidationIssue[],
 ): void {
-  const speakers = new Set<string>();
-  for (const speaker of dialogue.speakers) {
-    if (speakers.has(speaker.id)) issues.push(classicIssue("CLASSIC_DIALOGUE_GRAPH_INVALID", path, `说话人 id 重复: ${speaker.id}`, "$.speakers"));
-    speakers.add(speaker.id);
-    if (speaker.portraitMediaId) mediaRefs.add(speaker.portraitMediaId);
-  }
   if (dialogue.backgroundMediaId) mediaRefs.add(dialogue.backgroundMediaId);
   const nodes = new Map<string, ClassicDialogueNode>();
   for (const node of dialogue.nodes) {
@@ -33,7 +28,7 @@ export function validateClassicDialogue(
   };
   for (const [index, node] of dialogue.nodes.entries()) {
     const base = `$.nodes[${index}]`;
-    if ("speakerId" in node && node.speakerId && !speakers.has(node.speakerId)) {
+    if ("speakerId" in node && node.speakerId && !speakerIds.has(node.speakerId)) {
       issues.push(classicIssue("CLASSIC_DIALOGUE_GRAPH_INVALID", path, `说话人不存在: ${node.speakerId}`, `${base}.speakerId`));
     }
     if (node.type === "line") {

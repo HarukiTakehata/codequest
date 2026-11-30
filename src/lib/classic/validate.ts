@@ -95,9 +95,21 @@ export function validateClassicPack(files: Record<string, string>): ClassicValid
   }
   validateOrderAndChapters(course, levelById, issues);
   validateClassicLevels(course, levels, new Set(dialogueById.keys()), reuse, issues);
+  const speakerIds = new Set<string>();
+  for (const speaker of course.speakers) {
+    if (speakerIds.has(speaker.id)) {
+      issues.push(classicIssue("CLASSIC_DIALOGUE_GRAPH_INVALID", "classic/course.json", `说话人 id 重复: ${speaker.id}`, "$.speakers"));
+    }
+    speakerIds.add(speaker.id);
+  }
+  for (const speaker of course.speakers) {
+    if (speaker.portraitMediaId && !reuse.mediaIds.has(speaker.portraitMediaId)) {
+      issues.push(classicIssue("E_MEDIA_NOT_FOUND", "classic/course.json", `说话人头像媒体不存在: ${speaker.portraitMediaId}`, "$.speakers"));
+    }
+  }
   const mediaRefs = new Set<string>();
   for (const dialogue of dialogues) {
-    validateClassicDialogue(dialogue, `classic/dialogues/${dialogue.id}.json`, course.variables, new Set(course.levelOrder), mediaRefs, issues);
+    validateClassicDialogue(dialogue, `classic/dialogues/${dialogue.id}.json`, course.variables, new Set(course.levelOrder), speakerIds, mediaRefs, issues);
   }
   for (const mediaId of mediaRefs) {
     if (!reuse.mediaIds.has(mediaId)) issues.push(classicIssue("E_MEDIA_NOT_FOUND", "classic/dialogues", `对话媒体不存在: ${mediaId}`, "$.mediaId"));

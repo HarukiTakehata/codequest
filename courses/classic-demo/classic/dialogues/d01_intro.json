@@ -3,7 +3,6 @@
   "id": "d01_intro",
   "title": "第一关开场",
   "startNodeId": "n1",
-  "speakers": [{ "id": "mentor", "name": "导师" }],
   "typewriter": { "enabled": true, "charsPerSecond": 30, "autoAdvanceMs": 0 },
   "nodes": [
     { "id": "n1", "type": "line", "speakerId": "mentor", "text": "程序也可以和人说话。先从一行输出开始。", "next": "n2" },

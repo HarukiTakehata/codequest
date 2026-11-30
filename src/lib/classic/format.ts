@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { ChallengeJson, JudgeJson } from "../course-format.ts";
 import type { ClassicDialogueJson } from "./dialogue-format.ts";
 import {
-  classicDateTimeSchema, classicIdSchema, classicLangSchema, classicSemverSchema,
-  classicSlugSchema, classicVariablesSchema, uniqueItems,
+  classicDateTimeSchema, classicIdSchema, classicLangSchema, classicMediaIdSchema,
+  classicSemverSchema, classicSlugSchema, classicVariablesSchema, uniqueItems,
 } from "./common.ts";
 import {
   classicConditionsSchema, classicVariableWritesSchema,
@@ -19,6 +19,13 @@ export const classicChapterSchema = z.object({
   summary: z.string().max(500).optional(),
 }).strict();
 
+export const classicSpeakerSchema = z.object({
+  id: classicIdSchema,
+  name: z.string().min(1).max(120),
+  subtitle: z.string().max(120).optional(),
+  portraitMediaId: classicMediaIdSchema.optional(),
+}).strict();
+
 export const classicCourseSchema = z.object({
   schemaVersion: z.literal(1),
   courseKind: z.literal("classic"),
@@ -29,6 +36,8 @@ export const classicCourseSchema = z.object({
   langs: z.array(classicLangSchema).min(1).max(5).refine(uniqueItems, "课程语言不得重复"),
   difficulty: z.enum(["beginner", "intermediate", "advanced"]),
   version: classicSemverSchema,
+  /** Project-level speaker registry shared by every dialogue in the pack. */
+  speakers: z.array(classicSpeakerSchema).max(32),
   chapters: z.array(classicChapterSchema).min(1).max(50),
   levelOrder: z.array(classicIdSchema).min(1).max(200).refine(uniqueItems, "levelOrder 不得重复"),
   variables: classicVariablesSchema,
@@ -79,6 +88,7 @@ export interface ClassicCoursePack {
 }
 
 export type ClassicChapter = z.infer<typeof classicChapterSchema>;
+export type ClassicSpeaker = z.infer<typeof classicSpeakerSchema>;
 export type ClassicCourseJson = z.infer<typeof classicCourseSchema>;
 export type ClassicChallengeRef = z.infer<typeof classicChallengeRefSchema>;
 export type ClassicUnlock = z.infer<typeof classicUnlockSchema>;

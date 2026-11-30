@@ -1,7 +1,7 @@
 /** Pure model for classic (non-RPGJS) courses. No DOM/React APIs. */
 import type {
   ClassicCondition, ClassicCourseJson, ClassicDialogueJson, ClassicDialogueNode,
-  ClassicLang, ClassicLevelJson, ClassicPrimitive, ClassicVariableWrite,
+  ClassicLang, ClassicLevelJson, ClassicPrimitive, ClassicSpeaker, ClassicVariableWrite,
 } from "../../../../src/lib/classic/format";
 
 export type ClassicTab = "course" | "levels" | "dialogues" | "issues";
@@ -65,6 +65,7 @@ export function createStarterClassic(): ClassicDocument {
     schemaVersion: 1, courseKind: "classic", id: "classic-course", slug: "classic-course",
     title: "经典按关课程", summary: "从第一行代码开始的按关挑战。",
     langs: ["javascript"], difficulty: "beginner", version: "1.0.0",
+    speakers: [{ id: "mentor", name: "导师" }],
     chapters: [{ id: "ch_main", title: "第一章节" }], levelOrder: [], variables: {},
     createdAt: time, updatedAt: time,
   };
@@ -109,6 +110,53 @@ export function removeChapter(doc: ClassicDocument, id: string): ClassicDocument
 
 export function setVariables(doc: ClassicDocument, variables: ClassicCourseJson["variables"]): ClassicDocument {
   return touch(doc, { variables });
+}
+
+function rewireSpeakerId(nodes: ClassicDialogueNode[], from: string, to: string): ClassicDialogueNode[] {
+  return nodes.map((node) => "speakerId" in node && node.speakerId === from ? { ...node, speakerId: to || undefined } : node);
+}
+
+/** Adds a project-level speaker shared by every dialogue. */
+export function addSpeaker(doc: ClassicDocument): ClassicDocument {
+  const id = nextId("speaker", doc.course.speakers.map((speaker) => speaker.id));
+  return touch(doc, { speakers: [...doc.course.speakers, { id, name: `Speaker ${doc.course.speakers.length + 1}` }] });
+}
+
+/** Updates a project-level speaker; renaming an id rewires every dialogue node that references it. */
+export function updateSpeaker(doc: ClassicDocument, id: string, patch: { id?: string; name?: string; subtitle?: string; portraitMediaId?: string }): ClassicDocument {
+  const speaker = doc.course.speakers.find((item) => item.id === id);
+  if (!speaker) return doc;
+  const nextSpeakerId = patch.id && patch.id !== id && !doc.course.speakers.some((item) => item.id === patch.id) ? patch.id : id;
+  const renamed = nextSpeakerId !== id;
+  const next: ClassicSpeaker = {
+    id: nextSpeakerId,
+    name: patch.name?.trim() || speaker.name,
+    subtitle: patch.subtitle !== undefined ? (patch.subtitle.trim() || undefined) : speaker.subtitle,
+    portraitMediaId: patch.portraitMediaId !== undefined ? (patch.portraitMediaId.trim() || undefined) : speaker.portraitMediaId,
+  };
+  const dialogues = renamed
+    ? Object.fromEntries(Object.entries(doc.dialogues).map(([dialogueId, dialogue]) => [
+      dialogueId, { ...dialogue, nodes: rewireSpeakerId(dialogue.nodes, id, nextSpeakerId) },
+    ]))
+    : doc.dialogues;
+  return {
+    ...doc,
+    course: {
+      ...doc.course,
+      speakers: doc.course.speakers.map((item) => item.id === id ? next : item),
+      updatedAt: nowIso(),
+    },
+    dialogues,
+  };
+}
+
+/** Removes a project-level speaker and clears speakerId on every referencing node. */
+export function removeSpeaker(doc: ClassicDocument, id: string): ClassicDocument {
+  if (!doc.course.speakers.some((speaker) => speaker.id === id)) return doc;
+  const dialogues = Object.fromEntries(Object.entries(doc.dialogues).map(([dialogueId, dialogue]) => [
+    dialogueId, { ...dialogue, nodes: rewireSpeakerId(dialogue.nodes, id, "") },
+  ]));
+  return touch({ ...doc, dialogues }, { speakers: doc.course.speakers.filter((speaker) => speaker.id !== id) });
 }
 
 export function referencedIds(doc: ClassicDocument): { challenges: string[]; judges: string[] } {
@@ -185,10 +233,9 @@ export function addDialogue(doc: ClassicDocument): ClassicDocument {
   const id = nextId("d", Object.keys(doc.dialogues));
   const dialogue: ClassicDialogueJson = {
     schemaVersion: 1, id, title: `新对话 ${id}`, startNodeId: "n1",
-    speakers: [{ id: "mentor", name: "导师" }],
     typewriter: { enabled: true, charsPerSecond: 30, autoAdvanceMs: 0 },
     nodes: [
-      { id: "n1", type: "line", speakerId: "mentor", text: "欢迎来到这一关。", next: "n2" },
+      { id: "n1", type: "line", speakerId: doc.course.speakers[0]?.id, text: "欢迎来到这一关。", next: "n2" },
       { id: "n2", type: "end" },
     ],
   };
@@ -260,8 +307,8 @@ export function defaultWrite(doc: ClassicDocument): ClassicVariableWrite {
   return { key, op: "set", value: doc.course.variables[key] ?? true };
 }
 
-function makeNode(doc: ClassicDocument, dialogue: ClassicDialogueJson, type: ClassicDialogueNode["type"], id: string, target: string): ClassicDialogueNode {
-  const speakerId = dialogue.speakers[0]?.id;
+function makeNode(doc: ClassicDocument, type: ClassicDialogueNode["type"], id: string, target: string): ClassicDialogueNode {
+  const speakerId = doc.course.speakers[0]?.id;
   if (type === "line") return { id, type, speakerId, text: "新的台词。", next: target };
   if (type === "choice") {
     return { id, type, speakerId, prompt: "请选择：", options: [{ id: "opt1", text: "选项一", next: target }] };
@@ -278,7 +325,7 @@ export function addNode(doc: ClassicDocument, dialogueId: string, type: ClassicD
   const anchor = [...dialogue.nodes].reverse().find((node) => node.type !== "end");
   const oldTarget = anchor ? outgoingTargets(anchor)[0] ?? end?.id ?? "" : dialogue.startNodeId;
   const id = nextId("n", dialogue.nodes.map((node) => node.id));
-  const node = makeNode(doc, dialogue, type, id, oldTarget);
+  const node = makeNode(doc, type, id, oldTarget);
   const nodes = dialogue.nodes.map((item) => anchor ? retarget(item, oldTarget, id) : item);
   const endIndex = nodes.findIndex((item) => item.type === "end");
   if (endIndex >= 0) nodes.splice(endIndex, 0, node);

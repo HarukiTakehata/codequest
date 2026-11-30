@@ -12,6 +12,7 @@
     { "id": "ch_basics", "title": "基础语法", "summary": "输出、输入、条件与循环" }
   ],
   "levelOrder": ["l01_hello", "l02_sum", "l03_max", "l04_fizzbuzz"],
+  "speakers": [{ "id": "mentor", "name": "导师" }],
   "variables": {
     "greeted": false,
     "canCount": false,

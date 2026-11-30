@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   addDialogue, addLevel, createStarterClassic, moveLevel, patchNode, referencedIds,
-  removeDialogue, removeLevel, removeNode, renameNode, updateDialogue, updateLevel,
+  removeDialogue, removeLevel, removeNode, removeSpeaker, renameNode, updateDialogue, updateLevel,
+  updateSpeaker,
 } from "../../apps/editor/src/classic/model";
 import { validateClassicDocument } from "../../apps/editor/src/classic/validate";
 
@@ -44,11 +45,18 @@ describe("classic level editor model", () => {
     expect(validateClassicDocument(doc)).toEqual([]);
   });
 
-  it("supports speaker portrait and choice options in dialogue nodes", () => {
+  it("supports project-level speaker portraits and choice options in dialogue nodes", () => {
     let doc = addDialogue(withLevel());
     const id = Object.keys(doc.dialogues)[0]!;
     doc = {
       ...doc,
+      course: {
+        ...doc.course,
+        speakers: [
+          { id: "mentor", name: "导师", portraitMediaId: "mentor" },
+          { id: "hero", name: "主角" },
+        ],
+      },
       files: {
         ...doc.files,
         "media/mentor.png": "fake-png",
@@ -62,10 +70,6 @@ describe("classic level editor model", () => {
         ...doc.dialogues,
         [id]: {
           ...doc.dialogues[id]!,
-          speakers: [
-            { id: "mentor", name: "导师", portraitMediaId: "mentor" },
-            { id: "hero", name: "主角" },
-          ],
           nodes: [
             { id: "n1", type: "line", speakerId: "mentor", text: "欢迎。", next: "n2" },
             {
@@ -81,21 +85,26 @@ describe("classic level editor model", () => {
       },
     };
     expect(validateClassicDocument(doc)).toEqual([]);
-    expect(doc.dialogues[id]?.speakers[0]?.portraitMediaId).toBe("mentor");
+    expect(doc.course.speakers[0]?.portraitMediaId).toBe("mentor");
     const choice = doc.dialogues[id]?.nodes.find((node) => node.type === "choice");
     expect(choice && choice.type === "choice" ? choice.options.map((o) => o.id) : []).toEqual(["yes", "no"]);
   });
 
-  it("clears node speakerId when a speaker is removed", () => {
-    let doc = addDialogue(withLevel());
-    const id = Object.keys(doc.dialogues)[0]!;
-    const dialogue = doc.dialogues[id]!;
-    doc = updateDialogue(doc, id, {
-      speakers: dialogue.speakers.filter((s) => s.id !== "mentor"),
-      nodes: dialogue.nodes.map((node) => "speakerId" in node && node.speakerId === "mentor" ? { ...node, speakerId: undefined } : node),
-    });
-    const issues = validateClassicDocument(doc);
-    expect(issues.some((issue) => issue.message.includes("说话人不存在"))).toBe(false);
+  it("renames a project-level speaker across every dialogue and clears speakerId on removal", () => {
+    let doc = addDialogue(addDialogue(withLevel()));
+    const [first, second] = Object.keys(doc.dialogues);
+    doc = updateSpeaker(doc, "mentor", { id: "guide", name: "引路人" });
+    for (const dialogueId of [first, second]) {
+      expect(doc.dialogues[dialogueId!]?.nodes.some((node) => "speakerId" in node && node.speakerId === "guide")).toBe(true);
+      expect(doc.dialogues[dialogueId!]?.nodes.some((node) => "speakerId" in node && node.speakerId === "mentor")).toBe(false);
+    }
+    expect(validateClassicDocument(doc)).toEqual([]);
+    doc = removeSpeaker(doc, "guide");
+    for (const dialogueId of [first, second]) {
+      expect(doc.dialogues[dialogueId!]?.nodes.some((node) => "speakerId" in node && node.speakerId)).toBe(false);
+    }
+    expect(doc.course.speakers).toEqual([]);
+    expect(validateClassicDocument(doc)).toEqual([]);
   });
 });
 

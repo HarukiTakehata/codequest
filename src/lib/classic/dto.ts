@@ -83,6 +83,7 @@ export function classicLevelDetail(
       intro: level.dialogue.introDialogueId ? pack.dialogues[level.dialogue.introDialogueId] : undefined,
       outro: level.dialogue.outroDialogueId ? pack.dialogues[level.dialogue.outroDialogueId] : undefined,
     },
+    speakers: pack.course.speakers,
     media: pack.mediaPaths,
     variables: progress.variables,
   };

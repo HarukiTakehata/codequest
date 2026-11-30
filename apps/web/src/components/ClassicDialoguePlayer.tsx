@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { ClassicDialoguePlayer as SharedClassicDialoguePlayer, type DialogueTraceEntry } from "@codequest/classic-dialogue-ui";
 import "@codequest/classic-dialogue-ui/styles.css";
-import type { ClassicDialogue } from "../api";
+import type { ClassicDialogue, ClassicLevelDetail } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { AUDIO_EXTS, IMAGE_EXTS, resolveClassicMediaCandidates } from "../classic-media";
 
@@ -9,6 +9,7 @@ export type { DialogueTraceEntry };
 
 interface Props {
   dialogue: ClassicDialogue;
+  speakers: ClassicLevelDetail["speakers"];
   variables: Record<string, unknown>;
   courseId: string;
   media?: Record<string, string[]>;
@@ -18,7 +19,7 @@ interface Props {
   onComplete: (trace: DialogueTraceEntry[]) => void;
 }
 
-export function ClassicDialoguePlayer({ dialogue, variables, courseId, media, mediaUrls, isCompleted, onComplete }: Props) {
+export function ClassicDialoguePlayer({ dialogue, speakers, variables, courseId, media, mediaUrls, isCompleted, onComplete }: Props) {
   const { t } = useI18n();
   const resolvePortraits = useCallback(
     (mediaId: string) => mediaUrls?.images[mediaId]
@@ -34,6 +35,7 @@ export function ClassicDialoguePlayer({ dialogue, variables, courseId, media, me
   return (
     <SharedClassicDialoguePlayer
       dialogue={dialogue}
+      speakers={speakers}
       variables={variables}
       isCompleted={isCompleted}
       onComplete={onComplete}

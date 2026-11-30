@@ -198,6 +198,7 @@ export function parseClassicPreviewPack(files: Record<string, string>): ClassicP
         cases: publicCases,
       },
       dialogues: { intro, outro },
+      speakers: course.speakers,
       variables: course.variables,
     };
   }
