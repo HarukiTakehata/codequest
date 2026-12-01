@@ -6,17 +6,16 @@ import {
 } from "./format.ts";
 import { validateClassicDialogue } from "./validate-dialogue.ts";
 import { validateClassicLevels } from "./validate-levels.ts";
-import { validateClassicReuse, type ClassicJudgeEntry } from "./validate-reuse.ts";
+import { validateClassicReuse } from "./validate-reuse.ts";
 import {
   classicIssue, classicZodIssues, parseClassicJson, type ClassicValidationIssue,
 } from "./validation-helpers.ts";
 
-const ALLOWED_PATH = /^(?:classic\/(?:course\.json|levels\/[^/]+\.json|dialogues\/[^/]+\.json)|challenges\/[^/]+\.json|judges\/[^/]+\.json|licenses\/[^/]+\.json|sealed\/judges\/[^/]+\.json|media\/.+|sounds\/.+|artifact\.json)$/;
+const ALLOWED_PATH = /^(?:classic\/(?:course\.json|levels\/[^/]+\.json|dialogues\/[^/]+\.json)|challenges\/[^/]+\.json|licenses\/[^/]+\.json|media\/.+|sounds\/.+|artifact\.json)$/;
 const encoder = new TextEncoder();
 
 export interface ValidatedClassicPack extends ClassicCoursePack {
   licenses: LicenseEntry[];
-  judgeById: Map<string, ClassicJudgeEntry>;
   mediaPaths: Record<string, string[]>;
   hiddenCaseCount: number;
   nodeCount: number;
@@ -114,7 +113,8 @@ export function validateClassicPack(files: Record<string, string>): ClassicValid
   for (const mediaId of mediaRefs) {
     if (!reuse.mediaIds.has(mediaId)) issues.push(classicIssue("E_MEDIA_NOT_FOUND", "classic/dialogues", `对话媒体不存在: ${mediaId}`, "$.mediaId"));
   }
-  const hiddenCaseCount = [...reuse.judgeById.values()].filter((entry) => entry.sealed).reduce((sum, entry) => sum + entry.judge.cases.length, 0);
+  const hiddenCaseCount = reuse.challenges.reduce((sum, challenge) =>
+    sum + challenge.testCases.filter((test) => test.visibility !== "public").length, 0);
   const nodeCount = dialogues.reduce((sum, dialogue) => sum + dialogue.nodes.length, 0);
   const stats = { files: paths.length, levels: levels.length, dialogues: dialogues.length, nodes: nodeCount, challenges: reuse.challenges.length, hiddenCases: hiddenCaseCount };
   if (issues.length) return { ok: false, issues, stats };
@@ -122,8 +122,7 @@ export function validateClassicPack(files: Record<string, string>): ClassicValid
     ok: true, issues, stats,
     pack: {
       course, levels: Object.fromEntries(levelById), dialogues: Object.fromEntries(dialogueById),
-      challenges: reuse.challenges, judges: reuse.judges, licenses: reuse.licenses,
-      judgeById: reuse.judgeById,
+      challenges: reuse.challenges, licenses: reuse.licenses,
       mediaPaths: Object.fromEntries([...reuse.mediaPaths].map(([id, paths]) => [id, [...paths]])),
       hiddenCaseCount, nodeCount,
     },

@@ -32,20 +32,30 @@ export const classicCompletionRequestSchema = z.object({
   outroTrace: classicDialogueTraceSchema.optional(),
 }).strict();
 
+/** Starts a narrative-only level; there is no attempt because the level has no challenge. */
+export const classicNarrativeRequestSchema = z.object({
+  completionId: z.uuid(),
+  baseRevision: z.number().int().nonnegative(),
+  introTrace: classicDialogueTraceSchema,
+}).strict();
+
 export const classicFailureReasonSchema = z.enum(["ok", "output", "stderr", "timeout", "missing"]);
 export const classicDiffLineSchema = z.object({
   line: z.number().int().positive(), expected: z.string(), actual: z.string(),
 }).strict();
 
-export interface ClassicSealedCaseVerdict {
+export interface ClassicMinimalCaseVerdict {
   caseId: string;
-  visibility: "sealed";
+  visibility: "title" | "hidden";
   passed: boolean;
   reason: z.infer<typeof classicFailureReasonSchema>;
 }
 
-export interface ClassicPublicCaseVerdict extends Omit<ClassicSealedCaseVerdict, "visibility"> {
+export interface ClassicPublicCaseVerdict {
+  caseId: string;
   visibility: "public";
+  passed: boolean;
+  reason: z.infer<typeof classicFailureReasonSchema>;
   actual?: string;
   stderr?: string;
   exitCode?: number;
@@ -53,11 +63,12 @@ export interface ClassicPublicCaseVerdict extends Omit<ClassicSealedCaseVerdict,
   diff?: z.infer<typeof classicDiffLineSchema>[];
 }
 
-export type ClassicCaseVerdict = ClassicPublicCaseVerdict | ClassicSealedCaseVerdict;
+export type ClassicCaseVerdict = ClassicPublicCaseVerdict | ClassicMinimalCaseVerdict;
 export type ClassicFailureReason = z.infer<typeof classicFailureReasonSchema>;
 export type ClassicAttemptRequest = z.infer<typeof classicAttemptRequestSchema>;
 export type ClassicAttemptRun = z.infer<typeof classicAttemptRunSchema>;
 export type ClassicCompletionRequest = z.infer<typeof classicCompletionRequestSchema>;
+export type ClassicNarrativeRequest = z.infer<typeof classicNarrativeRequestSchema>;
 
 export interface ClassicAttemptVerdict {
   attemptId: string;

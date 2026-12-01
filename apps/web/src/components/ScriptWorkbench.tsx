@@ -219,12 +219,17 @@ export function ScriptWorkbench({
     }
   };
 
-  const goals: GoalStatus[] = model?.goals ?? evaluateGoals(challenge.goals, {
-    source: code,
-    lastRun,
-    files: {},
-    testResults: [],
-  });
+  const [liveGoals, setLiveGoals] = useState<GoalStatus[]>(() => evaluateGoals(challenge.goals, {
+    source: code, lastRun: null, files: {}, testResults: [],
+  }));
+  useEffect(() => {
+    if (model?.goals) { setLiveGoals(model.goals); return; }
+    const timer = setTimeout(() => setLiveGoals(evaluateGoals(challenge.goals, {
+      source: code, lastRun, files: {}, testResults: [],
+    })), 800);
+    return () => clearTimeout(timer);
+  }, [challenge.goals, code, lastRun, model?.goals]);
+  const goals = liveGoals;
   const allDone = goals.length === 0 || goals.every((goal) => goal.done);
   const goalsSatisfied = !challenge.requireAllGoals || allDone;
   const notices = diagnostics.filter((item) => item.severity !== "error");

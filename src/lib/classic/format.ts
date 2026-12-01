@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ChallengeJson, JudgeJson } from "../course-format.ts";
+import { goalSchema } from "../course-format.ts";
 import type { ClassicDialogueJson } from "./dialogue-format.ts";
 import {
   classicDateTimeSchema, classicIdSchema, classicLangSchema, classicMediaIdSchema,
@@ -47,7 +47,35 @@ export const classicCourseSchema = z.object({
 
 export const classicChallengeRefSchema = z.object({
   challengeId: classicIdSchema,
-  publicJudgeId: classicIdSchema.optional(),
+}).strict();
+
+export const classicCaseVisibilitySchema = z.enum(["public", "title", "hidden"]);
+export const classicTestCaseSchema = z.object({
+  id: classicIdSchema,
+  name: z.string().min(1).max(160),
+  stdin: z.string().max(100_000),
+  expected: z.string().max(100_000),
+  mode: z.enum(["exact", "eol", "ws", "regex-line", "numeric-tol"]).optional(),
+  weight: z.number().finite().positive().optional(),
+  tolerance: z.number().finite().nonnegative().optional(),
+  visibility: classicCaseVisibilitySchema,
+}).strict();
+
+export const classicChallengeSchema = z.object({
+  id: classicIdSchema,
+  title: z.string().min(1).max(160),
+  description: z.string().max(20_000).default(""),
+  lang: classicLangSchema,
+  mode: z.enum(["code", "term"]).default("code"),
+  termMode: z.enum(["script", "explore"]).optional(),
+  template: z.string().max(1_000_000).default(""),
+  templates: z.partialRecord(classicLangSchema, z.string().max(1_000_000)).optional(),
+  presetFiles: z.record(z.string(), z.string()).default({}),
+  goals: z.array(goalSchema).default([]),
+  requireAllGoals: z.boolean().default(false),
+  hint: z.string().max(2000).optional(),
+  testCases: z.array(classicTestCaseSchema).min(1).max(50)
+    .refine((cases) => new Set(cases.map((test) => test.id)).size === cases.length, "测试用例 id 不得重复"),
 }).strict();
 
 export const classicUnlockSchema = z.discriminatedUnion("kind", [
@@ -73,7 +101,8 @@ export const classicLevelSchema = z.object({
   summary: z.string().max(1000).optional(),
   objective: z.string().min(1).max(2000),
   estimatedMinutes: z.number().int().min(1).max(600).optional(),
-  challenge: classicChallengeRefSchema,
+  /** Omitted for narrative-only levels that have no code challenge. */
+  challenge: classicChallengeRefSchema.optional(),
   dialogue: classicDialogueRefsSchema,
   unlock: classicUnlockSchema,
   rewards: classicRewardsSchema,
@@ -83,14 +112,16 @@ export interface ClassicCoursePack {
   course: ClassicCourseJson;
   levels: Record<string, ClassicLevelJson>;
   dialogues: Record<string, ClassicDialogueJson>;
-  challenges: ChallengeJson[];
-  judges: JudgeJson[];
+  challenges: ClassicChallengeJson[];
 }
 
 export type ClassicChapter = z.infer<typeof classicChapterSchema>;
 export type ClassicSpeaker = z.infer<typeof classicSpeakerSchema>;
 export type ClassicCourseJson = z.infer<typeof classicCourseSchema>;
 export type ClassicChallengeRef = z.infer<typeof classicChallengeRefSchema>;
+export type ClassicCaseVisibility = z.infer<typeof classicCaseVisibilitySchema>;
+export type ClassicTestCaseJson = z.infer<typeof classicTestCaseSchema>;
+export type ClassicChallengeJson = z.infer<typeof classicChallengeSchema>;
 export type ClassicUnlock = z.infer<typeof classicUnlockSchema>;
 export type ClassicRewards = z.infer<typeof classicRewardsSchema>;
 export type ClassicDialogueRefs = z.infer<typeof classicDialogueRefsSchema>;

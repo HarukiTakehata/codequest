@@ -9,9 +9,9 @@ describe("classic student preview model", () => {
     expect(data).not.toBeNull();
     expect(data?.level.id).toBe("l01");
     expect(data?.challenge?.lang).toBe("javascript");
-    expect(data?.challenge?.template).toContain("console.log");
-    expect(data?.cases).toHaveLength(1);
-    expect(data?.cases[0]).toMatchObject({ id: "t1", stdin: "", expected: "hello\n" });
+    expect(data?.challenge?.template).toContain("TODO");
+    expect(data?.testCases).toHaveLength(1);
+    expect(data?.testCases[0]).toMatchObject({ id: "t1", stdin: "", expected: "hello\n" });
   });
 
   it("uses the first level for an unknown selection and exposes its intro dialogue", () => {
@@ -27,11 +27,11 @@ describe("classic student preview model", () => {
 
   it("keeps the level preview usable when a challenge file is malformed", () => {
     const doc = addLevel(createStarterClassic());
-    doc.files["challenges/ch_first.json"] = "{invalid";
+    doc.files["challenges/ch_l01.json"] = "{invalid";
     const data = getClassicPreviewData(doc, "l01");
     expect(data?.level.id).toBe("l01");
     expect(data?.challenge).toBeNull();
-    expect(data?.cases).toHaveLength(1);
+    expect(data?.testCases).toHaveLength(0);
   });
 
   it("groups the contents by chapter order while preserving level order and global numbers", () => {

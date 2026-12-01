@@ -1,8 +1,7 @@
-import { compareOutput, judge } from "@codequest/judge";
-import type { JudgeJson } from "../course-format.ts";
+import { compareOutput, judge, type JudgeConfig } from "@codequest/judge";
 import { HttpError } from "../http-error.ts";
+import type { ClassicChallengeJson, ClassicLevelJson } from "./format.ts";
 import type { ClassicAttemptRun, ClassicCaseVerdict } from "./protocol.ts";
-import type { ClassicLevelJson } from "./format.ts";
 import type { ValidatedClassicPack } from "./validate.ts";
 
 export interface ClassicJudgeDecision {
@@ -11,38 +10,52 @@ export interface ClassicJudgeDecision {
   results: ClassicCaseVerdict[];
 }
 
+const CASE_MODES = new Set(["exact", "eol", "ws", "regex-line", "numeric-tol"]);
+
+function judgeConfig(challenge: ClassicChallengeJson): JudgeConfig {
+  return {
+    cases: challenge.testCases.map((test) => ({
+      id: test.id,
+      name: test.name,
+      stdin: test.stdin,
+      expected: test.expected,
+      mode: test.mode && CASE_MODES.has(test.mode) ? test.mode : "eol",
+      tolerance: test.tolerance,
+      weight: test.weight,
+    })),
+  };
+}
+
 export async function judgeClassicAttempt(
   pack: ValidatedClassicPack,
   level: ClassicLevelJson,
   runs: ClassicAttemptRun[],
 ): Promise<ClassicJudgeDecision> {
-  const challenge = pack.challenges.find((item) => item.id === level.challenge.challengeId)!;
-  const authoritative = pack.judgeById.get(challenge.judge!)!;
-  const publicId = level.challenge.publicJudgeId ?? challenge.judge!;
-  const publicJudge = pack.judgeById.get(publicId)!.judge as Extract<JudgeJson, { kind: "oi" }>;
-  const authoritativeJudge = authoritative.judge as Extract<JudgeJson, { kind: "oi" }>;
-  const expectedIds = new Set(authoritativeJudge.cases.map((item) => item.id));
+  if (!level.challenge) throw new HttpError(422, "CHALLENGE_MISSING", "该关卡没有挑战");
+  const challenge = pack.challenges.find((item) => item.id === level.challenge!.challengeId)!;
+  const expectedIds = new Set(challenge.testCases.map((test) => test.id));
   const submitted = new Set(runs.map((run) => run.caseId));
   if (runs.length !== expectedIds.size || submitted.size !== runs.length ||
     [...expectedIds].some((id) => !submitted.has(id))) {
     throw new HttpError(422, "CLASSIC_JUDGE_MISMATCH", "运行结果必须完整且每个 case 只能提交一次");
   }
   const byId = new Map(runs.map((run) => [run.caseId, run]));
+  const config = judgeConfig(challenge);
   const result = await judge(async (_stdin, index) => {
-    const run = byId.get(authoritativeJudge.cases[index]!.id)!;
+    const run = byId.get(config.cases[index]!.id)!;
     return { stdout: run.stdout, stderr: run.stderr, exitCode: run.exitCode };
-  }, authoritativeJudge);
-  const publicById = new Map(publicJudge.cases.map((item) => [item.id, item]));
+  }, config);
+  const caseById = new Map(challenge.testCases.map((test) => [test.id, test]));
   const results: ClassicCaseVerdict[] = result.results.map((item) => {
-    if (authoritative.sealed) {
-      return { caseId: item.id, visibility: "sealed", passed: item.passed, reason: item.reason };
+    const testCase = caseById.get(item.id)!;
+    if (testCase.visibility !== "public") {
+      return { caseId: item.id, visibility: testCase.visibility, passed: item.passed, reason: item.reason };
     }
-    const publicCase = publicById.get(item.id)!;
     return {
       caseId: item.id, visibility: "public", passed: item.passed, reason: item.reason,
       actual: item.actual, stderr: item.stderr, exitCode: item.exitCode,
-      expected: publicCase.expected,
-      diff: compareOutput(publicCase.expected, item.actual, publicCase.mode ?? "eol", publicCase.tolerance),
+      expected: testCase.expected,
+      diff: compareOutput(testCase.expected, item.actual, testCase.mode ?? "eol", testCase.tolerance),
     };
   });
   return { passed: result.passed, score: result.score, results };

@@ -7,10 +7,15 @@
   "objective": "读取三个整数，使用 if 或条件表达式输出最大值，不改变输入顺序。",
   "estimatedMinutes": 15,
   "challenge": {
-    "challengeId": "ch_cd_max",
-    "publicJudgeId": "j_cd_max_public"
+    "challengeId": "ch_cd_max"
   },
-  "dialogue": { "outroDialogueId": "d_level_outro" },
-  "unlock": { "kind": "sequential" },
-  "rewards": { "points": 30 }
+  "dialogue": {
+    "outroDialogueId": "d_level_outro"
+  },
+  "unlock": {
+    "kind": "sequential"
+  },
+  "rewards": {
+    "points": 30
+  }
 }

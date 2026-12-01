@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../context";
 import { recordClassicAttempt } from "../lib/classic/attempts";
-import { completeClassicLevel } from "../lib/classic/completion";
+import { completeClassicLevel, startClassicNarrativeCompletion } from "../lib/classic/completion";
 import { classicLevelDetail, classicOutline } from "../lib/classic/dto";
 import { parseBody } from "../lib/http";
 import { HttpError } from "../lib/http-error";
 import {
-  classicAttemptRequestSchema, classicCompletionRequestSchema,
+  classicAttemptRequestSchema, classicCompletionRequestSchema, classicNarrativeRequestSchema,
 } from "../lib/classic/protocol";
 import { loadClassicProgress } from "../lib/classic/progress-store";
 import { loadClassicCourse } from "../lib/classic/store";
@@ -45,5 +45,13 @@ classicRoutes.post("/courses/:id/classic/levels/:levelId/complete", async (c) =>
   const course = await loadClassicCourse(c, c.req.param("id"));
   const progress = await loadClassicProgress(c, course);
   const result = await completeClassicLevel(c, course, progress, c.req.param("levelId"), body);
+  return c.json(result);
+});
+
+classicRoutes.post("/courses/:id/classic/levels/:levelId/narrative", async (c) => {
+  const body = await parseBody(c, classicNarrativeRequestSchema);
+  const course = await loadClassicCourse(c, c.req.param("id"));
+  const progress = await loadClassicProgress(c, course);
+  const result = await startClassicNarrativeCompletion(c, course, progress, c.req.param("levelId"), body);
   return c.json(result);
 });

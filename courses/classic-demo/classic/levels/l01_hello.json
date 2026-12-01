@@ -7,16 +7,23 @@
   "objective": "在 JavaScript 中使用 console.log，让 stdout 恰好输出一行 hello。",
   "estimatedMinutes": 5,
   "challenge": {
-    "challengeId": "ch_cd_hello",
-    "publicJudgeId": "j_cd_hello_public"
+    "challengeId": "ch_cd_hello"
   },
   "dialogue": {
     "introDialogueId": "d01_intro",
     "outroDialogueId": "d_level_outro"
   },
-  "unlock": { "kind": "sequential" },
+  "unlock": {
+    "kind": "sequential"
+  },
   "rewards": {
     "points": 10,
-    "variables": [{ "key": "greeted", "op": "set", "value": true }]
+    "variables": [
+      {
+        "key": "greeted",
+        "op": "set",
+        "value": true
+      }
+    ]
   }
 }

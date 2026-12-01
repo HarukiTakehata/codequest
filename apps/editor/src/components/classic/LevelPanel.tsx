@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useEditorI18n } from "../../i18n/editorStrings";
-import { referencedIds, updateLevel, type ClassicDocument } from "../../classic/model";
+import { setLevelChallenge, updateLevel, type ClassicDocument } from "../../classic/model";
 import { readClassicChallenge, updateClassicChallenge } from "../../classic/challenge";
 import { initialCodeForLanguage, templatePatchForLanguage } from "../../classic/language-templates";
 import type { ClassicLang, ClassicLevelJson } from "../../../../../src/lib/classic/format";
 import { ConditionList, WritesEditor } from "./ConditionEditor";
-import { Field, PanelSection } from "./Fields";
+import { CheckboxField, Field, PanelSection } from "./Fields";
 import { SectionHelp } from "../SectionHelp";
+import { TestCaseEditor } from "./TestCaseEditor";
+import { GoalEditor } from "./GoalEditor";
 
 interface LevelPanelProps {
   doc: ClassicDocument;
@@ -21,10 +23,10 @@ export function LevelPanel({ doc, selectedId, onSelect, onChange }: LevelPanelPr
   const { tx } = useEditorI18n();
   const ids = doc.course.levelOrder;
   const level = selectedId ? doc.levels[selectedId] : undefined;
-  const challenge = level ? readClassicChallenge(doc, level.challenge.challengeId) : null;
-  const languages = [...new Set([...doc.course.langs, challenge?.lang ?? "javascript"])] as ClassicLang[];
+  const hasChallenge = Boolean(level?.challenge);
+  const challenge = level?.challenge ? readClassicChallenge(doc, level.challenge.challengeId) : null;
+  const languages = [...new Set([...doc.course.langs, challenge?.lang ?? doc.course.langs[0] ?? "javascript"])] as ClassicLang[];
   const [templateLang, setTemplateLang] = useState<ClassicLang>(challenge?.lang ?? languages[0] ?? "javascript");
-  const { challenges, judges } = referencedIds(doc);
   const dialogueOptions = [
     { value: NONE, label: tx("cx.classic.none") },
     ...Object.keys(doc.dialogues).map((id) => ({ value: id, label: doc.dialogues[id]?.title ?? id })),
@@ -56,21 +58,27 @@ export function LevelPanel({ doc, selectedId, onSelect, onChange }: LevelPanelPr
         onChange={(chapterId) => patch({ chapterId })} />
       <Field label={tx("cx.classic.estimatedMinutes")} type="number" value={level.estimatedMinutes ?? ""}
         onChange={(text) => patch({ estimatedMinutes: text ? Number(text) : undefined })} />
-      {challenges.length === 0 && <p className="notice notice-error" data-testid="classic-missing-challenges">{tx("cx.classic.missingRef", { kind: tx("cx.classic.challengeId") })}</p>}
-      <Field label={tx("cx.classic.challengeId")} value={level.challenge.challengeId} testId="classic-level-challenge"
-        options={[{ value: NONE, label: tx("cx.classic.none") }, ...challenges.map((id) => ({ value: id, label: id }))]}
-        onChange={(challengeId) => patch({ challenge: { ...level.challenge, challengeId } })} />
+      <CheckboxField label={tx("cx.classic.hasChallenge")} checked={hasChallenge} testId="classic-level-has-challenge"
+        hint={tx("cx.classic.hasChallengeHint")}
+        onChange={(enabled) => onChange(setLevelChallenge(doc, level.id, enabled))} />
+      {hasChallenge && !challenge && <p className="notice notice-error" data-testid="classic-missing-challenges">{tx("cx.classic.missingRef", { kind: tx("cx.classic.challengeId") })}</p>}
       {challenge && <>
+        <Field label={tx("cx.classic.challengeTitle")} value={challenge.title} testId="classic-challenge-title"
+          onChange={(title) => onChange(updateClassicChallenge(doc, challenge.id, { title }))} />
+        <Field label={tx("cx.classic.challengeDescription")} value={challenge.description} multiline testId="classic-challenge-description"
+          onChange={(description) => onChange(updateClassicChallenge(doc, challenge.id, { description }))} />
+        <Field label={tx("cx.classic.challengeHint")} value={challenge.hint ?? NONE} multiline testId="classic-challenge-hint"
+          onChange={(hint) => onChange(updateClassicChallenge(doc, challenge.id, { hint: hint || undefined }))} />
         <Field label={tx("cx.classic.templateLanguage")} value={templateLang} testId="classic-template-language"
           options={languages.map((lang) => ({ value: lang, label: lang }))}
           onChange={(lang) => setTemplateLang(lang as ClassicLang)} />
         <Field label={tx("cx.classic.initialCode")} value={initialCodeForLanguage(challenge, templateLang)} multiline testId="classic-challenge-template"
           onChange={(template) => onChange(updateClassicChallenge(doc, challenge.id, templatePatchForLanguage(challenge, templateLang, template)))} />
+        <TestCaseEditor challenge={challenge}
+          onChange={(testCases) => onChange(updateClassicChallenge(doc, challenge.id, { testCases }))} />
+        <GoalEditor challenge={challenge}
+          onChange={(patch) => onChange(updateClassicChallenge(doc, challenge.id, patch))} />
       </>}
-      {judges.length === 0 && <p className="notice notice-error" data-testid="classic-missing-judges">{tx("cx.classic.missingRef", { kind: tx("cx.classic.publicJudgeId") })}</p>}
-      <Field label={tx("cx.classic.publicJudgeId")} value={level.challenge.publicJudgeId ?? NONE} testId="classic-level-judge"
-        options={[{ value: NONE, label: tx("cx.classic.none") }, ...judges.map((id) => ({ value: id, label: id }))]}
-        onChange={(publicJudgeId) => patch({ challenge: { ...level.challenge, publicJudgeId: publicJudgeId || undefined } })} />
       <Field label={tx("cx.classic.introDialogueId")} value={level.dialogue.introDialogueId ?? NONE} testId="classic-level-intro"
         options={dialogueOptions}
         onChange={(introDialogueId) => patch({ dialogue: { ...level.dialogue, introDialogueId: introDialogueId || undefined } })} />

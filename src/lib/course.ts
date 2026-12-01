@@ -3,6 +3,7 @@ import {
   challengeSchema, judgeSchema, licenseSchema, projectSchema,
   type ChallengeJson, type JudgeJson, type LicenseEntry, type ProjectJson,
 } from "./course-format";
+import type { ClassicChallengeJson } from "./classic/format";
 import { sha256Hex } from "./crypto";
 import { newId } from "./ids";
 import { nowIso } from "./time";
@@ -20,7 +21,7 @@ export type CoursePackMeta = Pick<ProjectJson, "id" | "slug" | "title" | "summar
 export interface ValidatedPack {
   kind: "rpgjs" | "classic";
   meta: CoursePackMeta;
-  challenges: ChallengeJson[];
+  challenges: Array<ChallengeJson | ClassicChallengeJson>;
   judges: JudgeJson[];
 }
 
@@ -51,7 +52,7 @@ export function validatePack(pack: CoursePack): ValidatedPack {
   if (hasClassic && hasRpgjs) throw new HttpError(422, "MIXED_COURSE_KIND", "classic 与 RPGJS 入口不能同时存在");
   if (hasClassic) {
     const validated: ValidatedClassicPack = assertValidClassicPack(pack);
-    return { kind: "classic", meta: validated.course, challenges: validated.challenges, judges: validated.judges };
+    return { kind: "classic", meta: validated.course, challenges: validated.challenges, judges: [] };
   }
   const rawProject = pack["project.json"];
   if (!rawProject) throw new HttpError(400, "INVALID_PACK", "缺少 project.json 或 classic/course.json");

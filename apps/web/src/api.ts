@@ -108,7 +108,7 @@ export const freeform = {
 export type ClassicLevelStatus = "locked" | "in_progress" | "awaiting_outro" | "completed";
 export interface ClassicLevelSummary {
   id: string; chapterId: string; order: number; title: string; summary?: string; objective: string;
-  estimatedMinutes?: number; lang: string; rewardPoints: number; status: ClassicLevelStatus;
+  estimatedMinutes?: number; lang?: string; rewardPoints: number; status: ClassicLevelStatus;
   attemptCount: number; bestScore?: number; passedAt?: string; completionId?: string;
   introDialogueId?: string; outroDialogueId?: string; unlockReason?: "previous_level" | "condition";
 }
@@ -131,11 +131,23 @@ export interface ClassicDialogue {
   typewriter: { enabled: boolean; charsPerSecond: number; autoAdvanceMs: number };
   nodes: ClassicDialogueNode[];
 }
+export type ClassicCaseVisibility = "public" | "title" | "hidden";
+
+export interface ClassicTestCaseView {
+  id: string;
+  visibility: ClassicCaseVisibility;
+  name?: string;
+  stdin?: string;
+  expected?: string;
+  mode?: string;
+  tolerance?: number;
+}
+
 export interface ClassicLevelDetail {
   courseVersion: string; revision: number;
   level: ClassicLevelSummary & { chapterId: string };
-  challenge: { id: string; title: string; description: string; lang: string; mode: string; template: string; templates?: Partial<Record<string, string>>; goals: unknown[]; requireAllGoals: boolean; presetFiles: Record<string, string>; termMode?: string; hint?: string };
-  publicJudge: { id: string; cases: Array<{ id: string; name: string; stdin: string; expected: string; mode: string; weight?: number }> };
+  challenge: { id: string; title: string; description: string; lang: string; mode: string; template: string; templates?: Partial<Record<string, string>>; goals: unknown[]; requireAllGoals: boolean; presetFiles: Record<string, string>; termMode?: string; hint?: string } | null;
+  testCases: ClassicTestCaseView[];
   dialogues: { intro?: ClassicDialogue; outro?: ClassicDialogue };
   /** Project-level speaker registry shared by all dialogues of the course. */
   speakers: Array<{ id: string; name: string; subtitle?: string; portraitMediaId?: string }>;
@@ -144,7 +156,7 @@ export interface ClassicLevelDetail {
   variables: Record<string, unknown>;
 }
 export interface ClassicCaseVerdict {
-  caseId: string; visibility: "public" | "sealed"; passed: boolean; reason: "ok" | "output" | "stderr" | "timeout" | "missing";
+  caseId: string; visibility: ClassicCaseVisibility; passed: boolean; reason: "ok" | "output" | "stderr" | "timeout" | "missing";
   actual?: string; stderr?: string; exitCode?: number; expected?: string; diff?: Array<{ line: number; expected: string; actual: string }>;
 }
 export interface ClassicAttemptVerdict {
@@ -158,4 +170,6 @@ export const classic = {
     request<{ verdict: ClassicAttemptVerdict }>(`/api/v1/courses/${id}/classic/levels/${encodeURIComponent(levelId)}/attempt`, { method: "POST", body: JSON.stringify(body) }),
   complete: (id: string, levelId: string, body: { completionId: string; baseRevision: number; outroTrace?: Array<{ nodeId: string; optionId: string }> }) =>
     request<{ completion: { completionId: string; levelId: string; completedAt: string }; progress: ClassicOutline["progress"] }>(`/api/v1/courses/${id}/classic/levels/${encodeURIComponent(levelId)}/complete`, { method: "POST", body: JSON.stringify(body) }),
+  startNarrative: (id: string, levelId: string, body: { completionId: string; baseRevision: number; introTrace: Array<{ nodeId: string; optionId: string }> }) =>
+    request<{ completion: { completionId: string; levelId: string; completedAt: string } | null; outroDialogueId?: string; progress: ClassicOutline["progress"] }>(`/api/v1/courses/${id}/classic/levels/${encodeURIComponent(levelId)}/narrative`, { method: "POST", body: JSON.stringify(body) }),
 };

@@ -1,5 +1,4 @@
-import type { ChallengeJson } from "../../../../src/lib/course-format";
-import type { ClassicLang } from "../../../../src/lib/classic/format";
+import type { ClassicChallengeJson, ClassicLang } from "../../../../src/lib/classic/format";
 
 const DEFAULT_TEMPLATES: Record<ClassicLang, string> = {
   javascript: "// TODO: 编写代码\n",
@@ -9,16 +8,20 @@ const DEFAULT_TEMPLATES: Record<ClassicLang, string> = {
   java: "public class Main {\n    public static void main(String[] args) {\n        // TODO: 编写代码\n    }\n}\n",
 };
 
-export function initialCodeForLanguage(challenge: ChallengeJson, lang: ClassicLang): string {
+export function defaultTemplateForLanguage(lang: ClassicLang): string {
+  return DEFAULT_TEMPLATES[lang];
+}
+
+export function initialCodeForLanguage(challenge: ClassicChallengeJson, lang: ClassicLang): string {
   return challenge.templates?.[lang]
     ?? (challenge.lang === lang ? challenge.template : DEFAULT_TEMPLATES[lang]);
 }
 
 export function templatePatchForLanguage(
-  challenge: ChallengeJson,
+  challenge: ClassicChallengeJson,
   lang: ClassicLang,
   code: string,
-): Partial<ChallengeJson> {
+): Partial<ClassicChallengeJson> {
   const templates = { ...challenge.templates, [lang]: code };
   return lang === challenge.lang ? { template: code, templates } : { templates };
 }

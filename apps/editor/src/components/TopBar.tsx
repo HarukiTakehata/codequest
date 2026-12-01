@@ -67,7 +67,7 @@ export function TopBar({ project, mode, onMode, displayTitle, saveState, errors,
           {tx(SAVE_KEYS[saveState])}
         </button>
         <span className="header-count" aria-label={`${errors} errors, ${warnings} warnings`}>{errors} / {warnings}</span>
-        <button type="button" className="button button-outline button-small" onClick={onValidate} data-testid="validate">{tx("cx.top.validate")}</button>
+        {mode !== "classic" && <button type="button" className="button button-outline button-small" onClick={onValidate} data-testid="validate">{tx("cx.top.validate")}</button>}
         <button type="button" className="button button-outline button-small" onClick={onCourses} data-testid="course-list"><BookOpen size={14} aria-hidden="true" />{tx("cx.top.courses")}</button>
         {mode === "rpgjs" && <>
           <button type="button" className="button button-outline button-small" onClick={onPreview} data-testid="preview"><Play size={14} aria-hidden="true" />{tx("cx.top.preview")}</button>

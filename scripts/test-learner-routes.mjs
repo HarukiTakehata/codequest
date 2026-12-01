@@ -282,12 +282,13 @@ try {
         courseVersion: "1.0.0", revision: classicState.revision,
         level: { id: "l1", chapterId: "ch1", order: 1, title: "Hello", summary: "", objective: "输出 hello", lang: "javascript", rewardPoints: 10, status: "in_progress", attemptCount: classicState.attempts },
         challenge: { id: "ch_l1", title: "Hello", description: "**目标**：输出 hello。\n\n行内公式 $a^2+b^2=c^2$。\n\n$$\\frac{a}{b}$$", lang: "javascript", mode: "code", template: "console.log('hi')\n", goals: [], requireAllGoals: false, presetFiles: {} },
-        publicJudge: { id: "j1", cases: [{ id: "c1", name: "case 1", stdin: "", expected: "hello\n", mode: "eol" }] },
+        testCases: [{ id: "c1", name: "case 1", stdin: "", expected: "hello\n", mode: "eol", visibility: "public" }, { id: "c2", name: "隐藏标题", stdin: "", visibility: "title" }, { id: "h1", stdin: "", visibility: "hidden" }],
         dialogues: {
           intro: { id: "d1", title: "Intro", startNodeId: "n1", speakers: [{ id: "m", name: "导师", subtitle: "编程引路人", portraitMediaId: "mentor" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "开始吧", voiceMediaId: "intro", guide: { target: "levels", title: "选择关卡" }, next: "n2" }, { id: "n2", type: "end" }] },
           outro: { id: "d2", title: "Outro", startNodeId: "n1", speakers: [{ id: "m", name: "导师" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "完成", next: "n2" }, { id: "n2", type: "end" }] },
         },
         media: { mentor: ["sounds/mentor.png"], intro: ["media/intro.wav"] },
+        speakers: [{ id: "m", name: "导师", subtitle: "编程引路人", portraitMediaId: "mentor" }],
         variables: { greeted: classicState.completed },
       }) : unauthorized();
     } else if (path === "/api/v1/courses/classic-demo/files/sounds/mentor.png") {
@@ -299,14 +300,14 @@ try {
         courseVersion: "1.0.0", revision: classicState.revision,
         level: { id: "l2", chapterId: "ch1", order: 2, title: "Next", summary: "", objective: "下一关", lang: "javascript", rewardPoints: 10, status: "in_progress", attemptCount: 0 },
         challenge: { id: "ch_l2", title: "Next", description: "输出 next", lang: "javascript", mode: "code", template: "console.log('next')\n", goals: [], requireAllGoals: false, presetFiles: {} },
-        publicJudge: { id: "j2", cases: [{ id: "c2", name: "case 2", stdin: "", expected: "next\n", mode: "eol" }] },
-        dialogues: {}, variables: { greeted: true },
+        testCases: [{ id: "c3", name: "case 2", stdin: "", expected: "next\n", mode: "eol", visibility: "public" }],
+        dialogues: {}, speakers: [{ id: "m", name: "导师" }], variables: { greeted: true },
       }) : json({ error: { code: "LEVEL_LOCKED", message: "locked" } }, 403);
     } else if (path === "/api/v1/courses/classic-demo/classic/levels/l1/attempt" && method === "POST") {
       classicState.attempts += 1;
       classicState.revision += 1;
       classicState.completed = true;
-      result = state.authenticated ? json({ verdict: { attemptId: body().attemptId, passed: true, score: 100, results: [{ caseId: "c1", visibility: "public", passed: true, reason: "ok", expected: "hello\n", actual: "hello\n" }, { caseId: "h1", visibility: "sealed", passed: true, reason: "ok" }], completionId: "comp-1", outroDialogueId: "d2", createdAt: "2026-11-29T00:00:00.000Z", progress: { revision: classicState.revision, currentLevelId: "l2", completed: 1, total: 2, points: 10, variables: { greeted: true } } } }) : unauthorized();
+      result = state.authenticated ? json({ verdict: { attemptId: body().attemptId, passed: true, score: 100, results: [{ caseId: "c1", visibility: "public", passed: true, reason: "ok", expected: "hello\n", actual: "hello\n" }, { caseId: "h1", visibility: "hidden", passed: true, reason: "ok" }], completionId: "comp-1", outroDialogueId: "d2", createdAt: "2026-11-29T00:00:00.000Z", progress: { revision: classicState.revision, currentLevelId: "l2", completed: 1, total: 2, points: 10, variables: { greeted: true } } } }) : unauthorized();
     } else if (path === "/api/v1/courses/classic-demo/classic/levels/l1/complete" && method === "POST") {
       classicState.revision += 1;
       result = state.authenticated ? json({ completion: { completionId: body().completionId, levelId: "l1", completedAt: "2026-11-29T00:00:01.000Z" }, progress: { revision: classicState.revision, currentLevelId: "l2", completed: 1, total: 2, points: 10, variables: { greeted: true } } }) : unauthorized();

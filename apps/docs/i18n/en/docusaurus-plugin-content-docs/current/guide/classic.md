@@ -25,10 +25,11 @@ Classic is a distinct course type organized around chapters and levels. It does 
 ## Judging workbench
 
 1. Read the prompt, edit the template, and provide stdin.
-2. **Run** uses public cases in browser Workers/WASM; Shell scripts use a persistent real container.
-3. **Submit** sends public-case outputs and a code hash to the Worker. The same pure TypeScript judge evaluates public and sealed configurations.
-4. Local success is shown as “pending sync” until the server confirms it and does not unlock the next level.
-5. After a pass, the outro plays and completion, first rewards, and unlocks commit together.
+2. **Run** executes only fully public test cases in browser Workers/WASM; Shell scripts use a persistent real container.
+3. **Test-case cards** follow their visibility: fully public shows input, expected output, and results; semi-public shows only the title and pass status; private shows only the group pass rate.
+4. **Submit** sends each test case's output and a code hash to the Worker. The Worker evaluates with the complete expected data and the same pure TypeScript judge.
+5. Local success is shown as “pending sync” until the server confirms it and does not unlock the next level.
+6. After a pass, the outro plays and completion, first rewards, and unlocks commit together.
 
 ## Markdown and mathematical formulas
 
@@ -42,7 +43,7 @@ $$
 
 :::note First-release scope
 
-Classic reuses JavaScript, Python, Java, C/C++, and Shell runtimes but accepts only OI stdio judges. `term/explore` and RPGJS `kind: "script"` judges are not supported. The map editor does not yet author classic courses; validate pack files and upload them through the admin panel.
+Classic reuses JavaScript, Python, Java, C/C++, and Shell runtimes, and test cases use OI stdio only; `term/explore` is not supported. The editor can author classic courses directly: each level owns one challenge, and teachers edit fully public, semi-public, and private test cases in the level panel without binding a judge file.
 
 :::
 

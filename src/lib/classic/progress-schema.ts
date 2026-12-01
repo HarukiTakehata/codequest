@@ -14,18 +14,18 @@ export const classicLevelStateSchema = z.discriminatedUnion("status", [
     lastAttemptId: uuid.optional(),
   }).strict(),
   z.object({
-    status: z.literal("awaiting_outro"), completionId: uuid, attemptId: uuid,
+    status: z.literal("awaiting_outro"), completionId: uuid, attemptId: uuid.optional(),
     score: z.number().int().min(0).max(100), attemptCount: z.number().int().nonnegative(),
   }).strict(),
   z.object({
     status: z.literal("completed"), passedAt: classicDateTimeSchema,
     bestScore: z.number().int().min(0).max(100), attemptCount: z.number().int().nonnegative(),
-    fingerprint: codeHash, lastAttemptId: uuid, completionId: uuid.optional(),
+    fingerprint: codeHash, lastAttemptId: uuid.optional(), completionId: uuid.optional(),
   }).strict(),
 ]);
 
 const classicCaseVerdictSchema = z.object({
-  caseId: classicIdSchema, visibility: z.enum(["sealed", "public"]), passed: z.boolean(),
+  caseId: classicIdSchema, visibility: z.enum(["public", "title", "hidden"]), passed: z.boolean(),
   reason: classicFailureReasonSchema,
 }).strict();
 
@@ -48,7 +48,7 @@ export const classicAttemptReceiptSchema = z.object({
 
 export const classicPendingCompletionSchema = z.object({
   levelId: classicIdSchema,
-  attemptId: uuid,
+  attemptId: uuid.optional(),
   score: z.number().int().min(0).max(100),
   variables: classicVariablesSchema,
   createdAt: classicDateTimeSchema,

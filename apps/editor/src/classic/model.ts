@@ -1,8 +1,11 @@
 /** Pure model for classic (non-RPGJS) courses. No DOM/React APIs. */
-import type {
-  ClassicCondition, ClassicCourseJson, ClassicDialogueJson, ClassicDialogueNode,
-  ClassicLang, ClassicLevelJson, ClassicPrimitive, ClassicSpeaker, ClassicVariableWrite,
+import {
+  classicChallengeSchema,
+  type ClassicChallengeRef, type ClassicCondition, type ClassicCourseJson, type ClassicDialogueJson,
+  type ClassicDialogueNode, type ClassicLang, type ClassicLevelJson, type ClassicPrimitive,
+  type ClassicSpeaker, type ClassicTestCaseJson, type ClassicVariableWrite,
 } from "../../../../src/lib/classic/format";
+import { defaultTemplateForLanguage } from "./language-templates";
 
 export type ClassicTab = "course" | "levels" | "dialogues" | "issues";
 
@@ -10,7 +13,7 @@ export interface ClassicDocument {
   course: ClassicCourseJson;
   levels: Record<string, ClassicLevelJson>;
   dialogues: Record<string, ClassicDialogueJson>;
-  /** Reused classic pack files: challenges/, judges/, sealed/, licenses/, media/, sounds/. */
+  /** Reused classic pack files: challenges/, licenses/, media/, sounds/. */
   files: Record<string, string>;
 }
 
@@ -42,20 +45,16 @@ export function nextId(prefix: string, used: Iterable<string>): string {
   return `${prefix}${Date.now()}`;
 }
 
-function starterChallenge(id: string, judgeId: string): string {
+export function defaultTestCases(): ClassicTestCaseJson[] {
+  return [{ id: "t1", name: "样例", stdin: "", expected: "hello\n", mode: "eol", visibility: "public" }];
+}
+
+function starterChallenge(id: string): string {
   return JSON.stringify({
     id, title: "第一行输出", description: "让 stdout 恰好输出一行 hello。",
     lang: "javascript", mode: "code",
     template: "// TODO: 用 console.log 输出 hello\nconsole.log(\"TODO\");\n",
-    judge: judgeId, goals: [], requireAllGoals: false,
-  }, null, 2);
-}
-
-function starterJudge(id: string): string {
-  return JSON.stringify({
-    id, kind: "oi", cases: [
-      { id: "t1", name: "空输入", stdin: "", expected: "hello\n", mode: "eol" },
-    ],
+    goals: [], requireAllGoals: false, testCases: defaultTestCases(),
   }, null, 2);
 }
 
@@ -73,13 +72,13 @@ function starterDialogue(): ClassicDialogueJson {
   };
 }
 
-function starterLevel(judgeId: string, challengeId: string): ClassicLevelJson {
+function starterLevel(challengeId: string): ClassicLevelJson {
   return {
     schemaVersion: 1, id: STARTER_LEVEL_ID, chapterId: "ch_main",
     title: "第一关：输出 hello", summary: "让程序说出 hello。",
     objective: "使用 console.log 让 stdout 恰好输出一行 hello。",
     estimatedMinutes: 5,
-    challenge: { challengeId, publicJudgeId: judgeId },
+    challenge: { challengeId },
     dialogue: { introDialogueId: STARTER_DIALOGUE_ID },
     unlock: { kind: "sequential" }, rewards: { points: 10 },
   };
@@ -94,9 +93,8 @@ export interface StarterClassicOptions {
 
 export function createStarterClassic(options: StarterClassicOptions = {}): ClassicDocument {
   const time = nowIso();
-  const judgeId = "j_first_public";
   const challengeId = "ch_first";
-  const level = starterLevel(judgeId, challengeId);
+  const level = starterLevel(challengeId);
   const dialogue = starterDialogue();
   const id = options.id?.trim() || "classic-course";
   const course: ClassicCourseJson = {
@@ -110,8 +108,7 @@ export function createStarterClassic(options: StarterClassicOptions = {}): Class
   return {
     course, levels: { [level.id]: level }, dialogues: { [dialogue.id]: dialogue },
     files: {
-      [`challenges/${challengeId}.json`]: starterChallenge(challengeId, judgeId),
-      [`judges/${judgeId}.json`]: starterJudge(judgeId),
+      [`challenges/${challengeId}.json`]: starterChallenge(challengeId),
     },
   };
 }
@@ -195,37 +192,111 @@ export function removeSpeaker(doc: ClassicDocument, id: string): ClassicDocument
   return touch({ ...doc, dialogues }, { speakers: doc.course.speakers.filter((speaker) => speaker.id !== id) });
 }
 
-export function referencedIds(doc: ClassicDocument): { challenges: string[]; judges: string[] } {
+export function referencedIds(doc: ClassicDocument): { challenges: string[] } {
   const challenges: string[] = [];
-  const judges: string[] = [];
   for (const [path, text] of Object.entries(doc.files)) {
     try {
       const value = JSON.parse(text) as { id?: unknown };
       if (typeof value.id !== "string") continue;
       if (path.startsWith("challenges/")) challenges.push(value.id);
-      if (path.startsWith("judges/") || path.startsWith("sealed/judges/")) judges.push(value.id);
     } catch { /* invalid files surface in the issue panel */ }
   }
-  return { challenges, judges };
+  return { challenges };
+}
+
+/** Challenge IDs are stable per level; the teacher never picks from a global list. */
+function boundChallengeId(prefix: string, base: string, used: Set<string>): string {
+  const clean = base.replace(/[^a-z0-9_-]/gi, "").toLowerCase() || "level";
+  const maxLength = 64 - prefix.length;
+  let candidate = `${prefix}${clean.slice(0, Math.max(1, maxLength))}`;
+  for (let index = 2; used.has(candidate); index += 1) {
+    const suffix = `_${index}`;
+    candidate = `${prefix}${clean.slice(0, Math.max(1, maxLength - suffix.length))}${suffix}`;
+  }
+  return candidate;
+}
+
+function boundChallengeIdForLevel(doc: ClassicDocument, levelId: string): string {
+  const { challenges } = referencedIds(doc);
+  const used = new Set([
+    ...challenges,
+    ...Object.values(doc.levels).flatMap((level) => level.challenge ? [level.challenge.challengeId] : []),
+  ]);
+  return boundChallengeId("ch_", levelId, used);
+}
+
+function boundChallengeFile(level: ClassicLevelJson, challengeId: string, lang: ClassicLang): string {
+  return JSON.stringify({
+    id: challengeId, title: level.title || challengeId, description: level.objective,
+    lang, mode: "code", template: defaultTemplateForLanguage(lang),
+    goals: [], requireAllGoals: false, testCases: defaultTestCases(),
+  }, null, 2);
+}
+
+/** Enables or disables the level-owned challenge; disabling keeps its files so re-enabling restores the authored content. */
+export function setLevelChallenge(doc: ClassicDocument, levelId: string, enabled: boolean): ClassicDocument {
+  const level = doc.levels[levelId];
+  if (!level) return doc;
+  if (!enabled) {
+    if (!level.challenge) return doc;
+    return updateLevel(doc, levelId, { challenge: undefined });
+  }
+  if (level.challenge) return doc;
+  const reusable = reusableBoundChallenge(doc, levelId);
+  if (reusable) return updateLevel(doc, levelId, { challenge: reusable });
+  const challengeId = boundChallengeIdForLevel(doc, levelId);
+  const lang = doc.course.langs[0] ?? "javascript";
+  const files = {
+    ...doc.files,
+    [`challenges/${challengeId}.json`]: boundChallengeFile(level, challengeId, lang),
+  };
+  return updateLevel({ ...doc, files }, levelId, { challenge: { challengeId } });
+}
+
+/** Reuses a challenge file left behind by disabling this level, never another level's live challenge. */
+function reusableBoundChallenge(doc: ClassicDocument, levelId: string): ClassicChallengeRef | null {
+  const id = boundChallengeId("ch_", levelId, new Set());
+  if (Object.values(doc.levels).some((level) => level.challenge?.challengeId === id)) return null;
+  const raw = doc.files[`challenges/${id}.json`];
+  if (raw === undefined) return null;
+  try {
+    const parsed = classicChallengeSchema.safeParse(JSON.parse(raw));
+    return parsed.success && parsed.data.id === id ? { challengeId: id } : null;
+  } catch { return null; }
+}
+
+function removeChallengeFiles(
+  doc: ClassicDocument,
+  challengeId: string,
+  remaining: Record<string, ClassicLevelJson>,
+): ClassicDocument {
+  if (Object.values(remaining).some((item) => item.challenge?.challengeId === challengeId)) return doc;
+  const challengePath = `challenges/${challengeId}.json`;
+  if (doc.files[challengePath] === undefined) return doc;
+  const files = { ...doc.files };
+  delete files[challengePath];
+  return { ...doc, files };
 }
 
 export function addLevel(doc: ClassicDocument): ClassicDocument {
   const id = nextId("l", doc.course.levelOrder);
-  const { challenges, judges } = referencedIds(doc);
   const level: ClassicLevelJson = {
     schemaVersion: 1, id, chapterId: doc.course.chapters[0]?.id ?? "ch_main",
     title: `新关卡 ${id}`, objective: "完成挑战并通过判题。",
-    challenge: { challengeId: challenges[0] ?? "", publicJudgeId: judges[0] },
     dialogue: {}, unlock: { kind: "sequential" }, rewards: { points: 10 },
   };
   const updated = touch(doc, { levelOrder: [...doc.course.levelOrder, id] });
-  return { ...updated, levels: { ...updated.levels, [id]: level } };
+  const withLevel = { ...updated, levels: { ...updated.levels, [id]: level } };
+  return setLevelChallenge(withLevel, id, true);
 }
 
 export function removeLevel(doc: ClassicDocument, id: string): ClassicDocument {
+  const level = doc.levels[id];
   const levels = { ...doc.levels };
   delete levels[id];
-  return touch({ ...doc, levels }, { levelOrder: doc.course.levelOrder.filter((item) => item !== id) });
+  const challengeId = level?.challenge?.challengeId ?? boundChallengeId("ch_", id, new Set());
+  const cleaned = level ? removeChallengeFiles(doc, challengeId, levels) : doc;
+  return touch({ ...cleaned, levels }, { levelOrder: doc.course.levelOrder.filter((item) => item !== id) });
 }
 
 export function updateLevel(doc: ClassicDocument, id: string, patch: Partial<ClassicLevelJson>): ClassicDocument {

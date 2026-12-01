@@ -67,7 +67,7 @@ export function ClassicCourseContents({ outline, levelId, open, onClose, onLevel
                       </span>
                       <span className="classic-level-objective muted">{level.objective}</span>
                       <span className="classic-level-meta">
-                        <span>{LANG_LABEL[level.lang] ?? level.lang}</span>
+                        {level.lang && <span>{LANG_LABEL[level.lang] ?? level.lang}</span>}
                         {typeof level.estimatedMinutes === "number" && <span>{t("classic.estimatedMinutes", { minutes: level.estimatedMinutes })}</span>}
                         <span>{t("classic.points", { points: level.rewardPoints })}</span>
                         <span>{t("classic.attempts", { count: level.attemptCount })}</span>

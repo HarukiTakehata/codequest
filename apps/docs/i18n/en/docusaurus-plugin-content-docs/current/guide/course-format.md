@@ -35,17 +35,16 @@ sealed/judges/*
 classic/course.json
 classic/levels/*.json
 classic/dialogues/*.json
-challenges/*.json
-judges/*
-sealed/judges/*
+challenges/*.json        # embedded testCases; no judge binding
 licenses/*
 media/*、sounds/*
 ```
 
 - `levelOrder` is authoritative and must exactly match the level files.
 - Dialogue graphs must be acyclic, fully reachable, and terminate at `end`.
-- The first classic release accepts OI stdio judges for `mode: "code"` or `mode: "term", termMode: "script"`.
-- Classic packs cannot contain `maps/`, `tilesets/`, `events/`, or `database/`.
+- The first classic release accepts OI stdio test cases for `mode: "code"` or `mode: "term", termMode: "script"`.
+- Test-case `visibility` supports `public`, `title`, and `hidden`: public shows input/output and results, semi-public shows only title and pass status, private shows only the pass rate.
+- Classic packs cannot contain `maps/`, `tilesets/`, `events/`, `database/`, `judges/`, or `sealed/judges/`.
 
 ## Shared challenge and judge
 

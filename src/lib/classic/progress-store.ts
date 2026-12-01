@@ -107,5 +107,5 @@ async function migrateProgress(
 }
 
 export async function fingerprint(level: ClassicLevelJson): Promise<string> {
-  return sha256Hex(level.challenge.challengeId);
+  return sha256Hex(level.challenge?.challengeId ?? level.id);
 }

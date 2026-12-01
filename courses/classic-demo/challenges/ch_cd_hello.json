@@ -5,10 +5,43 @@
   "lang": "javascript",
   "mode": "code",
   "template": "// TODO: 用 console.log 输出 hello\nconsole.log(\"TODO\");\n",
-  "judge": "j_cd_hello",
   "goals": [
-    { "id": "g_log", "text": "使用 console.log 输出", "check": { "kind": "source-regex", "pattern": "console\\.log" } },
-    { "id": "g_out", "text": "输出中包含 hello", "check": { "kind": "output-contains", "value": "hello" } }
+    {
+      "id": "g_log",
+      "text": "使用 console.log 输出",
+      "check": {
+        "kind": "source-regex",
+        "pattern": "console\\.log"
+      }
+    },
+    {
+      "id": "g_out",
+      "text": "输出中包含 hello",
+      "check": {
+        "kind": "output-contains",
+        "value": "hello"
+      }
+    }
   ],
-  "requireAllGoals": false
+  "requireAllGoals": false,
+  "testCases": [
+    {
+      "id": "t1",
+      "name": "输出断言",
+      "stdin": "",
+      "expected": "hello\n",
+      "mode": "eol",
+      "visibility": "public",
+      "weight": 3
+    },
+    {
+      "id": "t2",
+      "name": "忽略输入断言",
+      "stdin": "ignored\n",
+      "expected": "hello\n",
+      "mode": "eol",
+      "visibility": "title",
+      "weight": 1
+    }
+  ]
 }

@@ -8,14 +8,17 @@ export const CLASSIC_MANIFEST_SCHEMA = "codequest-classic-pack-1";
 export function serializeClassic(doc: ClassicDocument): Record<string, string> {
   const files: Record<string, string> = {};
   for (const [path, text] of Object.entries(doc.files)) {
-    if (/^(?:challenges|judges|sealed\/judges|licenses|media|sounds)\//.test(path)) files[path] = text;
+    if (/^(?:challenges|licenses|media|sounds)\//.test(path)) files[path] = text;
   }
-  files["classic/course.json"] = JSON.stringify(doc.course, null, 2);
+  const course = classicCourseSchema.safeParse(doc.course);
+  files["classic/course.json"] = JSON.stringify(course.success ? course.data : doc.course, null, 2);
   for (const [id, level] of Object.entries(doc.levels)) {
-    files[`classic/levels/${id}.json`] = JSON.stringify(level, null, 2);
+    const parsed = classicLevelSchema.safeParse(level);
+    files[`classic/levels/${id}.json`] = JSON.stringify(parsed.success ? parsed.data : level, null, 2);
   }
   for (const [id, dialogue] of Object.entries(doc.dialogues)) {
-    files[`classic/dialogues/${id}.json`] = JSON.stringify(dialogue, null, 2);
+    const parsed = classicDialogueSchema.safeParse(dialogue);
+    files[`classic/dialogues/${id}.json`] = JSON.stringify(parsed.success ? parsed.data : dialogue, null, 2);
   }
   return files;
 }
@@ -64,7 +67,7 @@ function requireDocument(files: Record<string, string>): ClassicDocument {
   }
   const reuseFiles: Record<string, string> = {};
   for (const [path, text] of Object.entries(files)) {
-    if (/^(?:challenges|judges|sealed\/judges|licenses|media|sounds)\//.test(path)) reuseFiles[path] = text;
+    if (/^(?:challenges|licenses|media|sounds)\//.test(path)) reuseFiles[path] = text;
   }
   return { course: course.data, levels, dialogues, files: reuseFiles };
 }
@@ -77,7 +80,7 @@ export function isClassicManifest(value: unknown): value is { schema: string; fi
     && Object.values(record.files as Record<string, unknown>).every((item) => typeof item === "string");
 }
 
-/** Accepts a full manifest or one classic JSON document (course / level / dialogue / challenge / judge). */
+/** Accepts a full manifest or one classic JSON document (course / level / dialogue / challenge). */
 export function parseClassicImport(name: string, text: string, current: ClassicDocument): ClassicDocument {
   let value: unknown;
   try { value = JSON.parse(text); }
@@ -96,9 +99,8 @@ export function parseClassicImport(name: string, text: string, current: ClassicD
     candidate[`classic/dialogues/${dialogue.id}.json`] = text;
   } else {
     const id = typeof (value as { id?: unknown }).id === "string" ? String((value as { id: string }).id) : "";
-    if (!id) throw new Error(`${name} 不是 classic 课程文件，也不是可识别的挑战 / 判题配置。`);
-    if (name.includes("judge") || (value as { kind?: unknown }).kind === "oi") candidate[`judges/${id}.json`] = text;
-    else candidate[`challenges/${id}.json`] = text;
+    if (!id) throw new Error(`${name} 不是 classic 课程文件，也不是可识别的挑战配置。`);
+    candidate[`challenges/${id}.json`] = text;
   }
   return requireDocument(candidate);
 }

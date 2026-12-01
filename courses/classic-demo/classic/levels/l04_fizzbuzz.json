@@ -7,19 +7,34 @@
   "objective": "读取 n，依次输出 1..n：3 的倍数输出 Fizz，5 的倍数输出 Buzz，15 的倍数输出 FizzBuzz。",
   "estimatedMinutes": 20,
   "challenge": {
-    "challengeId": "ch_cd_fizzbuzz",
-    "publicJudgeId": "j_cd_fizzbuzz_public"
+    "challengeId": "ch_cd_fizzbuzz"
   },
-  "dialogue": { "outroDialogueId": "d04_finale" },
+  "dialogue": {
+    "outroDialogueId": "d04_finale"
+  },
   "unlock": {
     "kind": "condition",
     "conditions": [
-      { "kind": "levelPassed", "levelId": "l03_max" },
-      { "kind": "var", "key": "canCount", "op": "eq", "value": true }
+      {
+        "kind": "levelPassed",
+        "levelId": "l03_max"
+      },
+      {
+        "kind": "var",
+        "key": "canCount",
+        "op": "eq",
+        "value": true
+      }
     ]
   },
   "rewards": {
     "points": 40,
-    "variables": [{ "key": "courseComplete", "op": "set", "value": true }]
+    "variables": [
+      {
+        "key": "courseComplete",
+        "op": "set",
+        "value": true
+      }
+    ]
   }
 }

@@ -13,7 +13,7 @@ describe("classic pack import/export", () => {
     const files = serializeClassic(doc);
     for (const path of [
       "classic/course.json", "classic/levels/l01.json", `classic/dialogues/${dialogueId}.json`,
-      "challenges/ch_first.json", "judges/j_first_public.json",
+      "challenges/ch_first.json",
     ]) expect(files, path).toHaveProperty(path);
 
     const imported = parseClassicImport(

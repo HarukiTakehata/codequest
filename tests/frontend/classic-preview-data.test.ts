@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDialogue, addLevel, createStarterClassic, updateLevel } from "../../apps/editor/src/classic/model";
+import { addDialogue, addLevel, createStarterClassic, setLevelChallenge, updateLevel } from "../../apps/editor/src/classic/model";
 import { serializeClassic } from "../../apps/editor/src/classic/serialize";
 import { parseClassicPreviewPack } from "../../apps/web/src/classic-preview-data";
 import {
@@ -37,10 +37,21 @@ describe("classic editor preview handshake", () => {
     expect(data.outline.progress).toMatchObject({ completed: 0, total: 3 });
 
     const detail = data.levels.l01!;
-    expect(detail.challenge.template).toContain("console.log");
-    expect(detail.publicJudge.cases[0]).toMatchObject({ id: "t1", expected: "hello\n" });
+    expect(detail.challenge?.template).toContain("TODO");
+    expect(detail.testCases[0]).toMatchObject({ id: "t1", expected: "hello\n", visibility: "public" });
     expect(detail.dialogues.intro?.id).toBe(dialogueId);
     expect(data.dialogues[dialogueId]?.id).toBe(dialogueId);
+  });
+
+  it("previews a narrative-only level without a challenge or public judge", () => {
+    let doc = addLevel(createStarterClassic());
+    doc = setLevelChallenge(doc, "l01", false);
+    const parsed = parseClassicPreviewPack(serializeClassic(doc));
+    expect(parsed.error).toBeUndefined();
+    const detail = parsed.data!.levels.l01!;
+    expect(detail.challenge).toBeNull();
+    expect(detail.testCases).toEqual([]);
+    expect(parsed.data!.outline.levels.find((level) => level.id === "l01")?.lang).toBeUndefined();
   });
 
   it("previews the starter template before the author adds another level", () => {

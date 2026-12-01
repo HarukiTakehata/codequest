@@ -25,6 +25,7 @@ export async function recordClassicAttempt(
   assertRevision(request.baseRevision, progress.revision);
   const level = course.pack.levels[request.levelId];
   if (!level) throw new HttpError(404, "LEVEL_NOT_FOUND", "关卡不存在");
+  if (!level.challenge) throw new HttpError(422, "CHALLENGE_MISSING", "该关卡没有挑战");
   if (level.challenge.challengeId !== request.challengeId) {
     throw new HttpError(422, "CHALLENGE_MISMATCH", "challengeId 与关卡配置不一致");
   }
@@ -83,7 +84,7 @@ export async function recordClassicAttempt(
   };
 }
 
-function replayIntro(
+export function replayIntro(
   course: LoadedClassicCourse,
   progress: ClassicProgressData,
   level: LoadedClassicCourse["pack"]["levels"][string],

@@ -1,4 +1,3 @@
-import type { JudgeJson } from "../course-format.ts";
 import type { ClassicLevelJson } from "./format.ts";
 import type { ClassicProgressData } from "./progress-schema.ts";
 import type { ValidatedClassicPack } from "./validate.ts";
@@ -7,11 +6,11 @@ export function classicOutline(pack: ValidatedClassicPack, progress: ClassicProg
   const levels = pack.course.levelOrder.map((levelId, index) => {
     const level = pack.levels[levelId]!;
     const state = progress.levels[levelId] ?? { status: "locked" as const };
-    const challenge = pack.challenges.find((item) => item.id === level.challenge.challengeId)!;
+    const challenge = level.challenge ? pack.challenges.find((item) => item.id === level.challenge!.challengeId) : undefined;
     return {
       id: level.id, chapterId: level.chapterId, order: index + 1,
       title: level.title, summary: level.summary, objective: level.objective,
-      estimatedMinutes: level.estimatedMinutes, lang: challenge.lang,
+      estimatedMinutes: level.estimatedMinutes, lang: challenge?.lang,
       rewardPoints: level.rewards.points ?? 0, status: state.status,
       attemptCount: "attemptCount" in state ? state.attemptCount : 0,
       bestScore: state.status === "completed" ? state.bestScore : undefined,
@@ -52,10 +51,19 @@ export function classicLevelDetail(
   progress: ClassicProgressData,
   level: ClassicLevelJson,
 ) {
-  const challenge = pack.challenges.find((item) => item.id === level.challenge.challengeId)!;
-  const publicJudgeId = level.challenge.publicJudgeId ?? challenge.judge!;
-  const publicJudge = pack.judgeById.get(publicJudgeId)!.judge as Extract<JudgeJson, { kind: "oi" }>;
-  const { token: _token, judge: _judge, ...publicChallenge } = challenge;
+  const challenge = level.challenge ? pack.challenges.find((item) => item.id === level.challenge!.challengeId) : undefined;
+  const publicChallenge = challenge
+    ? (() => { const { testCases: _testCases, ...rest } = challenge; return rest; })()
+    : null;
+  const testCases = challenge
+    ? challenge.testCases.map((test) => {
+      if (test.visibility === "public") return test;
+      if (test.visibility === "title") {
+        return { id: test.id, name: test.name, stdin: test.stdin, visibility: test.visibility };
+      }
+      return { id: test.id, stdin: test.stdin, visibility: test.visibility };
+    })
+    : [];
   const state = progress.levels[level.id]!;
   return {
     courseVersion: pack.course.version,
@@ -72,13 +80,7 @@ export function classicLevelDetail(
       outroDialogueId: level.dialogue.outroDialogueId,
     },
     challenge: publicChallenge,
-    publicJudge: {
-      id: publicJudge.id,
-      cases: publicJudge.cases.map((test) => ({
-        id: test.id, name: test.name, stdin: test.stdin, expected: test.expected,
-        mode: test.mode, weight: test.weight,
-      })),
-    },
+    testCases,
     dialogues: {
       intro: level.dialogue.introDialogueId ? pack.dialogues[level.dialogue.introDialogueId] : undefined,
       outro: level.dialogue.outroDialogueId ? pack.dialogues[level.dialogue.outroDialogueId] : undefined,

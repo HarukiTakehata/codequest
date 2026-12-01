@@ -1,8 +1,0 @@
-{
-  "id": "j_cd_hello_public",
-  "kind": "oi",
-  "cases": [
-    { "id": "t1", "name": "空输入", "stdin": "", "expected": "hello\n", "mode": "eol" },
-    { "id": "t2", "name": "忽略 stdin", "stdin": "ignored\n", "expected": "hello\n", "mode": "eol" }
-  ]
-}

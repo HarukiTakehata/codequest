@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/index";
-import { sha256Hex } from "../../src/lib/crypto";
 import type { Env } from "../../src/types";
 import { applyAllMigrations, SqliteD1 } from "../helpers/sqlite-d1";
 import { MemoryR2 } from "../helpers/memory-r2";
@@ -107,44 +106,6 @@ async function complete(
   }, f.cookie);
 }
 
-async function publishClassicArtifact(f: Fixture): Promise<void> {
-  const encoder = new TextEncoder();
-  const contentEntries = Object.entries(f.pack).filter(([path]) => !path.startsWith("sealed/"));
-  const files = await Promise.all(contentEntries.map(async ([path, text]) => {
-    const sha256 = await sha256Hex(text);
-    await f.content.put(`blob/${sha256}`, text);
-    return { path, sha256, size: encoder.encode(text).byteLength, mime: "application/json", layer: "content" };
-  }));
-  const sealedEntries = Object.entries(f.pack).filter(([path]) => path.startsWith("sealed/judges/"));
-  const judgesSha256 = await sha256Hex(JSON.stringify(sealedEntries));
-  const artifact = {
-    schema: "1", courseKind: "classic",
-    course: { id: "classic-demo", slug: "classic-demo", title: "classic", langs: ["javascript"], difficulty: "beginner" },
-    version: "1.0.0", shellVersion: "web-classic-1.0.0", entry: "classic/course.json", files,
-    sealed: { judgesSha256, hiddenCaseCount: 13 }, licenses: [],
-    build: { tool: "cq-classic-builder", toolVersion: "0.1.0", reproducible: true },
-  };
-  const artifactText = JSON.stringify(artifact);
-  const manifestKey = "manifests/classic-demo/1.0.0.json";
-  await f.content.put(manifestKey, artifactText);
-  const now = new Date().toISOString();
-  f.db.sqlite.prepare(`INSERT INTO course_versions
-    (id, course_id, version, status, manifest_key, manifest_sha, size_bytes, file_count, created_at, published_at)
-    VALUES ('ver_classic_test','classic-demo','1.0.0','published',?1,?2,?3,?4,?5,?5)`)
-    .run(manifestKey, await sha256Hex(artifactText), encoder.encode(artifactText).byteLength, files.length, now);
-  for (const [path, text] of sealedEntries) {
-    const hash = await sha256Hex(text);
-    const size = encoder.encode(text).byteLength;
-    await f.sealed.put(`blob/${hash}`, text);
-    f.db.sqlite.prepare("INSERT OR IGNORE INTO blobs (sha256,size,mime) VALUES (?1,?2,'application/json')").run(hash, size);
-    f.db.sqlite.prepare(`INSERT INTO version_blobs (version_id,path,sha256,size,mime,layer)
-      VALUES ('ver_classic_test',?1,?2,?3,'application/json','sealed')`).run(path, hash, size);
-  }
-  f.db.sqlite.prepare(`UPDATE courses SET pack_json=NULL, pack_key=?1, bytes=?2, sha256=?3,
-    current_version_id='ver_classic_test' WHERE id='classic-demo'`)
-    .run(manifestKey, encoder.encode(artifactText).byteLength, await sha256Hex(artifactText));
-}
-
 describe("classic 课程读取与鉴权", () => {
   it("大纲和关卡接口需要登录", async () => {
     const f = await fixture();
@@ -169,8 +130,9 @@ describe("classic 课程读取与鉴权", () => {
     const detail = await f.call("/api/v1/courses/classic-demo/classic/levels/l01_hello", undefined, f.cookie);
     expect(detail.status).toBe(200);
     const text = await detail.text();
-    expect(text).toContain('"publicJudge"');
+    expect(text).toContain('"testCases"');
     expect(text).toContain('"expected":"hello\\n"');
+    expect(text).toContain('"visibility":"title"');
     expect(text).not.toContain("密封");
     expect(text).not.toContain('"sealed"');
     expect(text).not.toContain('"token"');
@@ -195,6 +157,56 @@ describe("classic 课程读取与鉴权", () => {
     expect(await detail.json()).toMatchObject({
       media: { mentor: ["sounds/mentor.png"], intro: ["media/intro.ogg"] },
     });
+  });
+
+  it("纯剧情关没有挑战也可通过对话直接完成并解锁下一关", async () => {
+    const narrativePack = classicDemoPack();
+    const level = classicJson<Record<string, unknown>>(narrativePack, "classic/levels/l01_hello.json");
+    delete level.challenge;
+    putClassicJson(narrativePack, "classic/levels/l01_hello.json", level);
+    const f = await fixture(narrativePack);
+    const before = await outline(f);
+    const detail = await f.call("/api/v1/courses/classic-demo/classic/levels/l01_hello", undefined, f.cookie);
+    expect(detail.status).toBe(200);
+    expect(await detail.json()).toMatchObject({ challenge: null, testCases: [] });
+    const completionId = crypto.randomUUID();
+    const started = await f.call("/api/v1/courses/classic-demo/classic/levels/l01_hello/narrative", {
+      completionId, baseRevision: before.progress.revision,
+      introTrace: [{ nodeId: "n2", optionId: "ready" }],
+    }, f.cookie);
+    expect(started.status).toBe(200);
+    expect(await started.json()).toMatchObject({ completion: null, outroDialogueId: "d_level_outro" });
+    const pending = await outline(f);
+    expect(pending.levels[0]!.status).toBe("awaiting_outro");
+    expect(pending.progress.points).toBe(0);
+
+    const finished = await complete(f, "l01_hello", completionId, pending.progress.revision, [{ nodeId: "n3", optionId: "continue" }]);
+    expect(finished.status).toBe(200);
+    const done = await outline(f);
+    expect(done.levels.map((item) => item.status)).toEqual(["completed", "in_progress", "locked", "locked"]);
+    expect(done.progress.points).toBe(10);
+    expect(done.progress.variables.greeted).toBe(true);
+  });
+
+  it("无结语的纯剧情关一次完成", async () => {
+    const narrativePack = classicDemoPack();
+    const level = classicJson<Record<string, unknown>>(narrativePack, "classic/levels/l01_hello.json");
+    delete level.challenge;
+    (level.dialogue as Record<string, unknown>).outroDialogueId = undefined;
+    putClassicJson(narrativePack, "classic/levels/l01_hello.json", level);
+    const f = await fixture(narrativePack);
+    const before = await outline(f);
+    const completionId = crypto.randomUUID();
+    const started = await f.call("/api/v1/courses/classic-demo/classic/levels/l01_hello/narrative", {
+      completionId, baseRevision: before.progress.revision,
+      introTrace: [{ nodeId: "n2", optionId: "ready" }],
+    }, f.cookie);
+    expect(started.status).toBe(200);
+    expect(await started.json()).toMatchObject({ completion: { completionId, levelId: "l01_hello" } });
+    const done = await outline(f);
+    expect(done.levels[0]!.status).toBe("completed");
+    expect(done.levels[1]!.status).toBe("in_progress");
+    expect(done.progress.points).toBe(10);
   });
 
   it("课程列表暴露 kind，整包与通用内容路由不能绕过关卡锁定", async () => {
@@ -229,7 +241,7 @@ describe("classic 课程读取与鉴权", () => {
   });
 });
 
-describe("classic attempt 幂等与密封判题", () => {
+describe("classic attempt 幂等与测试用例可见性", () => {
   it("通过后进入 awaiting_outro，下一关仍锁定，幂等重试不重复计数", async () => {
     const f = await fixture();
     const first = await submit(f, "l01_hello");
@@ -238,13 +250,14 @@ describe("classic attempt 幂等与密封判题", () => {
     expect(body.verdict).toMatchObject({ passed: true, score: 100 });
     expect(body.verdict.completionId).toEqual(expect.any(String));
     expect(body.verdict.results).toHaveLength(2);
-    for (const result of body.verdict.results) {
-      expect(result).toMatchObject({ visibility: "sealed", passed: true, reason: "ok" });
-      expect(result).not.toHaveProperty("expected");
-      expect(result).not.toHaveProperty("diff");
-      expect(result).not.toHaveProperty("name");
-      expect(result).not.toHaveProperty("weight");
-    }
+    const [publicResult, titleResult] = body.verdict.results;
+    expect(publicResult).toMatchObject({ visibility: "public", passed: true, reason: "ok", expected: "hello\n" });
+    expect(publicResult).toHaveProperty("diff");
+    expect(titleResult).toMatchObject({ visibility: "title", passed: true, reason: "ok" });
+    expect(titleResult).not.toHaveProperty("expected");
+    expect(titleResult).not.toHaveProperty("diff");
+    expect(titleResult).not.toHaveProperty("name");
+    expect(titleResult).not.toHaveProperty("weight");
     const pendingOutline = await outline(f);
     expect(pendingOutline.levels[1]!.status).toBe("locked");
     expect(pendingOutline.levels[0]).toMatchObject({ status: "awaiting_outro", completionId: body.verdict.completionId });
@@ -265,37 +278,44 @@ describe("classic attempt 幂等与密封判题", () => {
     expect(await conflict.json()).toMatchObject({ error: { code: "ATTEMPT_CONFLICT" } });
   });
 
-  it("公开 judge 返回公开 expected/diff，不返回密封名称", async () => {
-    const pack = classicDemoPack();
-    const challenge = classicJson<Record<string, unknown>>(pack, "challenges/ch_cd_hello.json");
-    challenge.judge = "j_cd_hello_public";
-    putClassicJson(pack, "challenges/ch_cd_hello.json", challenge);
-    const level = classicJson<Record<string, unknown>>(pack, "classic/levels/l01_hello.json");
-    (level.challenge as Record<string, unknown>).publicJudgeId = "j_cd_hello_public";
-    putClassicJson(pack, "classic/levels/l01_hello.json", level);
-    const f = await fixture(pack);
-    const submitted = await submit(f, "l01_hello", { wrong: true });
-    expect(submitted.response.status).toBe(200);
-    const body = await submitted.response.json() as AttemptResponse;
-    expect(body.verdict.results[0]).toMatchObject({
-      visibility: "public", passed: false, reason: "output", expected: "hello\n",
-    });
-    expect(body.verdict.results[0]).toHaveProperty("diff");
+  it("全公开返回 expected/diff，半公开只返回通过状态，非公开只返回聚合结果", async () => {
+    const f = await fixture();
+    const submitted = await submit(f, "l02_sum", { wrong: true });
+    expect(submitted.response.status).toBe(403);
+    // Unlock l02 through the normal path first.
+    const first = await submit(f, "l01_hello");
+    const firstBody = await first.response.json() as AttemptResponse;
+    await complete(f, "l01_hello", firstBody.verdict.completionId!, 1, [{ nodeId: "n3", optionId: "continue" }]);
+    const second = await submit(f, "l02_sum", { wrong: true });
+    expect(second.response.status).toBe(200);
+    const body = await second.response.json() as AttemptResponse;
+    const publicResults = body.verdict.results.filter((result) => result.visibility === "public");
+    const titleResults = body.verdict.results.filter((result) => result.visibility === "title");
+    const hiddenResults = body.verdict.results.filter((result) => result.visibility === "hidden");
+    expect(publicResults.length).toBeGreaterThan(0);
+    expect(titleResults.length).toBeGreaterThan(0);
+    expect(hiddenResults.length).toBeGreaterThan(0);
+    expect(publicResults[0]).toHaveProperty("expected");
+    expect(publicResults[0]).toHaveProperty("diff");
+    for (const result of [...titleResults, ...hiddenResults]) {
+      expect(result).not.toHaveProperty("expected");
+      expect(result).not.toHaveProperty("diff");
+      expect(result).not.toHaveProperty("name");
+    }
     expect(JSON.stringify(body.verdict.results)).not.toContain("密封");
   });
 
-  it("已发布 classic artifact 从 CQ_SEALED 判题且不把密封配置写入公开桶", async () => {
+  it("关卡详情只下发可运行的测试数据，半公开与非公开不泄露期望输出", async () => {
     const f = await fixture();
-    await publishClassicArtifact(f);
-    const submitted = await submit(f, "l01_hello");
-    expect(submitted.response.status, await submitted.response.clone().text()).toBe(200);
-    const body = await submitted.response.json() as AttemptResponse;
-    expect(body.verdict.passed).toBe(true);
-    expect(body.verdict.results.every((result) => result.visibility === "sealed")).toBe(true);
-    expect([...f.content.objects.keys()].some((key) => key.includes("sealed/judges"))).toBe(false);
-    // 4 个密封判题 blob；另有 1 个 legacy 整包快照也存放在 CQ_SEALED（服务端专用）。
-    expect(f.sealed.puts.filter((key) => key.startsWith("blob/")).length).toBe(4);
-    expect(f.sealed.puts.length).toBe(5);
+    const detail = await f.call("/api/v1/courses/classic-demo/classic/levels/l01_hello", undefined, f.cookie);
+    expect(detail.status).toBe(200);
+    const body = await detail.json() as { testCases: Array<Record<string, unknown>> };
+    const publicCase = body.testCases.find((test) => test.visibility === "public")!;
+    const titleCase = body.testCases.find((test) => test.visibility === "title")!;
+    expect(publicCase).toMatchObject({ expected: "hello\n", visibility: "public" });
+    expect(titleCase).toMatchObject({ name: "忽略输入断言", visibility: "title" });
+    expect(titleCase).not.toHaveProperty("expected");
+    expect(titleCase).not.toHaveProperty("mode");
   });
 
   it("同一 attempt 并发提交只产生一个 completion 和一次计数", async () => {
@@ -316,7 +336,7 @@ describe("classic attempt 幂等与密封判题", () => {
     expect(failed.response.status).toBe(200);
     const failedBody = await failed.response.json() as AttemptResponse;
     expect(failedBody.verdict.passed).toBe(false);
-    expect(failedBody.verdict.results[0]).toMatchObject({ visibility: "sealed", passed: false, reason: "output" });
+    expect(failedBody.verdict.results[0]).toMatchObject({ visibility: "public", passed: false, reason: "output" });
     expect((await outline(f)).levels[1]!.status).toBe("locked");
 
     const missing = { ...failed.body, attemptId: crypto.randomUUID(), baseRevision: 1, runs: failed.body.runs.slice(1) };

@@ -1,5 +1,4 @@
-import { classicCourseSchema, classicDialogueSchema, classicLevelSchema, type ClassicLevelJson } from "../../../src/lib/classic/format";
-import { challengeSchema, judgeSchema, type ChallengeJson, type JudgeJson } from "../../../src/lib/course-format";
+import { classicChallengeSchema, classicCourseSchema, classicDialogueSchema, classicLevelSchema, type ClassicChallengeJson, type ClassicLevelJson } from "../../../src/lib/classic/format";
 import type {
   ClassicDialogue, ClassicLevelDetail, ClassicLevelSummary, ClassicOutline, CourseInfo,
 } from "./api";
@@ -60,15 +59,6 @@ function readMediaUrls(files: Record<string, string>): ClassicPreviewMediaUrls {
   return { images, audio };
 }
 
-function readJudge(files: Record<string, string>, path: string): JudgeJson | null {
-  const value = readJson(files, path);
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const raw = { ...(value as Record<string, unknown>) };
-  delete raw.sealed;
-  const parsed = judgeSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
-}
-
 function zodIssuePath(path: PropertyKey[]): string {
   return path.length
     ? `$${path.map((part) => typeof part === "number" ? `[${part}]` : `.${String(part)}`).join("")}`
@@ -104,24 +94,17 @@ export function parseClassicPreviewPack(files: Record<string, string>): ClassicP
     if (parsed.success) dialogues[parsed.data.id] = parsed.data as unknown as ClassicDialogue;
   }
 
-  const challenges = new Map<string, ChallengeJson>();
+  const challenges = new Map<string, ClassicChallengeJson>();
   for (const [path] of Object.entries(files)) {
     if (!/^challenges\/[^/]+\.json$/.test(path)) continue;
-    const parsed = challengeSchema.safeParse(readJson(files, path));
+    const parsed = classicChallengeSchema.safeParse(readJson(files, path));
     if (parsed.success) challenges.set(parsed.data.id, parsed.data);
-  }
-
-  const judges = new Map<string, JudgeJson>();
-  for (const [path] of Object.entries(files)) {
-    if (!/^(?:judges|sealed\/judges)\/[^/]+\.json$/.test(path)) continue;
-    const judge = readJudge(files, path);
-    if (judge) judges.set(judge.id, judge);
   }
 
   const levelOrder = course.levelOrder.filter((id) => levels.has(id));
   const summaries: ClassicLevelSummary[] = levelOrder.map((levelId, index) => {
     const level = levels.get(levelId)!;
-    const challenge = challenges.get(level.challenge.challengeId);
+    const challenge = level.challenge ? challenges.get(level.challenge.challengeId) : undefined;
     return {
       id: level.id,
       chapterId: level.chapterId,
@@ -130,7 +113,7 @@ export function parseClassicPreviewPack(files: Record<string, string>): ClassicP
       summary: level.summary,
       objective: level.objective,
       estimatedMinutes: level.estimatedMinutes,
-      lang: challenge?.lang ?? course.langs[0] ?? "javascript",
+      lang: challenge?.lang,
       rewardPoints: level.rewards.points ?? 0,
       // Preview never locks levels: authors must be able to inspect any level.
       status: "in_progress",
@@ -179,15 +162,7 @@ export function parseClassicPreviewPack(files: Record<string, string>): ClassicP
   for (const levelId of levelOrder) {
     const level = levels.get(levelId)!;
     const summary = summaryById.get(levelId)!;
-    const challenge = challenges.get(level.challenge.challengeId);
-    const publicJudgeId = level.challenge.publicJudgeId ?? challenge?.judge;
-    const publicJudge = publicJudgeId ? judges.get(publicJudgeId) : undefined;
-    const publicCases = publicJudge?.kind === "oi"
-      ? publicJudge.cases.map((test) => ({
-        id: test.id, name: test.name, stdin: test.stdin, expected: test.expected,
-        mode: test.mode ?? "eol", weight: test.weight,
-      }))
-      : [];
+    const challenge = level.challenge ? challenges.get(level.challenge.challengeId) : undefined;
     const intro = level.dialogue.introDialogueId ? dialogues[level.dialogue.introDialogueId] : undefined;
     const outro = level.dialogue.outroDialogueId ? dialogues[level.dialogue.outroDialogueId] : undefined;
     details[levelId] = {
@@ -197,24 +172,21 @@ export function parseClassicPreviewPack(files: Record<string, string>): ClassicP
         ...summary,
         chapterId: level.chapterId,
       },
-      challenge: {
-        id: challenge?.id ?? level.challenge.challengeId,
-        title: challenge?.title ?? level.title,
-        description: challenge?.description ?? "",
-        lang: challenge?.lang ?? course.langs[0] ?? "javascript",
-        mode: challenge?.mode ?? "code",
-        template: challenge?.template ?? "",
-        templates: challenge?.templates,
-        goals: challenge?.goals ?? [],
-        requireAllGoals: challenge?.requireAllGoals ?? false,
-        presetFiles: challenge?.presetFiles ?? {},
-        termMode: challenge?.termMode,
-        hint: challenge?.hint,
-      },
-      publicJudge: {
-        id: publicJudge?.id ?? publicJudgeId ?? "",
-        cases: publicCases,
-      },
+      challenge: challenge ? {
+        id: challenge.id,
+        title: challenge.title,
+        description: challenge.description,
+        lang: challenge.lang,
+        mode: challenge.mode,
+        template: challenge.template,
+        templates: challenge.templates,
+        goals: challenge.goals ?? [],
+        requireAllGoals: challenge.requireAllGoals ?? false,
+        presetFiles: challenge.presetFiles ?? {},
+        termMode: challenge.termMode,
+        hint: challenge.hint,
+      } : null,
+      testCases: challenge?.testCases ?? [],
       dialogues: { intro, outro },
       speakers: course.speakers,
       variables: course.variables,

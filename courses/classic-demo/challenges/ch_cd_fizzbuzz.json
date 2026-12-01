@@ -5,10 +5,61 @@
   "lang": "javascript",
   "mode": "code",
   "template": "const n = Number(readline());\nfor (let i = 1; i <= n; i++) {\n  // TODO: 按 FizzBuzz 规则输出 i\n  console.log(i);\n}\n",
-  "judge": "j_cd_fizzbuzz",
   "goals": [
-    { "id": "g_loop", "text": "使用循环遍历 1..n", "check": { "kind": "source-regex", "pattern": "for\\s*\\(" } },
-    { "id": "g_judge", "text": "通过全部测试点", "check": { "kind": "testcase", "all": true } }
+    {
+      "id": "g_loop",
+      "text": "使用循环遍历 1..n",
+      "check": {
+        "kind": "source-regex",
+        "pattern": "for\\s*\\("
+      }
+    },
+    {
+      "id": "g_judge",
+      "text": "通过全部测试点",
+      "check": {
+        "kind": "testcase",
+        "all": true
+      }
+    }
   ],
-  "requireAllGoals": false
+  "requireAllGoals": false,
+  "testCases": [
+    {
+      "id": "t1",
+      "name": "n=1",
+      "stdin": "1\n",
+      "expected": "1\n",
+      "mode": "eol",
+      "visibility": "public",
+      "weight": 1
+    },
+    {
+      "id": "t2",
+      "name": "n=3",
+      "stdin": "3\n",
+      "expected": "1\n2\nFizz\n",
+      "mode": "eol",
+      "visibility": "public",
+      "weight": 1
+    },
+    {
+      "id": "t3",
+      "name": "n=5",
+      "stdin": "5\n",
+      "expected": "1\n2\nFizz\n4\nBuzz\n",
+      "mode": "eol",
+      "visibility": "title",
+      "weight": 1
+    },
+    {
+      "id": "t4",
+      "name": "n=15",
+      "stdin": "15\n",
+      "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n",
+      "mode": "eol",
+      "visibility": "hidden",
+      "weight": 2
+    }
+  ]
 }

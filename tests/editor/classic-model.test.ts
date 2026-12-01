@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   addDialogue, addLevel, createStarterClassic, moveLevel, patchNode, referencedIds,
-  removeDialogue, removeLevel, removeNode, removeSpeaker, renameNode, updateDialogue, updateLevel,
-  updateSpeaker,
+  removeDialogue, removeLevel, removeNode, removeSpeaker, renameNode, setLevelChallenge,
+  updateDialogue, updateLevel, updateSpeaker,
 } from "../../apps/editor/src/classic/model";
 import { validateClassicDocument } from "../../apps/editor/src/classic/validate";
 
@@ -16,7 +16,7 @@ describe("classic level editor model", () => {
     expect(doc.course.levelOrder).toEqual(["l_intro"]);
     expect(doc.levels.l_intro).toMatchObject({
       chapterId: "ch_main",
-      challenge: { challengeId: "ch_first", publicJudgeId: "j_first_public" },
+      challenge: { challengeId: "ch_first" },
       dialogue: { introDialogueId: "d01_intro" },
     });
     expect(doc.dialogues.d01_intro?.nodes[0]).toMatchObject({ type: "line", speakerId: "mentor" });
@@ -29,7 +29,9 @@ describe("classic level editor model", () => {
     doc = addLevel(doc);
     expect(doc.course.levelOrder).toEqual(["l_intro", "l01", "l02"]);
     expect(Object.keys(doc.levels)).toEqual(["l_intro", "l01", "l02"]);
-    expect(referencedIds(doc)).toEqual({ challenges: ["ch_first"], judges: ["j_first_public"] });
+    expect(doc.levels.l01?.challenge).toEqual({ challengeId: "ch_l01" });
+    expect(doc.levels.l02?.challenge).toEqual({ challengeId: "ch_l02" });
+    expect(referencedIds(doc)).toEqual({ challenges: ["ch_first", "ch_l01", "ch_l02"] });
 
     doc = updateLevel(doc, "l01", { title: "第一关" });
     expect(doc.levels.l01?.title).toBe("第一关");
@@ -41,7 +43,38 @@ describe("classic level editor model", () => {
     doc = removeLevel(doc, "l02");
     expect(doc.course.levelOrder).toEqual(["l_intro", "l01"]);
     expect(doc.levels.l02).toBeUndefined();
+    expect(doc.files["challenges/ch_l02.json"]).toBeUndefined();
     expect(validateClassicDocument(doc)).toEqual([]);
+  });
+
+  it("toggles a level-owned challenge and supports narrative-only levels", () => {
+    let doc = addLevel(createStarterClassic());
+    expect(doc.levels.l01?.challenge?.challengeId).toBe("ch_l01");
+    const challenge = JSON.parse(doc.files["challenges/ch_l01.json"]!);
+    doc.files["challenges/ch_l01.json"] = JSON.stringify({ ...challenge, template: "// authored\n" });
+    expect(validateClassicDocument(doc)).toEqual([]);
+
+    doc = setLevelChallenge(doc, "l01", false);
+    expect(doc.levels.l01?.challenge).toBeUndefined();
+    expect(doc.files["challenges/ch_l01.json"]).toBeDefined();
+    expect(validateClassicDocument(doc)).toEqual([]);
+
+    doc = setLevelChallenge(doc, "l01", true);
+    expect(doc.levels.l01?.challenge).toEqual({ challengeId: "ch_l01" });
+    expect(JSON.parse(doc.files["challenges/ch_l01.json"]!).testCases).toHaveLength(1);
+    expect(JSON.parse(doc.files["challenges/ch_l01.json"]!).template).toBe("// authored\n");
+    expect(validateClassicDocument(doc)).toEqual([]);
+
+    doc = removeLevel(doc, "l01");
+    expect(doc.files["challenges/ch_l01.json"]).toBeUndefined();
+  });
+
+  it("cleans up a disabled level challenge when the level is removed", () => {
+    let doc = addLevel(createStarterClassic());
+    doc = setLevelChallenge(doc, "l01", false);
+    expect(doc.files["challenges/ch_l01.json"]).toBeDefined();
+    doc = removeLevel(doc, "l01");
+    expect(doc.files["challenges/ch_l01.json"]).toBeUndefined();
   });
 
   it("removes dialogue references from levels when a dialogue is deleted", () => {

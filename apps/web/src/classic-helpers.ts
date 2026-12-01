@@ -3,7 +3,10 @@ import type { DialogueTraceEntry } from "./components/ClassicDialoguePlayer";
 
 export function buildClassicAttemptBody(args: {
   attemptId: string;
-  detail: Pick<ClassicLevelDetail, "courseVersion" | "revision" | "challenge"> & { level: { id: string } };
+  detail: Pick<ClassicLevelDetail, "courseVersion" | "revision"> & {
+    level: { id: string };
+    challenge: NonNullable<ClassicLevelDetail["challenge"]>;
+  };
   codeHash: string;
   introTrace: DialogueTraceEntry[];
   runs: Array<{ caseId: string; stdout: string; stderr: string; exitCode: number }>;

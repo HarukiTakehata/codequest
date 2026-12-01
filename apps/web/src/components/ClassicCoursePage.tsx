@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ListTree, Play, Send } from "lucide-react";
 import { MarkdownContent } from "@codequest/markdown-ui";
-import { compareOutput, type DiffMode } from "@codequest/judge";
-import { ApiError, classic, type ClassicAttemptVerdict, type ClassicDialogue, type ClassicLevelDetail, type ClassicOutline, type CourseInfo } from "../api";
+import { compareOutput, evaluateGoals, type DiffMode, type GoalStatus, type RunResponse } from "@codequest/judge";
+import { ApiError, classic, type ClassicAttemptVerdict, type ClassicCaseVerdict, type ClassicDialogue, type ClassicLevelDetail, type ClassicOutline, type ClassicTestCaseView, type CourseInfo } from "../api";
 import { buildClassicAttemptBody, isRevisionConflict, nextAttemptAfterVerdict, shouldClearAttempt } from "../classic-helpers";
 import { runCode } from "../runners";
 import { useI18n } from "../i18n/I18nProvider";
@@ -11,10 +11,11 @@ import { GoalPanel } from "./GoalPanel";
 import { JudgePanel } from "./JudgePanel";
 import { ClassicDialoguePlayer, type DialogueTraceEntry } from "./ClassicDialoguePlayer";
 import { ClassicCourseContents } from "./ClassicCourseContents";
+import { ClassicTestCaseCards } from "./ClassicTestCaseCards";
 import "driver.js/dist/driver.css";
 import { createTour, getClassicTourSteps, hasSeenTour, shouldAutoStartTour } from "../tour";
 
-type JudgeResult = { passed: boolean; score: number; total: number; results: Array<any> };
+type JudgeResult = { passed: boolean; score: number; total: number; results: ClassicCaseVerdict[] };
 
 export interface ClassicPreviewSession {
   /** Increments whenever the editor posts a new draft snapshot. */
@@ -31,6 +32,7 @@ export interface ClassicPreviewSession {
 
 const LANG_LABEL: Record<string, string> = { javascript: "JavaScript", python: "Python", java: "Java", cpp: "C/C++", shell: "Shell" };
 const NARROW_SCREEN_QUERY = "(max-width: 900px)";
+const MOBILE_EDITOR_QUERY = "(pointer: coarse)";
 
 function mergePreviewOutline(previous: ClassicOutline | null, next: ClassicOutline): ClassicOutline {
   if (!previous) return next;
@@ -65,10 +67,40 @@ function isNarrowScreen() {
   return typeof window !== "undefined" && Boolean(window.matchMedia?.(NARROW_SCREEN_QUERY).matches);
 }
 
+function isMobileEditor() {
+  // 窄屏布局不等于移动设备：编辑器预览 iframe 在桌面上也常是窄的。
+  // 只读降级只应针对触屏/粗指针的移动输入，否则桌面预览会误报“请在桌面端编辑”。
+  return typeof window !== "undefined" && Boolean(window.matchMedia?.(MOBILE_EDITOR_QUERY).matches);
+}
+
 async function sha256Hex(text: string): Promise<string> {
   const data = new TextEncoder().encode(text);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+type AttemptRun = { caseId: string; stdout: string; stderr: string; exitCode: number };
+
+function normalizedDiffMode(mode?: string): DiffMode {
+  return mode && ["exact", "eol", "ws", "regex-line", "numeric-tol"].includes(mode) ? mode as DiffMode : "eol";
+}
+
+function verdictForCase(testCase: ClassicTestCaseView, run: AttemptRun): ClassicCaseVerdict {
+  const mode = normalizedDiffMode(testCase.mode);
+  const expected = testCase.expected;
+  if (expected === undefined) {
+    return { caseId: testCase.id, visibility: testCase.visibility, passed: false, reason: "missing" };
+  }
+  const diff = compareOutput(expected, run.stdout, mode);
+  const passed = !run.stderr && diff.length === 0;
+  const reason = run.stderr ? "stderr" as const : passed ? "ok" as const : "output" as const;
+  if (testCase.visibility !== "public") {
+    return { caseId: testCase.id, visibility: testCase.visibility, passed, reason };
+  }
+  return {
+    caseId: testCase.id, visibility: "public", passed, reason,
+    actual: run.stdout, stderr: run.stderr, exitCode: run.exitCode, expected, diff,
+  };
 }
 
 function attemptKey(courseId: string, levelId: string) { return `codequest:classic:attempt:${courseId}:${levelId}`; }
@@ -94,9 +126,13 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [activeLang, setActiveLang] = useState("");
+  const codeByLangRef = useRef<Record<string, string>>({});
   const [introDone, setIntroDone] = useState(false);
   const [introTrace, setIntroTrace] = useState<DialogueTraceEntry[]>([]);
   const [output, setOutput] = useState("");
+  const [lastRun, setLastRun] = useState<RunResponse | null>(null);
+  const [goals, setGoals] = useState<GoalStatus[]>([]);
   const [judge, setJudge] = useState<JudgeResult | null>(null);
   const [running, setRunning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -105,8 +141,9 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   const [pendingCompletion, setPendingCompletion] = useState<{ completionId: string; outroDialogueId?: string } | null>(null);
   const [completing, setCompleting] = useState(false);
   const [narrow, setNarrow] = useState(isNarrowScreen);
+  const [mobileEditor, setMobileEditor] = useState(isMobileEditor);
   const [tocOpen, setTocOpen] = useState(() => !isNarrowScreen());
-  const editorReadOnly = narrow;
+  const editorReadOnly = mobileEditor;
   const tourRef = useRef<ReturnType<typeof createTour> | null>(null);
   const tocButtonRef = useRef<HTMLButtonElement | null>(null);
   const detailLevelRef = useRef<string | null>(null);
@@ -117,6 +154,15 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
     const media = window.matchMedia?.(NARROW_SCREEN_QUERY);
     if (!media) return;
     const update = () => { setNarrow(media.matches); setTocOpen(!media.matches); };
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia?.(MOBILE_EDITOR_QUERY);
+    if (!media) return;
+    const update = () => setMobileEditor(media.matches);
+    update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
@@ -194,18 +240,24 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
     }
     let cancelled = false;
     setDetailLoading(true); setDetailError(null); setNotice(null);
-    if (!preserveDialogueState) { setJudge(null); setOutput(""); setPendingCompletion(null); }
+    if (!preserveDialogueState) { setJudge(null); setOutput(""); setLastRun(null); setPendingCompletion(null); }
     const nextAttempt = loadAttemptId(course.id, levelId);
     setAttemptId(nextAttempt);
     const apply = (next: ClassicLevelDetail) => {
       if (cancelled) return;
       setDetail(next);
-      const template = next.challenge.template ?? "";
-      setCode((previous) => {
-        if (preserveDialogueState && challengeTemplateRef.current === template) return previous;
+      const challenge = next.challenge;
+      const nextLang = challenge?.lang ?? "";
+      const template = challenge?.template ?? "";
+      const keepCode = preserveDialogueState && challengeTemplateRef.current === template;
+      if (!keepCode) {
         challengeTemplateRef.current = template;
-        return template;
-      });
+        codeByLangRef.current = nextLang ? { [nextLang]: template } : {};
+        setActiveLang(nextLang);
+        setCode(template);
+      } else {
+        setActiveLang((prev) => prev || nextLang);
+      }
       setIntroTrace([]);
       setIntroDone(preserveDialogueState ? (done) => done : !next.dialogues.intro);
     };
@@ -232,42 +284,64 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   }, [course.id, levelId, outline, preview, t]);
 
   const visibleCode = code;
-  const publicCases = detail?.publicJudge.cases ?? [];
+  const testCases = detail?.testCases ?? [];
+  const publicCases = testCases.filter((testCase) => testCase.visibility === "public");
+
+  const executeCases = useCallback(async (cases: ClassicTestCaseView[]) => {
+    const challenge = detail?.challenge;
+    if (!detail || !challenge) return null;
+    const lang = (activeLang || challenge.lang) as any;
+    const runs: AttemptRun[] = [];
+    for (const testCase of cases) {
+      const r = await runCode(lang, { lang, code, stdin: testCase.stdin ?? "", files: challenge.presetFiles ?? {}, timeoutMs: 5000 });
+      runs.push({
+        caseId: testCase.id, stdout: r.stdout ?? "", stderr: r.stderr ?? "",
+        exitCode: typeof r.exitCode === "number" ? r.exitCode : r.stderr ? 1 : 0,
+      });
+    }
+    return runs;
+  }, [activeLang, code, detail]);
 
   const runLocal = useCallback(async () => {
-    if (!detail) return null;
+    if (!detail?.challenge) return null;
     setRunning(true); setNotice(null);
     try {
-      const lang = detail.challenge.lang as any;
-      const runs: Array<{ caseId: string; stdout: string; stderr: string; exitCode: number }> = [];
-      const results: any[] = [];
-      let stdoutAll = "";
-      for (const testCase of publicCases) {
-        const r = await runCode(lang, { lang, code, stdin: testCase.stdin ?? "", files: detail.challenge.presetFiles ?? {}, timeoutMs: 5000 });
-        runs.push({ caseId: testCase.id, stdout: r.stdout ?? "", stderr: r.stderr ?? "", exitCode: typeof r.exitCode === "number" ? r.exitCode : r.stderr ? 1 : 0 });
-        stdoutAll += r.stdout ?? "";
-        const mode = String((testCase as any).mode ?? "eol") as DiffMode;
-        const normalizedMode: DiffMode = ["exact", "eol", "ws", "regex-line", "numeric-tol"].includes(mode) ? mode : "eol";
-        const diff = compareOutput(String(testCase.expected ?? ""), r.stdout ?? "", normalizedMode);
-        const passed = !r.stderr && diff.length === 0;
-        results.push({ caseId: testCase.id, visibility: "public", passed, reason: r.stderr ? "stderr" : passed ? "ok" : "output", actual: r.stdout ?? "", stderr: r.stderr ?? "", exitCode: r.exitCode, expected: testCase.expected, name: testCase.name, mode, diff });
-      }
-      setOutput(stdoutAll);
-      setJudge({ passed: results.every((r) => r.passed), score: Math.round((results.filter((r) => r.passed).length / Math.max(1, results.length)) * 100), total: results.length, results });
+      const runs = await executeCases(publicCases);
+      if (!runs) return null;
+      const results = publicCases.map((testCase, index) => verdictForCase(testCase, runs[index]!));
+      const stdout = runs.map((run) => run.stdout).join("");
+      const stderr = runs.map((run) => run.stderr).filter(Boolean).join("\n");
+      setOutput(stdout);
+      setLastRun({ stdout, stderr, exitCode: runs.some((run) => run.exitCode !== 0) ? (runs.find((run) => run.exitCode !== 0)?.exitCode ?? 1) : 0 });
+      setJudge({
+        passed: results.every((result) => result.passed),
+        score: Math.round((results.filter((result) => result.passed).length / Math.max(1, results.length)) * 100),
+        total: results.length, results,
+      });
       return { runs, results };
     } finally { setRunning(false); }
-  }, [code, detail, publicCases]);
+  }, [detail, executeCases, publicCases]);
 
   const submit = useCallback(async () => {
-    if (!detail || !outline || !levelId) return;
+    const challenge = detail?.challenge;
+    if (!detail || !challenge || !outline || !levelId) return;
     setSubmitting(true); setNotice(null);
     try {
-      const local = await runLocal();
-      if (!local) return;
+      const runs = await executeCases(testCases);
+      if (!runs) return;
+      const publicStdout = runs.filter((_, index) => testCases[index]?.visibility === "public").map((run) => run.stdout).join("");
+      const publicRuns = runs.filter((_, index) => testCases[index]?.visibility === "public");
+      setOutput(publicStdout);
+      setLastRun({
+        stdout: publicStdout,
+        stderr: publicRuns.map((run) => run.stderr).filter(Boolean).join("\n"),
+        exitCode: publicRuns.some((run) => run.exitCode !== 0) ? (publicRuns.find((run) => run.exitCode !== 0)?.exitCode ?? 1) : 0,
+      });
       if (preview) {
-        const passed = local.results.length > 0 && local.results.every((r) => r.passed);
-        const score = Math.round((local.results.filter((r) => r.passed).length / Math.max(1, local.results.length)) * 100);
-        setJudge({ passed, score, total: local.results.length, results: local.results });
+        const results = testCases.map((testCase, index) => verdictForCase(testCase, runs[index]!));
+        const passed = results.length > 0 && results.every((result) => result.passed);
+        const score = Math.round((results.filter((result) => result.passed).length / Math.max(1, results.length)) * 100);
+        setJudge({ passed, score, total: results.length, results });
         const completionId = passed ? crypto.randomUUID() : undefined;
         setOutline((prev) => {
           if (!prev) return prev;
@@ -296,10 +370,10 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
       }
       const codeHash = await sha256Hex(code);
       const resp = await classic.attempt(course.id, levelId, buildClassicAttemptBody({
-        attemptId, detail, codeHash, introTrace, runs: local.runs,
+        attemptId, detail: { ...detail, challenge }, codeHash, introTrace, runs,
       }));
       const verdict: ClassicAttemptVerdict = resp.verdict;
-      setJudge({ passed: verdict.passed, score: verdict.score, total: verdict.results.length, results: verdict.results.map((r) => ({ ...r, name: publicCases.find((c) => c.id === r.caseId)?.name ?? r.caseId })) });
+      setJudge({ passed: verdict.passed, score: verdict.score, total: verdict.results.length, results: verdict.results });
       setOutline((prev) => prev ? { ...prev, progress: verdict.progress, levels: prev.levels.map((l) => l.id === levelId ? { ...l, status: verdict.passed ? (verdict.outroDialogueId ? "awaiting_outro" : "completed") : (l.status === "locked" ? l.status : "in_progress"), attemptCount: (l.attemptCount || 0) + (verdict.passed ? 0 : 1), bestScore: Math.max(l.bestScore ?? 0, verdict.score), completionId: verdict.completionId ?? l.completionId } : l) } : prev);
       if (verdict.passed && verdict.completionId) {
         setPendingCompletion({ completionId: verdict.completionId, outroDialogueId: verdict.outroDialogueId });
@@ -311,16 +385,67 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
       if (isRevisionConflict(e)) { setNotice(t("classic.revisionConflict")); await refreshOutline(levelId); }
       else setNotice(e instanceof Error ? e.message : String(e));
     } finally { setSubmitting(false); }
-  }, [attemptId, code, course.id, detail, introTrace, levelId, outline, preview, publicCases, refreshOutline, runLocal, t]);
+  }, [attemptId, code, course.id, detail, executeCases, introTrace, levelId, outline, preview, refreshOutline, t, testCases]);
+
+  const startNarrative = useCallback(async () => {
+    if (!detail || detail.challenge || !levelId) return;
+    setSubmitting(true); setNotice(null);
+    const completionId = crypto.randomUUID();
+    if (preview) {
+      if (detail.dialogues.outro) {
+        setPendingCompletion({ completionId, outroDialogueId: detail.dialogues.outro.id });
+      } else {
+        setOutline((prev) => {
+          if (!prev) return prev;
+          const levels = prev.levels.map((level) => level.id === levelId
+            ? { ...level, status: "completed" as const, completionId } : level);
+          const completedLevels = levels.filter((level) => level.status === "completed");
+          return {
+            ...prev,
+            levels,
+            progress: {
+              ...prev.progress,
+              revision: prev.progress.revision + 1,
+              completed: completedLevels.length,
+              points: completedLevels.reduce((sum, level) => sum + (level.rewardPoints ?? 0), 0),
+            },
+          };
+        });
+      }
+      setSubmitting(false);
+      return;
+    }
+    try {
+      const result = await classic.startNarrative(course.id, levelId, {
+        completionId, baseRevision: detail.revision, introTrace,
+      });
+      if (result.outroDialogueId) setPendingCompletion({ completionId, outroDialogueId: result.outroDialogueId });
+      await refreshOutline(levelId);
+    } catch (e) {
+      if (isRevisionConflict(e)) { setNotice(t("classic.revisionConflict")); await refreshOutline(levelId); }
+      else setNotice(e instanceof Error ? e.message : String(e));
+    } finally { setSubmitting(false); }
+  }, [course.id, detail, introTrace, levelId, preview, refreshOutline, t]);
 
   const completeLevel = useCallback(async (outroTrace?: DialogueTraceEntry[]) => {
     if (!detail || !levelId || !pendingCompletion) return;
     setCompleting(true); setNotice(null);
     if (preview) {
-      setOutline((prev) => prev ? {
-        ...prev,
-        levels: prev.levels.map((l) => l.id === levelId ? { ...l, status: "completed" as const, completionId: pendingCompletion.completionId } : l),
-      } : prev);
+      setOutline((prev) => {
+        if (!prev) return prev;
+        const levels = prev.levels.map((l) => l.id === levelId ? { ...l, status: "completed" as const, completionId: pendingCompletion.completionId } : l);
+        const completedLevels = levels.filter((l) => l.status === "completed");
+        return {
+          ...prev,
+          levels,
+          progress: {
+            ...prev.progress,
+            revision: prev.progress.revision + 1,
+            completed: completedLevels.length,
+            points: completedLevels.reduce((sum, l) => sum + (l.rewardPoints ?? 0), 0),
+          },
+        };
+      });
       setPendingCompletion(null);
       setCompleting(false);
       return;
@@ -366,11 +491,41 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
 
   const isLevelCompleted = useCallback((id: string) => Boolean(outline?.levels.some((level) => level.id === id && level.status === "completed")), [outline?.levels]);
 
+  useEffect(() => {
+    const challenge = detail?.challenge;
+    if (!challenge?.goals?.length) { setGoals([]); return; }
+    const testResults = (judge?.results ?? []).map((r) => ({ id: r.caseId, passed: !!r.passed })) as any;
+    const timer = setTimeout(() => setGoals(evaluateGoals(challenge.goals as any, {
+      source: code, lastRun, files: challenge.presetFiles ?? {}, testResults,
+    })), 800);
+    return () => clearTimeout(timer);
+  }, [code, detail?.challenge, judge?.results, lastRun]);
+
   if (loading) return <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("classic.loading")}</p></div>;
   if (error || !outline) return <div className="page-container"><section className="empty-state"><h1>{t("classic.loadFailed")}</h1><p>{error}</p><button type="button" className="button button-primary" onClick={onBack}>{t("stage.back")}</button></section></div>;
 
-  const canSubmit = !!detail && introDone && !pendingCompletion && !submitting && !running;
+  const goalsAllDone = goals.length === 0 || goals.every((goal) => goal.done);
+  const canSubmit = !!detail?.challenge && introDone && !pendingCompletion && !submitting && !running
+    && (!detail.challenge.requireAllGoals || goalsAllDone);
   const showOutro = pendingCompletion?.outroDialogueId && detail?.dialogues.outro;
+  const levelCompleted = Boolean(outline.levels.some((level) => level.id === levelId && level.status === "completed"));
+  const activeChallenge = detail?.challenge ?? null;
+  const challengeLangs = activeChallenge
+    ? [...new Set([activeChallenge.lang, ...Object.keys(activeChallenge.templates ?? {})].filter(Boolean))]
+    : [];
+  const effectiveLang = (activeLang && challengeLangs.includes(activeLang) ? activeLang : activeChallenge?.lang) ?? "";
+  const switchChallengeLang = (nextLang: string) => {
+    if (!activeChallenge || nextLang === effectiveLang) return;
+    codeByLangRef.current[effectiveLang] = code;
+    const nextCode = codeByLangRef.current[nextLang]
+      ?? (nextLang === activeChallenge.lang ? activeChallenge.template : activeChallenge.templates?.[nextLang] ?? activeChallenge.template ?? "");
+    codeByLangRef.current[nextLang] = nextCode;
+    setActiveLang(nextLang);
+    setCode(nextCode);
+    setLastRun(null);
+    setJudge(null);
+    setOutput("");
+  };
   const dialogueOverride = preview?.dialogueOverride ?? null;
   const dialogueOverrideKey = dialogueOverride ? `${dialogueOverride.dialogue.id}:${dialogueOverride.run}` : null;
   const showDialogueOverride = Boolean(dialogueOverride && dialogueOverrideKey !== completedOverrideKey);
@@ -410,9 +565,9 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
           {!detailLoading && detail && (
             <>
               <section className="classic-level-head">
-                <p className="eyebrow">{LANG_LABEL[detail.challenge.lang] ?? detail.challenge.lang}</p>
+                <p className="eyebrow">{activeChallenge ? LANG_LABEL[activeChallenge.lang] ?? activeChallenge.lang : t("classic.narrativeBadge")}</p>
                 <h2>{detail.level.title}</h2>
-                <MarkdownContent source={detail.challenge.description} className="classic-level-description" />
+                <MarkdownContent source={activeChallenge?.description ?? detail.level.objective} className="classic-level-description" />
               </section>
 
               {showDialogueOverride && dialogueOverride && (
@@ -438,16 +593,30 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
                     </section>
                   )}
 
-                  {introDone && !pendingCompletion && (
+                  {introDone && !pendingCompletion && activeChallenge && (
                     <section className="classic-judge card" data-tour="classic-judge">
                       <div className="classic-judge-head"><h3>{t("classic.judgeArea")}</h3>{editorReadOnly && <span className="muted">{t("classic.mobileReadOnly")}</span>}</div>
                       <div className="classic-problem">
                         <h4>{t("classic.problem")}</h4>
-                        <MarkdownContent source={detail.challenge.description} className="classic-problem-markdown" data-testid="classic-problem-markdown" />
-                        {detail.challenge.hint && <MarkdownContent source={detail.challenge.hint} className="classic-problem-hint muted" />}
+                        <MarkdownContent source={activeChallenge.description} className="classic-problem-markdown" data-testid="classic-problem-markdown" />
+                        {activeChallenge.hint && <MarkdownContent source={activeChallenge.hint} className="classic-problem-hint muted" />}
                       </div>
+                      {challengeLangs.length > 1 && (
+                        <div className="classic-lang-switch" role="group" aria-label={t("classic.language")} data-testid="classic-lang-switch">
+                          {challengeLangs.map((lang) => (
+                            <button
+                              key={lang}
+                              type="button"
+                              className={`button button-small${lang === effectiveLang ? " button-primary" : " button-outline"}`}
+                              aria-pressed={lang === effectiveLang}
+                              data-testid={`classic-lang-${lang}`}
+                              onClick={() => switchChallengeLang(lang)}
+                            >{LANG_LABEL[lang] ?? lang}</button>
+                          ))}
+                        </div>
+                      )}
                       <div className="classic-editor-wrap">
-                        <CodeEditor value={visibleCode} onChange={setCode} language={detail.challenge.lang as any} readOnly={editorReadOnly} />
+                        <CodeEditor value={visibleCode} onChange={setCode} language={effectiveLang as any} readOnly={editorReadOnly} />
                         {editorReadOnly && <div className="classic-editor-overlay">{t("classic.editOnDesktop")}</div>}
                       </div>
                       <div className="classic-actions">
@@ -455,11 +624,8 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
                         <button type="button" className="button button-primary" data-testid="classic-submit" disabled={!canSubmit} onClick={() => void submit()}><Send size={16} />{submitting ? t("classic.submitting") : t("classic.submit")}</button>
                       </div>
                       {notice && <p className="form-message form-error" role="status">{notice}</p>}
-                      <GoalPanel goals={(detail.challenge.goals ?? []).map((g: any) => ({ ...g, done: false }))} allDone={false} required={!!detail.challenge.requireAllGoals} />
-                      <section className="classic-public-cases">
-                        <h4>{t("classic.publicCases")}</h4>
-                        <ul>{publicCases.map((c) => <li key={c.id}><strong>{c.name}</strong> <code>{c.stdin || "∅"}</code> <span aria-hidden="true">-&gt;</span> <code>{c.expected}</code></li>)}</ul>
-                      </section>
+                      <GoalPanel goals={goals} allDone={goalsAllDone} required={!!activeChallenge.requireAllGoals} />
+                      <ClassicTestCaseCards testCases={testCases} results={judge?.results} />
                       <JudgePanel
                         lastRun={{ stdout: output, stderr: "", exitCode: 0 }}
                         result={judge ? {
@@ -468,15 +634,37 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
                           total: judge.total,
                           firstFailure: judge.results.find((r) => !r.passed && r.visibility === "public" && (r.expected !== undefined || r.actual !== undefined)) ? {
                             id: judge.results.find((r) => !r.passed && r.visibility === "public")?.caseId ?? "",
-                            name: judge.results.find((r) => !r.passed && r.visibility === "public")?.name ?? "",
+                            name: publicCases.find((c) => c.id === judge.results.find((r) => !r.passed && r.visibility === "public")?.caseId)?.name ?? "",
                             expected: String(judge.results.find((r) => !r.passed && r.visibility === "public")?.expected ?? ""),
                             actual: String(judge.results.find((r) => !r.passed && r.visibility === "public")?.actual ?? ""),
-                            diff: Array.isArray(judge.results.find((r) => !r.passed && r.visibility === "public")?.diff) ? judge.results.find((r) => !r.passed && r.visibility === "public").diff : [],
+                            diff: Array.isArray(judge.results.find((r) => !r.passed && r.visibility === "public")?.diff) ? (judge.results.find((r) => !r.passed && r.visibility === "public")?.diff ?? []) : [],
                           } as any : undefined,
-                          results: judge.results.map((r, idx) => ({ id: r.caseId, name: r.visibility === "public" ? (r.name ?? r.caseId) : t("classic.hiddenCaseName", { number: idx + 1 }), passed: !!r.passed, reason: r.reason ?? (r.passed ? "ok" : "output") })),
+                          results: judge.results.filter((r) => r.visibility === "public").map((r) => ({
+                            id: r.caseId,
+                            name: publicCases.find((c) => c.id === r.caseId)?.name ?? r.caseId,
+                            passed: !!r.passed,
+                            reason: r.reason ?? (r.passed ? "ok" : "output"),
+                          })),
                         } as any : null}
                       />
-                      {judge && <div className="classic-hidden-summary">{t("classic.hiddenCases", { passed: judge.results.filter((r) => r.visibility !== "public" && r.passed).length, total: judge.results.filter((r) => r.visibility !== "public").length })}</div>}
+                    </section>
+                  )}
+
+                  {introDone && !pendingCompletion && !activeChallenge && (
+                    <section className="classic-complete card" data-testid="classic-narrative-complete">
+                      <h3>{t("classic.narrativeTitle")}</h3>
+                      {levelCompleted ? (
+                        <p>{t("classic.completedLevel")}</p>
+                      ) : (
+                        <>
+                          <p>{t("classic.narrativeHint")}</p>
+                          <button type="button" className="button button-primary" data-testid="classic-complete-narrative"
+                            disabled={submitting} onClick={() => void startNarrative()}>
+                            {submitting ? t("classic.completing") : t("classic.completeNarrative")}
+                          </button>
+                        </>
+                      )}
+                      {notice && <p className="form-message form-error" role="status">{notice}</p>}
                     </section>
                   )}
                 </>

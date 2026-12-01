@@ -809,6 +809,13 @@ try {
   await page.getByTestId("classic-challenge-template").fill('print("hello")\n');
   await page.getByTestId("classic-template-language").selectOption("javascript");
   await page.getByTestId("classic-challenge-template").fill('console.log("hello");\n');
+  await page.getByTestId("classic-testcase-editor").waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("classic-level-judge-bound").count(), 0,
+    "classic editor must not expose a bound judge");
+  const firstVisibility = page.getByTestId("classic-testcase-visibility-t1");
+  await firstVisibility.selectOption("title");
+  await firstVisibility.selectOption("public");
+  assert.equal(await firstVisibility.inputValue(), "public");
 
   // Add a second chapter/level through the authoring UI so the real player contents has real groups to navigate.
   await page.locator(".classic-explorer-item").first().click();
@@ -1114,10 +1121,15 @@ try {
   assert.equal(exportedClassic.schema, "codequest-classic-pack-1");
   for (const path of [
     "classic/course.json", "classic/levels/l01.json", "classic/dialogues/d01.json",
-    "challenges/ch_first.json", "judges/j_first_public.json",
+    "challenges/ch_first.json",
   ]) assert(exportedClassic.files[path], `classic export must contain ${path}`);
-  assert(!Object.keys(exportedClassic.files).some((path) => /^(?:project\.json|maps\/|events\/|tilesets\/)/.test(path)),
-    "classic export must not contain RPGJS files");
+  assert(!Object.keys(exportedClassic.files).some((path) => /^(?:project\.json|maps\/|events\/|tilesets\/|judges\/|sealed\/)/.test(path)),
+    "classic export must not contain RPGJS or judge files");
+  const exportedChallenge = JSON.parse(exportedClassic.files["challenges/ch_first.json"]);
+  assert(Array.isArray(exportedChallenge.testCases) && exportedChallenge.testCases.length > 0,
+    "classic export must keep embedded test cases");
+  assert(exportedChallenge.testCases.every((test) => ["public", "title", "hidden"].includes(test.visibility)),
+    "classic test cases must carry a supported visibility");
   assert(JSON.parse(exportedClassic.files["classic/course.json"]).levelOrder.includes("l01"),
     "classic export must keep the authored level");
   const exportedDialogue = JSON.parse(exportedClassic.files["classic/dialogues/d01.json"]);

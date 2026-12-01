@@ -1,5 +1,24 @@
 import type { ReactNode } from "react";
 
+interface CheckboxFieldProps {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  testId?: string;
+  hint?: string;
+}
+
+/** Shared checkbox row for binary level options such as "has a challenge". */
+export function CheckboxField({ label, checked, onChange, testId, hint }: CheckboxFieldProps) {
+  return (
+    <label className="classic-checkbox">
+      <input type="checkbox" checked={checked} data-testid={testId} onChange={(event) => onChange(event.target.checked)} />
+      <span>{label}</span>
+      {hint && <small>{hint}</small>}
+    </label>
+  );
+}
+
 interface FieldProps {
   label: string;
   value: string | number;

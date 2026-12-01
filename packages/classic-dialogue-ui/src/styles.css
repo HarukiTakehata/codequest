@@ -4,12 +4,12 @@
   --cq-dialogue-fixed-left: 24px;
   --cq-dialogue-fixed-right: 24px;
   --cq-dialogue-fixed-mid-gutter: 16px;
-  --cq-dialogue-frame-max-width: 36rem;
+  --cq-dialogue-frame-max-width: 28rem;
   /* 头像 diameters must scale with the viewport (the editor embeds the player in a
      shorter iframe); overlap stays at half the diameter so the panel meets its center. */
-  --cq-dialogue-avatar-size: clamp(7rem, min(32dvh, 26vw), 24rem);
+  --cq-dialogue-avatar-size: clamp(4.5rem, min(16dvh, 14vw), 9rem);
   --cq-dialogue-avatar-overlap: calc(var(--cq-dialogue-avatar-size) / 2);
-  --cq-dialogue-avatar-gap: 1rem;
+  --cq-dialogue-avatar-gap: 0.75rem;
   min-width: 0;
 }
 
@@ -45,7 +45,7 @@
 }
 .classic-dialogue .classic-dialogue-frame[data-fixed-placement] {
   position: fixed;
-  z-index: 80;
+  z-index: 92;
   top: var(--cq-dialogue-fixed-top);
   max-height: var(--cq-dialogue-fixed-max-height);
   overflow: clip;
@@ -92,8 +92,10 @@
   padding-left: clamp(2.75rem, 9cqi, 5rem);
   border: 0.16rem solid var(--cq-dialogue-border);
   border-radius: clamp(1.1rem, 3.5cqi, 1.9rem);
-  background: var(--cq-dialogue-surface);
+  background: color-mix(in srgb, var(--cq-dialogue-surface) 72%, transparent);
   box-shadow: 0 0.5rem 1.6rem rgb(20 26 40 / 8%);
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
 }
 
 .classic-dialogue-frame[data-variant="portrait"] {

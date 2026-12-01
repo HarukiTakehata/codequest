@@ -101,6 +101,12 @@ try {
   await page.getByTestId("classic-level-l02").waitFor({ state: "visible" });
   await page.getByTestId("classic-level-title").fill("第二关");
   await page.getByTestId("classic-level-chapter").selectOption({ label: "进阶章节" });
+  // Every level owns its challenge; the teacher only toggles whether this level has one.
+  await page.getByTestId("classic-level-has-challenge").uncheck();
+  assert.equal(await page.getByTestId("classic-challenge-template").count(), 0,
+    "disabling a level challenge should hide challenge fields");
+  await page.getByTestId("classic-level-has-challenge").check();
+  await page.getByTestId("classic-challenge-template").waitFor({ state: "visible" });
   await page.getByTestId("classic-level-l01").click();
   await page.getByTestId("classic-add-dialogue").click();
   await page.getByTestId("classic-dialogue-graph").waitFor({ state: "visible" });
@@ -252,8 +258,15 @@ try {
   });
   await skipButton.click();
   await frame.waitFor({ state: "detached" });
+  assert.equal(await player.locator(".classic-editor-overlay").count(), 0,
+    "桌面端 iframe 预览虽为窄栏，也不应显示移动端只读遮罩");
+  await player.locator(".classic-editor-wrap .monaco-editor").waitFor({ state: "visible" });
+  const classicEditorHeight = await player.locator(".classic-editor-wrap .code-editor").evaluate((node) => node.getBoundingClientRect().height);
+  assert.ok(classicEditorHeight >= 200, `classic 代码编辑器应有可见高度，实际 ${classicEditorHeight}px`);
   await player.getByTestId("classic-run").click();
   await player.locator(".judge-panel .cases").waitFor({ state: "visible" });
+  await player.getByTestId("classic-testcases").waitFor({ state: "visible" });
+  assert.match(await player.getByTestId("classic-testcases").innerText(), /样例/);
   assert.match(await player.locator(".judge-panel").innerText(), /hello/);
 
   await toggle.click();

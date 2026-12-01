@@ -1,21 +1,13 @@
-import { challengeSchema, type ChallengeJson } from "../../../../../src/lib/course-format";
+import { classicChallengeSchema, type ClassicChallengeJson } from "../../../../../src/lib/classic/format";
 import type { ClassicDocument } from "../../classic/model";
-
-export interface ClassicPreviewCase {
-  id: string;
-  name: string;
-  stdin: string;
-  expected: string;
-  mode?: string;
-}
 
 export interface ClassicPreviewData {
   levelId: string;
   levelIndex: number;
   level: NonNullable<ClassicDocument["levels"][string]>;
   chapterTitle: string;
-  challenge: ChallengeJson | null;
-  cases: ClassicPreviewCase[];
+  challenge: ClassicChallengeJson | null;
+  testCases: ClassicChallengeJson["testCases"];
   introDialogueId?: string;
   introDialogue?: ClassicDocument["dialogues"][string];
 }
@@ -68,26 +60,9 @@ export function getClassicPreviewData(doc: ClassicDocument, levelId?: string | n
   const level = doc.levels[resolvedId];
   if (!level) return null;
 
-  const rawChallenge = readJson(doc, `challenges/${level.challenge.challengeId}.json`);
-  const parsedChallenge = challengeSchema.safeParse(rawChallenge);
+  const rawChallenge = level.challenge ? readJson(doc, `challenges/${level.challenge.challengeId}.json`) : undefined;
+  const parsedChallenge = classicChallengeSchema.safeParse(rawChallenge);
   const challenge = parsedChallenge.success ? parsedChallenge.data : null;
-  const judgeId = level.challenge.publicJudgeId ?? challenge?.judge;
-  const rawJudge = readJson(doc, `judges/${judgeId}.json`);
-  const cases: ClassicPreviewCase[] = [];
-  if (rawJudge && typeof rawJudge === "object" && Array.isArray((rawJudge as { cases?: unknown }).cases)) {
-    for (const value of (rawJudge as { cases: unknown[] }).cases) {
-      if (!value || typeof value !== "object") continue;
-      const item = value as Record<string, unknown>;
-      if (typeof item.id !== "string" || typeof item.name !== "string" || typeof item.stdin !== "string" || typeof item.expected !== "string") continue;
-      cases.push({
-        id: item.id,
-        name: item.name,
-        stdin: item.stdin,
-        expected: item.expected,
-        mode: typeof item.mode === "string" ? item.mode : undefined,
-      });
-    }
-  }
 
   return {
     levelId: resolvedId,
@@ -95,7 +70,7 @@ export function getClassicPreviewData(doc: ClassicDocument, levelId?: string | n
     level,
     chapterTitle: doc.course.chapters.find((chapter) => chapter.id === level.chapterId)?.title ?? level.chapterId,
     challenge,
-    cases,
+    testCases: challenge?.testCases ?? [],
     introDialogueId: level.dialogue.introDialogueId,
     introDialogue: level.dialogue.introDialogueId ? doc.dialogues[level.dialogue.introDialogueId] : undefined,
   };

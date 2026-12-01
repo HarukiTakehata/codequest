@@ -27,6 +27,20 @@ describe("classic authoring", () => {
     expect(JSON.parse(doc.files["challenges/ch_first.json"]!).template).toBe('console.log("hello");\n');
   });
 
+  it("edits embedded test cases and visibility", () => {
+    let doc = createStarterClassic();
+    const challenge = readClassicChallenge(doc, "ch_first")!;
+    doc = updateClassicChallenge(doc, "ch_first", {
+      testCases: [
+        { ...challenge.testCases[0]!, visibility: "title" },
+        { id: "t2", name: "隐藏用例", stdin: "x\n", expected: "y\n", mode: "eol", visibility: "hidden" },
+      ],
+    });
+    const updated = readClassicChallenge(doc, "ch_first")!;
+    expect(updated.testCases.map((test) => test.visibility)).toEqual(["title", "hidden"]);
+    expect(updated.testCases[1]?.id).toBe("t2");
+  });
+
   it("keeps independent initial code for every course language", () => {
     const challenge = readClassicChallenge(addLevel(createStarterClassic()), "ch_first")!;
     expect(initialCodeForLanguage(challenge, "python")).toContain("# TODO");

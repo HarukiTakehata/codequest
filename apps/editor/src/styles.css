@@ -801,6 +801,20 @@ legend { padding: 0 4px; color: var(--muted); font-size: 0.68rem; font-weight: 7
 .classic-panel-section { min-width: 0; }
 .classic-flow-pane > .classic-panel-section + .classic-panel-section { margin-top: 16px; }
 .classic-field { display: grid; gap: 5px; min-width: 0; margin-bottom: 10px; font-size: 0.7rem; color: var(--muted); }
+.classic-checkbox { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 0.72rem; color: var(--ink); }
+.classic-checkbox input { accent-color: var(--primary); }
+.classic-checkbox small { color: var(--muted); font-size: 0.65rem; }
+.classic-testcase-editor { display: grid; gap: 9px; margin: 12px 0; padding: 10px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--surface-soft); }
+.classic-testcase-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.classic-testcase-hint { margin: 0; color: var(--muted); font-size: 0.66rem; line-height: 1.55; }
+.classic-testcase-card { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.classic-testcase-card-head { display: flex; align-items: center; gap: 7px; }
+.classic-testcase-card-head .field { flex: 1 1 auto; min-width: 0; }
+.classic-testcase-number { flex: 0 0 auto; color: var(--muted); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
+.classic-testcase-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.classic-testcase-fields label, .classic-testcase-mode { display: grid; gap: 4px; color: var(--muted); font-size: 0.66rem; }
+.classic-testcase-fields textarea { min-height: 52px; font-family: var(--font-mono); font-size: 0.7rem; }
+.classic-testcase-mode select { width: 100%; }
 .classic-field .field { width: 100%; }
 .classic-field small { color: var(--muted); font-size: 0.65rem; }
 .classic-list-row { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -1034,6 +1048,7 @@ html[data-theme="dark"] .classic-teacher-content-preview .hljs-comment { color: 
 .classic-flow-inspector-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 0.75rem; }
 
 .publish-dialog { width: min(520px, 100%); }
+.publish-dialog .section-heading h2 { flex: 1; min-width: 0; }
 
 @media (max-width: 1180px) {
   .section-help.is-text { width: 27px; padding: 0; }

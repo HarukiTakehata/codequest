@@ -111,7 +111,7 @@ export function Workbench({ challenge, judgeConfig, onPass, onClose }: Props) {
   useEffect(() => {
     const timer = setTimeout(() => setGoals(evaluateGoals(challenge.goals, {
       source: code, lastRun, files: usesContainer ? {} : files, testResults: result?.results ?? [], runtimeGoalResults,
-    })), 300);
+    })), 800);
     return () => clearTimeout(timer);
   }, [code, lastRun, files, result, challenge.goals, runtimeGoalResults, usesContainer]);
 

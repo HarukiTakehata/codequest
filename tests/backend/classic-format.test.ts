@@ -19,7 +19,7 @@ describe("classic 课程格式校验", () => {
   it("接受四关示例并汇总隐藏用例", () => {
     const result = validateClassicPack(classicDemoPack());
     expect(result.ok).toBe(true);
-    expect(result.stats).toMatchObject({ levels: 4, dialogues: 3, challenges: 4, hiddenCases: 13 });
+    expect(result.stats).toMatchObject({ levels: 4, dialogues: 3, challenges: 4, hiddenCases: 7 });
   });
 
   it("接受课程级说话人副标题并拒绝超长副标题", () => {
@@ -34,6 +34,14 @@ describe("classic 课程格式校验", () => {
       ((course.speakers as Array<Record<string, unknown>>)[0]!).subtitle = "x".repeat(121);
     });
     expect(codes(invalid)).toContain("CLASSIC_SCHEMA_INVALID");
+  });
+
+  it("接受无挑战的纯剧情关卡", () => {
+    const narrative = classicDemoPack();
+    editJson(narrative, "classic/levels/l01_hello.json", (level) => { delete level.challenge; });
+    const result = validateClassicPack(narrative);
+    expect(result.ok).toBe(true);
+    expect(result.stats.challenges).toBe(4);
   });
 
   it("拒绝缺失关卡、重复顺序、未知字段和超长对话文本", () => {
@@ -114,16 +122,16 @@ describe("classic 课程格式校验", () => {
     expect(codes(deep)).toContain("CLASSIC_VARIABLE_INVALID");
   });
 
-  it("拒绝混装、遗留入口、judge 不配对和缺许可媒体", () => {
+  it("拒绝混装、遗留入口、非法可见性和缺许可媒体", () => {
     const mixed = { ...classicDemoPack(), "project.json": "{}" };
     expect(codes(mixed)).toContain("MIXED_COURSE_KIND");
     expect(codes({ ...classicDemoPack(), "course.json": "{}" })).toContain("LEGACY_FORMAT_REMOVED");
 
-    const mismatch = classicDemoPack();
-    editJson(mismatch, "sealed/judges/j_cd_hello.json", (judge) => {
-      ((judge.cases as Array<Record<string, unknown>>)[0]!).stdin = "different\n";
+    const visibility = classicDemoPack();
+    editJson(visibility, "challenges/ch_cd_hello.json", (challenge) => {
+      ((challenge.testCases as Array<Record<string, unknown>>)[0]!).visibility = "secret";
     });
-    expect(codes(mismatch)).toContain("CLASSIC_JUDGE_MISMATCH");
+    expect(codes(visibility)).toContain("CHALLENGE_INVALID");
 
     const media = { ...classicDemoPack(), "media/mentor.svg": "<svg/>" };
     expect(codes(media)).toContain("E_LICENSE_MISSING");
@@ -157,16 +165,7 @@ describe("classic 课程格式校验", () => {
     expect(codes(invalid)).toContain("CLASSIC_SCHEMA_INVALID");
   });
 
-  it("接受公开 OI judge 与 term/script，拒绝 explore", () => {
-    const publicJudge = classicDemoPack();
-    editJson(publicJudge, "challenges/ch_cd_hello.json", (challenge) => {
-      challenge.judge = "j_cd_hello_public";
-    });
-    editJson(publicJudge, "classic/levels/l01_hello.json", (level) => {
-      (level.challenge as Record<string, unknown>).publicJudgeId = "j_cd_hello_public";
-    });
-    expect(validateClassicPack(publicJudge).ok).toBe(true);
-
+  it("接受 term/script，拒绝 explore 与缺少测试用例", () => {
     const script = classicDemoPack();
     editJson(script, "classic/course.json", (course) => { (course.langs as string[]).push("shell"); });
     editJson(script, "challenges/ch_cd_hello.json", (challenge) => {
@@ -175,6 +174,17 @@ describe("classic 课程格式校验", () => {
     expect(validateClassicPack(script).ok).toBe(true);
     editJson(script, "challenges/ch_cd_hello.json", (challenge) => { challenge.termMode = "explore"; });
     expect(codes(script)).toContain("CHALLENGE_INVALID");
+
+    const empty = classicDemoPack();
+    editJson(empty, "challenges/ch_cd_hello.json", (challenge) => { challenge.testCases = []; });
+    expect(codes(empty)).toContain("CHALLENGE_INVALID");
+
+    const duplicate = classicDemoPack();
+    editJson(duplicate, "challenges/ch_cd_hello.json", (challenge) => {
+      const cases = challenge.testCases as Array<Record<string, unknown>>;
+      cases[1]!.id = cases[0]!.id;
+    });
+    expect(codes(duplicate)).toContain("CHALLENGE_INVALID");
   });
 });
 
