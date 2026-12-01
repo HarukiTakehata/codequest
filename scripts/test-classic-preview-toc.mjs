@@ -170,8 +170,11 @@ try {
   await upload.getByTestId("classic-media-upload-success").waitFor({ state: "visible" });
   await upload.locator(".publish-actions button").last().click();
   await upload.waitFor({ state: "detached" });
-  await page.locator(".classic-flow-toolbar .button").nth(1).click();
+  await page.getByTestId("classic-tab-course").click();
+  await page.getByTestId("classic-course-info").waitFor({ state: "visible" });
   await page.getByTestId("classic-speaker-portrait-mentor").fill("mentor");
+  await page.getByTestId("classic-tab-dialogues").click();
+  await page.getByTestId("classic-dialogue-graph").waitFor({ state: "visible" });
   await page.getByTestId("classic-play-dialogue").click();
   await frame.locator(".classic-dialogue-frame-avatar, .classic-dialogue-avatar").waitFor({ state: "visible" }).catch(async () => {
     await frame.locator(".classic-dialogue-frame[data-variant='portrait']").waitFor({ state: "visible" });
@@ -195,7 +198,11 @@ try {
   assert(portrait.height < portrait.viewport.height * 0.4, `fixed avatar dialogue must not cover half the preview: ${JSON.stringify(portrait)}`);
   assert(portrait.avatarWidth < portrait.viewport.width / 3, `avatar must stay small in the preview: ${JSON.stringify(portrait)}`);
   assert(Math.abs(portrait.panelLeft - portrait.avatarCenter) <= 1, "panel must start at the avatar center");
+  await page.getByTestId("classic-tab-course").click();
+  await page.getByTestId("classic-course-info").waitFor({ state: "visible" });
   await page.getByTestId("classic-speaker-portrait-mentor").fill("");
+  await page.getByTestId("classic-tab-dialogues").click();
+  await page.getByTestId("classic-dialogue-graph").waitFor({ state: "visible" });
   await page.getByTestId("classic-play-dialogue").click();
   await frame.locator(".classic-dialogue-text").filter({ hasText: "你好，冒险者" }).waitFor();
 

@@ -23,12 +23,20 @@ export interface ClassicPreviewData {
 export interface ClassicPreviewParseResult {
   data?: ClassicPreviewData;
   error?: string;
+  /** An empty course draft is a valid authoring state, not a broken pack. */
+  empty?: boolean;
 }
 
 function readJson(files: Record<string, string>, path: string): unknown {
   const text = files[path];
   if (text === undefined) return undefined;
   try { return JSON.parse(text) as unknown; } catch { return undefined; }
+}
+
+function isEmptyCourse(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const levelOrder = (value as { levelOrder?: unknown }).levelOrder;
+  return Array.isArray(levelOrder) && levelOrder.length === 0;
 }
 
 function mediaIdFromPackagePath(path: string): string {
@@ -61,10 +69,20 @@ function readJudge(files: Record<string, string>, path: string): JudgeJson | nul
   return parsed.success ? parsed.data : null;
 }
 
+function zodIssuePath(path: PropertyKey[]): string {
+  return path.length
+    ? `$${path.map((part) => typeof part === "number" ? `[${part}]` : `.${String(part)}`).join("")}`
+    : "$";
+}
+
 export function parseClassicPreviewPack(files: Record<string, string>): ClassicPreviewParseResult {
-  const courseParsed = classicCourseSchema.safeParse(readJson(files, "classic/course.json"));
+  const courseValue = readJson(files, "classic/course.json");
+  if (isEmptyCourse(courseValue)) return { empty: true };
+  const courseParsed = classicCourseSchema.safeParse(courseValue);
   if (!courseParsed.success) {
-    return { error: "classic/course.json 不合法，无法预览。" };
+    const issue = courseParsed.error.issues[0];
+    const detail = issue ? `：${zodIssuePath(issue.path)} ${issue.message}` : "";
+    return { error: `classic/course.json 不合法，无法预览${detail}。` };
   }
   const course = courseParsed.data;
 

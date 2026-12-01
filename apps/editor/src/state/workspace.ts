@@ -42,7 +42,7 @@ export interface WorkspaceState {
 }
 
 export type WorkspaceAction =
-  | { type: "load"; document: EditorBundle; ui?: Partial<UiState>; restored: boolean; fallback: boolean }
+  | { type: "load"; document: EditorBundle; ui?: Partial<UiState>; restored: boolean; fallback: boolean; dirty?: boolean }
   | { type: "command"; label: string; patches: Patch[]; mergeKey?: string }
   | { type: "undo" }
   | { type: "redo" }
@@ -107,8 +107,8 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         document: action.document,
         ui: { ...state.ui, ...action.ui },
         history: emptyHistory(),
-        dirty: false,
-        saveState: "saved",
+        dirty: action.dirty ?? false,
+        saveState: action.dirty ? "unsaved" : "saved",
         restored: action.restored,
         fallback: action.fallback,
         log: addLog(state.log, action.restored ? "草稿已恢复" : "新工程已就绪"),

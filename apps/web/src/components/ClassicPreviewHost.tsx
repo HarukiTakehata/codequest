@@ -22,6 +22,7 @@ export function ClassicPreviewHost() {
   const { t } = useI18n();
   const [data, setData] = useState<ClassicPreviewData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [empty, setEmpty] = useState(false);
   const [levelId, setLevelId] = useState<string | undefined>();
   const [version, setVersion] = useState(0);
   const [dialogueOverride, setDialogueOverride] = useState<{ id: string; run: number } | null>(null);
@@ -31,10 +32,11 @@ export function ClassicPreviewHost() {
   useEffect(() => {
     if (!embedded.current) return;
     const origins = allowedParentOrigins();
+    const awaitingDocument = !data && !error && !empty;
     const sendReady = () => window.parent.postMessage({ type: CLASSIC_PREVIEW_READY, v: 1 }, "*");
-    if (!data) sendReady();
+    if (awaitingDocument) sendReady();
     const readyTimer = window.setInterval(() => {
-      if (!data) sendReady();
+      if (awaitingDocument) sendReady();
     }, PREVIEW_READY_INTERVAL);
     const onMessage = (event: MessageEvent) => {
       if (event.source !== window.parent || !origins.has(event.origin)) return;
@@ -42,11 +44,19 @@ export function ClassicPreviewHost() {
       const message: ClassicPreviewDocumentMessage = event.data;
       parentOrigin.current = event.origin;
       const parsed = parseClassicPreviewPack(message.files);
+      if (parsed.empty) {
+        setEmpty(true);
+        setError(null);
+        setData(null);
+        return;
+      }
       if (!parsed.data) {
+        setEmpty(false);
         setError(parsed.error ?? t("classic.loadFailed"));
         setData(null);
         return;
       }
+      setEmpty(false);
       setData(parsed.data);
       setError(null);
       setVersion((value) => value + 1);
@@ -66,7 +76,7 @@ export function ClassicPreviewHost() {
       window.clearInterval(readyTimer);
       window.removeEventListener("message", onMessage);
     };
-  }, [data, t]);
+  }, [data, empty, error, t]);
 
   const navigate = useCallback((nextLevelId: string) => {
     setLevelId(nextLevelId);
@@ -94,6 +104,15 @@ export function ClassicPreviewHost() {
     return (
       <main className="classic-preview-embed classic-preview-embed-message" role="status" data-testid="classic-preview-embed-message">
         <p>{t("classic.previewNotEmbedded")}</p>
+      </main>
+    );
+  }
+
+  if (empty) {
+    return (
+      <main className="classic-preview-embed classic-preview-embed-message" role="status" data-testid="classic-preview-embed-empty">
+        <h1>{t("classic.projectEmpty")}</h1>
+        <p>{t("classic.projectEmptyHint")}</p>
       </main>
     );
   }

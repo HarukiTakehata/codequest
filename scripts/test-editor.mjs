@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // M6d 最小地图编辑器 Chromium 验收：直接加载 /editor/ 嵌入产物。
 import assert from "node:assert/strict";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import http from "node:http";
 import { dirname, extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,23 @@ const mime = {
   ".png": "image/png",
   ".ico": "image/x-icon",
 };
+
+/** Classic course pack used to exercise "open a published course, then delete it". */
+async function readClassicDemoFiles() {
+  const base = resolve(root, "courses/classic-demo");
+  const files = {};
+  async function walk(dir, prefix) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      // Sealed judges never leave the server; the editor detail endpoint filters them too.
+      if (!prefix && entry.name === "sealed") continue;
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) await walk(resolve(dir, entry.name), rel);
+      else files[rel] = await readFile(resolve(dir, entry.name), "utf8");
+    }
+  }
+  await walk(base, "");
+  return files;
+}
 
 try {
   assert((await stat(editorIndex)).isFile(), "缺少 apps/web/dist/editor/index.html");
@@ -813,13 +830,16 @@ try {
   assert.match(await page.getByTestId("classic-dialogue-graph").innerText(), /n1.*n2/s);
   await page.getByTestId("classic-play-dialogue").click();
 
-  // The toolbar now leads with playback; the second button toggles the speaker metadata panel.
-  await page.locator(".classic-flow-toolbar .button").nth(1).click();
+  // Speakers are project-level, so portrait and subtitle live in the course panel.
+  await page.getByTestId("classic-tab-course").click();
+  await page.getByTestId("classic-course-info").waitFor({ state: "visible" });
   await page.getByTestId("classic-speaker-subtitle-mentor").fill("编程引路人");
   await page.getByTestId("classic-speaker-portrait-mentor").fill("https://example.test/portrait.png");
   await page.waitForTimeout(100);
   assert.equal(externalMediaRequests, 0, "editor preview must not request external media URLs blocked by CSP");
   await page.getByTestId("classic-speaker-portrait-mentor").fill("");
+  await page.getByTestId("classic-tab-dialogues").click();
+  await page.getByTestId("classic-dialogue-graph").waitFor({ state: "visible" });
 
   // The editor hosts the real learner player in an iframe and only posts the draft pack.
   const previewFrame = page.getByTestId("classic-preview-frame");
@@ -900,8 +920,39 @@ try {
     return frame?.querySelector('.classic-dialogue-frame')?.getAttribute('data-phase') === 'ready'
       && !frame?.querySelector('.classic-dialogue-actions button:last-child')?.disabled;
   });
+  // The aria-live transcript must not be visible, otherwise the finished line
+  // is painted twice inside the dialog box.
+  const liveRegion = await player.locator(".classic-dialogue-live").evaluate((node) => {
+    const style = getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    return { width: rect.width, height: rect.height, position: style.position, overflow: style.overflow, clip: style.clip };
+  });
+  assert.equal(liveRegion.position, "absolute", "aria-live transcript must be out of flow");
+  assert(liveRegion.width <= 1 && liveRegion.height <= 1, "aria-live transcript must stay visually hidden");
+  assert.notEqual(liveRegion.clip, "auto", "aria-live transcript must be clipped");
+
+  // Reaching END must complete from the last line's exit animation instead of
+  // rendering a second, empty dialog frame.
+  await page.evaluate(() => {
+    const doc = document.querySelector('[data-testid="classic-preview-frame"]')?.contentDocument;
+    const samples = [];
+    window.__dialogueEndSamples = samples;
+    const timer = setInterval(() => {
+      const frame = doc?.querySelector(".classic-dialogue-frame");
+      if (!frame) { samples.push({ gone: true }); return; }
+      samples.push({
+        phase: frame.getAttribute("data-phase"),
+        text: frame.querySelector(".classic-dialogue-text")?.textContent ?? "",
+      });
+    }, 16);
+    setTimeout(() => clearInterval(timer), 2500);
+  });
   await skipButton.click();
   await dialogueFrame.waitFor({ state: "detached" });
+  await page.waitForTimeout(150);
+  const endSamples = await page.evaluate(() => window.__dialogueEndSamples ?? []);
+  const emptyExit = endSamples.filter((sample) => !sample.gone && sample.phase === "exiting" && sample.text === "");
+  assert.deepEqual(emptyExit, [], "END must not render an empty dialog frame before closing");
   await player.getByTestId("classic-run").click();
   await player.locator(".judge-panel .cases").waitFor({ state: "visible" });
   assert.match(await player.locator(".judge-panel").innerText(), /hello/);
@@ -1049,7 +1100,7 @@ try {
     const raw = localStorage.getItem("codequest-classic-draft-v1");
     if (!raw) return false;
     const record = JSON.parse(raw);
-    return record.document?.course?.levelOrder?.[0] === "l01"
+    return record.document?.course?.levelOrder?.includes("l01")
       && Object.keys(record.document.dialogues ?? {}).includes("d01");
   });
   const drafts = await page.evaluate(() => ({
@@ -1057,7 +1108,7 @@ try {
     classic: JSON.parse(localStorage.getItem("codequest-classic-draft-v1") ?? "null"),
   }));
   assert(drafts.rpg?.bundle, "RPGJS draft must be preserved when editing classic mode");
-  assert.equal(drafts.classic.document.course.levelOrder[0], "l01");
+  assert(drafts.classic.document.course.levelOrder.includes("l01"), "classic draft must keep the authored level");
 
   const exportedClassic = await exportMap();
   assert.equal(exportedClassic.schema, "codequest-classic-pack-1");
@@ -1067,7 +1118,8 @@ try {
   ]) assert(exportedClassic.files[path], `classic export must contain ${path}`);
   assert(!Object.keys(exportedClassic.files).some((path) => /^(?:project\.json|maps\/|events\/|tilesets\/)/.test(path)),
     "classic export must not contain RPGJS files");
-  assert.equal(JSON.parse(exportedClassic.files["classic/course.json"]).levelOrder[0], "l01");
+  assert(JSON.parse(exportedClassic.files["classic/course.json"]).levelOrder.includes("l01"),
+    "classic export must keep the authored level");
   const exportedDialogue = JSON.parse(exportedClassic.files["classic/dialogues/d01.json"]);
   assert.equal(exportedDialogue.nodes[0].text, "你好，冒险者");
   assert.equal(exportedDialogue.nodes[0].next, "n2", "deleting a node must preserve the original flow");
@@ -1080,6 +1132,160 @@ try {
   await page.getByTestId("classic-publish-dialog").waitFor({ state: "detached" });
   assert.deepEqual(browserErrors, [], `classic pageerror: ${browserErrors.join("\n")}`);
   console.log("PASS 经典课程模式：独立草稿/关卡与对话编辑/校验/文件树导出/发布说明，无 pageerror");
+
+  const classicSnapshotsBefore = await page.evaluate(() =>
+    Object.keys(localStorage).filter((key) => key.startsWith("codequest-classic-draft-v2:")).length);
+  await page.getByTestId("course-list").click();
+  await page.getByTestId("course-browser").waitFor({ state: "visible" });
+  assert.match(await page.getByTestId("course-browser").innerText(), /本机草稿/);
+  await page.locator('.course-list .course-open[data-testid^="local-draft-"]').first().waitFor({ state: "visible" });
+  assert((await page.getByTestId("course-browser").getByText("当前打开").count()) >= 1,
+    "course selector should mark the open local draft");
+  await page.getByTestId("course-new-classic").click();
+  await page.getByTestId("course-browser").waitFor({ state: "detached" });
+  await page.waitForFunction((before) =>
+    Object.keys(localStorage).filter((key) => key.startsWith("codequest-classic-draft-v2:")).length > before,
+  classicSnapshotsBefore);
+  await page.getByTestId("course-list").click();
+  await page.getByTestId("course-browser").waitFor({ state: "visible" });
+  await page.locator('.course-list .course-open[data-testid^="local-draft-"]').first().waitFor({ state: "visible" });
+  assert((await page.locator('.course-list .course-open[data-testid^="local-draft-"]').count()) >= 2,
+    "creating a classic course must keep the previous local draft");
+  const courseListItem = await page.locator('.course-list .course-open[data-testid^="local-draft-"]').first().evaluate((button) => {
+    const strong = button.querySelector("strong");
+    const small = button.querySelector("small");
+    const buttonRect = button.getBoundingClientRect();
+    if (!strong || !small) throw new Error("course item is missing title or metadata");
+    return {
+      textAlign: getComputedStyle(button).textAlign,
+      strongLeft: strong.getBoundingClientRect().left,
+      smallLeft: small.getBoundingClientRect().left,
+      buttonLeft: buttonRect.left,
+      buttonWidth: buttonRect.width,
+    };
+  });
+  assert.equal(courseListItem.textAlign, "left", "course selector items must align text left");
+  assert(Math.abs(courseListItem.strongLeft - courseListItem.smallLeft) < 1,
+    "course title and metadata must share the same left edge");
+  assert(courseListItem.strongLeft - courseListItem.buttonLeft < courseListItem.buttonWidth / 4,
+    "course selector text must not be centered inside the button");
+  assert.match(await page.getByTestId("course-browser").innerText(), /新建按关课程/);
+
+  const draftsBeforeDelete = await page.locator('.course-list .course-open[data-testid^="local-draft-"]').count();
+  const deletableDraft = page.locator('.course-list .course-open[data-testid^="local-draft-"]:not(.is-current)').first();
+  const deletableTestId = await deletableDraft.getAttribute("data-testid");
+  assert(deletableTestId, "course selector should expose a non-current local draft");
+  const deletableDraftId = deletableTestId.slice("local-draft-".length);
+  await page.getByTestId(`local-draft-delete-${deletableDraftId}`).click();
+  await page.getByTestId("delete-course-dialog").waitFor({ state: "visible" });
+  await page.getByTestId("delete-course-cancel").click();
+  await page.getByTestId("delete-course-dialog").waitFor({ state: "detached" });
+  assert(await page.getByTestId(deletableTestId).isVisible(), "cancelling delete must keep the local draft");
+  await page.getByTestId(`local-draft-delete-${deletableDraftId}`).click();
+  await page.getByTestId("delete-course-dialog").waitFor({ state: "visible" });
+  await page.getByTestId("delete-course-confirm").click();
+  await page.getByTestId("delete-course-dialog").waitFor({ state: "detached" });
+  await page.getByTestId(deletableTestId).waitFor({ state: "detached" });
+  assert.equal(await page.locator('.course-list .course-open[data-testid^="local-draft-"]').count(), draftsBeforeDelete - 1,
+    "confirming delete must remove only the chosen local draft");
+  await page.getByTestId("course-browser").waitFor({ state: "visible" });
+
+  const currentDraft = page.locator('.course-list .course-open[data-testid^="local-draft-"].is-current').first();
+  const currentDraftTestId = await currentDraft.getAttribute("data-testid");
+  assert(currentDraftTestId, "course selector should still expose the open draft");
+  const currentDraftId = currentDraftTestId.slice("local-draft-".length);
+  await page.getByTestId(`local-draft-delete-${currentDraftId}`).click();
+  await page.getByTestId("delete-course-dialog").waitFor({ state: "visible" });
+  await page.getByTestId("delete-course-confirm").click();
+  await page.getByTestId("course-browser").waitFor({ state: "detached" });
+  await page.waitForFunction((id) =>
+    localStorage.getItem(`codequest-classic-draft-v2:${id}`) === null, currentDraftId);
+  await page.waitForFunction(() =>
+    Object.keys(localStorage).filter((key) => key.startsWith("codequest-classic-draft-v2:")).length === 0);
+  await page.getByTestId("course-list").click();
+  await page.getByTestId("course-browser").waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId(currentDraftTestId).count(), 0,
+    "deleted course must not reappear in the local draft list");
+  assert.equal(await page.locator(".course-list-item .course-kind-classic").count(), 0,
+    "deleting the last classic draft must not create a new classic snapshot automatically");
+  assert.equal(await page.locator(".course-list-item .course-current").count(), 0,
+    "the fresh unsaved course must not be marked as a persisted local draft");
+  await page.getByTestId("course-selector-close").click();
+  await page.getByTestId("course-browser").waitFor({ state: "detached" });
+
+  const classicDemoFiles = await readClassicDemoFiles();
+  const deleteCalls = [];
+  let courseDeleted = false;
+  await page.route("**/api/v1/editor/courses**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "DELETE") {
+      deleteCalls.push(path);
+      courseDeleted = true;
+      await route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ deleted: true, courseId: "classic-demo" }),
+      });
+      return;
+    }
+    if (request.method() === "GET" && path === "/api/v1/editor/courses") {
+      await route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ courses: courseDeleted ? [] : [{
+          id: "classic-demo", slug: "classic-demo", title: "第一行代码：JavaScript 四关挑战", version: "3",
+          updatedAt: "2026-12-01T00:00:00.000Z", canEdit: true, status: "published", kind: "classic",
+        }] }),
+      });
+      return;
+    }
+    if (request.method() === "GET" && path === "/api/v1/editor/courses/classic-demo") {
+      await route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({
+          course: {
+            id: "classic-demo", slug: "classic-demo", title: "第一行代码：JavaScript 四关挑战",
+            version: "3", updatedAt: "2026-12-01T00:00:00.000Z", canEdit: true,
+            status: "published", kind: "classic",
+          },
+          project: null,
+          contentFiles: classicDemoFiles,
+          media: [],
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  // Open a published course, then delete it while it is still the open course.
+  await page.getByTestId("course-list").click();
+  await page.getByTestId("course-browser").waitFor({ state: "visible" });
+  await page.getByTestId("course-item-classic-demo").click();
+  await page.getByTestId("course-browser").waitFor({ state: "detached" });
+  await page.waitForFunction(() =>
+    localStorage.getItem("codequest-classic-draft-v2:classic:classic-demo") !== null);
+  await page.getByTestId("course-list").click();
+  await page.getByTestId("course-browser").waitFor({ state: "visible" });
+  await page.getByTestId("local-draft-classic:classic-demo").waitFor({ state: "visible" });
+  assert.match(await page.getByTestId("local-draft-classic:classic-demo").getAttribute("class") ?? "", /is-current/,
+    "the opened published course should be the current draft before deletion");
+  await page.getByTestId("course-delete-classic-demo").click();
+  await page.getByTestId("delete-course-dialog").waitFor({ state: "visible" });
+  await page.getByTestId("delete-course-confirm").click();
+  await page.getByTestId("course-browser").waitFor({ state: "detached" });
+  await page.waitForFunction(() =>
+    localStorage.getItem("codequest-classic-draft-v2:classic:classic-demo") === null);
+  assert.deepEqual(deleteCalls, ["/api/v1/editor/courses/classic-demo"],
+    "deleting an open published course must call the editor DELETE endpoint");
+  await page.getByTestId("course-list").click();
+  await page.getByTestId("course-browser").waitFor({ state: "visible" });
+  assert.equal(await page.getByTestId("course-item-classic-demo").count(), 0,
+    "deleted published course must not reappear in the selector list");
+  assert.equal(await page.getByTestId("local-draft-classic:classic-demo").count(), 0,
+    "the deleted course's auto-saved local draft must be removed too");
+  await page.getByTestId("course-selector-close").click();
+  await page.getByTestId("course-browser").waitFor({ state: "detached" });
+  console.log("PASS 课程选择器：可打开已发布课程并在打开状态下删除，服务端与本机草稿同步清理");
 
   await page.setViewportSize({ width: 390, height: 844 });
   overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);

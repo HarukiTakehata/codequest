@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -53,6 +54,14 @@ describe("shared classic dialogue player", () => {
     expect(html).toContain('data-variant="plain"');
     expect(html).toContain('data-fixed-placement="mid-top"');
     expect(html).toContain('data-placement="mid-top"');
+  });
+
+  it("keeps the aria-live transcript visually hidden so text never repeats", () => {
+    const html = renderPlayer();
+    expect(html).toContain('class="classic-dialogue-live"');
+    expect(html).not.toContain('class="sr-only"');
+    const css = readFileSync(new URL("../../packages/classic-dialogue-ui/src/styles.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.classic-dialogue-live\s*\{[^}]*clip:\s*rect\(0,\s*0,\s*0,\s*0\)/s);
   });
 
   it("can render inline without a fixed placement or placeholder", () => {

@@ -11,24 +11,35 @@ function withLevel() {
 }
 
 describe("classic level editor model", () => {
+  it("starts with a valid, previewable intro level", () => {
+    const doc = createStarterClassic();
+    expect(doc.course.levelOrder).toEqual(["l_intro"]);
+    expect(doc.levels.l_intro).toMatchObject({
+      chapterId: "ch_main",
+      challenge: { challengeId: "ch_first", publicJudgeId: "j_first_public" },
+      dialogue: { introDialogueId: "d01_intro" },
+    });
+    expect(doc.dialogues.d01_intro?.nodes[0]).toMatchObject({ type: "line", speakerId: "mentor" });
+    expect(validateClassicDocument(doc)).toEqual([]);
+  });
+
   it("adds, updates, reorders and removes levels while keeping levelOrder in sync", () => {
     let doc = createStarterClassic();
-    expect(doc.course.levelOrder).toEqual([]);
     doc = addLevel(doc);
     doc = addLevel(doc);
-    expect(doc.course.levelOrder).toEqual(["l01", "l02"]);
-    expect(Object.keys(doc.levels)).toEqual(["l01", "l02"]);
+    expect(doc.course.levelOrder).toEqual(["l_intro", "l01", "l02"]);
+    expect(Object.keys(doc.levels)).toEqual(["l_intro", "l01", "l02"]);
     expect(referencedIds(doc)).toEqual({ challenges: ["ch_first"], judges: ["j_first_public"] });
 
     doc = updateLevel(doc, "l01", { title: "第一关" });
     expect(doc.levels.l01?.title).toBe("第一关");
     doc = moveLevel(doc, "l01", 1);
-    expect(doc.course.levelOrder).toEqual(["l02", "l01"]);
+    expect(doc.course.levelOrder).toEqual(["l_intro", "l02", "l01"]);
     doc = moveLevel(doc, "l02", -1);
-    expect(doc.course.levelOrder).toEqual(["l02", "l01"]);
+    expect(doc.course.levelOrder).toEqual(["l02", "l_intro", "l01"]);
 
     doc = removeLevel(doc, "l02");
-    expect(doc.course.levelOrder).toEqual(["l01"]);
+    expect(doc.course.levelOrder).toEqual(["l_intro", "l01"]);
     expect(doc.levels.l02).toBeUndefined();
     expect(validateClassicDocument(doc)).toEqual([]);
   });

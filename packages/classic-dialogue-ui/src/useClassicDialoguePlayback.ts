@@ -84,6 +84,9 @@ export function useClassicDialoguePlayback({
       const commit = pendingCommit.current;
       pendingCommit.current = null;
       commit?.();
+      // A finishing commit (END node) is terminal: re-entering would replay the
+      // last line and render an empty frame before the player closes.
+      if (finished.current) return;
       setPhase("entering");
       return;
     }
@@ -150,8 +153,10 @@ export function useClassicDialoguePlayback({
     }
     if (node?.type !== "line") return;
     const target = safeTarget(dialogue, node.next, variables, trace, completed);
+    // Finish straight from the line's exit animation; never render the END node.
+    if (target.done) { finish(target.trace); return; }
     transition(() => commitTarget(target));
-  }, [commitTarget, completed, dialogue, node, phase, text, trace, transition, variables]);
+  }, [commitTarget, completed, dialogue, finish, node, phase, text, trace, transition, variables]);
 
   const choose = useCallback((optionId: string) => {
     if (phase !== "ready" || node?.type !== "choice") return;
@@ -159,15 +164,17 @@ export function useClassicDialoguePlayback({
     if (!option) return;
     const nextTrace = [...trace, { nodeId: node.id, optionId }];
     const target = safeTarget(dialogue, option.next, variables, nextTrace, completed);
+    if (target.done) { finish(target.trace); return; }
     transition(() => commitTarget(target));
-  }, [commitTarget, completed, dialogue, node, options, phase, trace, transition, variables]);
+  }, [commitTarget, completed, dialogue, finish, node, options, phase, trace, transition, variables]);
 
   const skip = useCallback(() => {
     if (finished.current || transitioning) return;
     if (node?.type === "choice") return;
     const target = safeTarget(dialogue, node?.type === "line" ? node.next : node?.id, variables, trace, completed);
+    if (target.done) { finish(target.trace); return; }
     transition(() => commitTarget(target), true);
-  }, [completed, dialogue, node, trace, transition, transitioning, variables]);
+  }, [completed, dialogue, finish, node, trace, transition, transitioning, variables]);
 
   useEffect(() => {
     const target = safeTarget(dialogue, dialogue.startNodeId, initialVariables, [], completed);

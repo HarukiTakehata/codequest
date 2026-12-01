@@ -24,6 +24,11 @@ function firstProblem(label: string, result: { success: false; error: { issues: 
   return `${label}: ${result.error.issues[0]?.message ?? "格式不合法"}`;
 }
 
+/** Rebuilds a classic document from a server pack; sealed files never reach the browser. */
+export function classicDocumentFromFiles(files: Record<string, string>): ClassicDocument {
+  return requireDocument(Object.fromEntries(Object.entries(files).filter(([path]) => !path.startsWith("sealed/"))));
+}
+
 function requireDocument(files: Record<string, string>): ClassicDocument {
   const rawCourse = files["classic/course.json"];
   if (typeof rawCourse !== "string") throw new Error("缺少 classic/course.json，无法导入为 classic 课程。");

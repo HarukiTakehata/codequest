@@ -83,8 +83,9 @@ export function PublishDialog({ bundle, onClose, onIssues, onPublished }: Publis
       onIssues(normalized.issues);
       return {
         phase: "validated", stats: normalized.stats,
-        courses: courses.courses,
-        courseId: courses.courses.find((course) => course.id === bundle.project.id)?.id ?? courses.courses[0]?.id ?? "",
+        courses: courses.courses.filter((course) => course.kind !== "classic"),
+        courseId: courses.courses.find((course) => course.kind !== "classic" && course.id === bundle.project.id)?.id
+          ?? courses.courses.find((course) => course.kind !== "classic")?.id ?? "",
       };
     });
   }

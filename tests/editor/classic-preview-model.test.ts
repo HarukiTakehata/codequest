@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDialogue, addLevel, createStarterClassic, updateCourse, updateLevel } from "../../apps/editor/src/classic/model";
+import { addDialogue, addLevel, createStarterClassic, removeLevel, updateCourse, updateLevel } from "../../apps/editor/src/classic/model";
 import { getClassicPreviewData, getClassicPreviewToc } from "../../apps/editor/src/components/classic/preview-model";
 
 describe("classic student preview model", () => {
@@ -16,10 +16,11 @@ describe("classic student preview model", () => {
 
   it("uses the first level for an unknown selection and exposes its intro dialogue", () => {
     let doc = addDialogue(addLevel(createStarterClassic()));
-    const dialogueId = Object.keys(doc.dialogues)[0]!;
-    doc = updateLevel(doc, "l01", { dialogue: { introDialogueId: dialogueId } });
+    const dialogueId = Object.keys(doc.dialogues).at(-1)!;
+    const firstLevelId = doc.course.levelOrder[0]!;
+    doc = updateLevel(doc, firstLevelId, { dialogue: { introDialogueId: dialogueId } });
     const data = getClassicPreviewData(doc, "missing");
-    expect(data?.levelId).toBe("l01");
+    expect(data?.levelId).toBe(firstLevelId);
     expect(data?.introDialogueId).toBe(dialogueId);
     expect(data?.introDialogue?.id).toBe(dialogueId);
   });
@@ -34,7 +35,8 @@ describe("classic student preview model", () => {
   });
 
   it("groups the contents by chapter order while preserving level order and global numbers", () => {
-    let doc = addLevel(createStarterClassic());
+    let doc = removeLevel(createStarterClassic(), "l_intro");
+    doc = addLevel(doc);
     doc = addLevel(doc);
     doc = addLevel(doc);
     doc = addLevel(doc);

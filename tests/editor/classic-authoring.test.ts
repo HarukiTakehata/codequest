@@ -6,15 +6,18 @@ import { initialCodeForLanguage, templatePatchForLanguage } from "../../apps/edi
 describe("classic authoring", () => {
   it("reorders levels and dialogues without changing their content", () => {
     let doc = addLevel(addLevel(createStarterClassic()));
-    expect(doc.course.levelOrder).toEqual(["l01", "l02"]);
+    expect(doc.course.levelOrder).toEqual(["l_intro", "l01", "l02"]);
     doc = reorderLevel(doc, "l02", "l01");
-    expect(doc.course.levelOrder).toEqual(["l02", "l01"]);
+    expect(doc.course.levelOrder).toEqual(["l_intro", "l02", "l01"]);
     expect(doc.levels.l02?.id).toBe("l02");
 
     doc = addDialogue(addDialogue(doc));
     const before = Object.keys(doc.dialogues);
     doc = reorderDialogue(doc, before[1]!, before[0]!);
-    expect(Object.keys(doc.dialogues)).toEqual([before[1], before[0]]);
+    const expected = [...before];
+    expected.splice(1, 1);
+    expected.unshift(before[1]!);
+    expect(Object.keys(doc.dialogues)).toEqual(expected);
     expect(doc.dialogues[before[1]!]?.id).toBe(before[1]);
   });
 

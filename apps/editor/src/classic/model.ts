@@ -59,20 +59,56 @@ function starterJudge(id: string): string {
   }, null, 2);
 }
 
-export function createStarterClassic(): ClassicDocument {
-  const time = nowIso();
-  const course: ClassicCourseJson = {
-    schemaVersion: 1, courseKind: "classic", id: "classic-course", slug: "classic-course",
-    title: "经典按关课程", summary: "从第一行代码开始的按关挑战。",
-    langs: ["javascript"], difficulty: "beginner", version: "1.0.0",
-    speakers: [{ id: "mentor", name: "导师" }],
-    chapters: [{ id: "ch_main", title: "第一章节" }], levelOrder: [], variables: {},
-    createdAt: time, updatedAt: time,
+const STARTER_LEVEL_ID = "l_intro";
+const STARTER_DIALOGUE_ID = "d01_intro";
+
+function starterDialogue(): ClassicDialogueJson {
+  return {
+    schemaVersion: 1, id: STARTER_DIALOGUE_ID, title: "开场对话", startNodeId: "n1",
+    typewriter: { enabled: true, charsPerSecond: 30, autoAdvanceMs: 0 },
+    nodes: [
+      { id: "n1", type: "line", speakerId: "mentor", text: "欢迎来到 classic 课程。先从输出一行 hello 开始。", next: "n2" },
+      { id: "n2", type: "end" },
+    ],
   };
+}
+
+function starterLevel(judgeId: string, challengeId: string): ClassicLevelJson {
+  return {
+    schemaVersion: 1, id: STARTER_LEVEL_ID, chapterId: "ch_main",
+    title: "第一关：输出 hello", summary: "让程序说出 hello。",
+    objective: "使用 console.log 让 stdout 恰好输出一行 hello。",
+    estimatedMinutes: 5,
+    challenge: { challengeId, publicJudgeId: judgeId },
+    dialogue: { introDialogueId: STARTER_DIALOGUE_ID },
+    unlock: { kind: "sequential" }, rewards: { points: 10 },
+  };
+}
+
+export interface StarterClassicOptions {
+  /** Stable local course identity so several drafts can coexist in the selector. */
+  id?: string;
+  slug?: string;
+  title?: string;
+}
+
+export function createStarterClassic(options: StarterClassicOptions = {}): ClassicDocument {
+  const time = nowIso();
   const judgeId = "j_first_public";
   const challengeId = "ch_first";
+  const level = starterLevel(judgeId, challengeId);
+  const dialogue = starterDialogue();
+  const id = options.id?.trim() || "classic-course";
+  const course: ClassicCourseJson = {
+    schemaVersion: 1, courseKind: "classic", id, slug: options.slug?.trim() || id,
+    title: options.title?.trim() || "经典按关课程", summary: "从第一行代码开始的按关挑战。",
+    langs: ["javascript"], difficulty: "beginner", version: "1.0.0",
+    speakers: [{ id: "mentor", name: "导师" }],
+    chapters: [{ id: "ch_main", title: "第一章节" }], levelOrder: [level.id], variables: {},
+    createdAt: time, updatedAt: time,
+  };
   return {
-    course, levels: {}, dialogues: {},
+    course, levels: { [level.id]: level }, dialogues: { [dialogue.id]: dialogue },
     files: {
       [`challenges/${challengeId}.json`]: starterChallenge(challengeId, judgeId),
       [`judges/${judgeId}.json`]: starterJudge(judgeId),

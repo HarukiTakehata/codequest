@@ -3,7 +3,7 @@ import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "
 import { useI18n } from "@codequest/i18n";
 import { describeEditorError, editorApi, type CourseSummary, type MediaLicenseInput, type MediaUploadResponse } from "./api";
 import { AssetPanel } from "./components/AssetPanel";
-import { CourseBrowser } from "./components/CourseBrowser";
+import { CourseBrowser, type CourseSelectorKind, type LocalDraftSummary } from "./components/CourseBrowser";
 import { HelpDialog } from "./components/HelpDialog";
 import { TOOL_KEY_MAP } from "./components/toolMeta";
 import { PublishDialog } from "./components/PublishDialog";
@@ -24,9 +24,9 @@ import { ClassicPublishDialog } from "./components/classic/ClassicPublishDialog"
 import {
   createStarterClassic, type ClassicDocument, type ClassicUi,
 } from "./classic/model";
-import { CLASSIC_MANIFEST_SCHEMA, parseClassicImport, serializeClassic } from "./classic/serialize";
+import { CLASSIC_MANIFEST_SCHEMA, classicDocumentFromFiles, parseClassicImport, serializeClassic } from "./classic/serialize";
 import { validateClassicDocument } from "./classic/validate";
-import { loadClassicDraft, saveClassicDraft } from "./storage/classic-draft";
+import { classicDraftIdFor, clearClassicDraft, listClassicDrafts, loadClassicDraft, loadClassicDraftById, saveClassicDraft } from "./storage/classic-draft";
 import { useMediaImages } from "./hooks/useMediaImages";
 import { useEditorI18n, type EditorKey } from "./i18n/editorStrings";
 import { pathOf, removeKeyPatch, replacePatch } from "./model/history";
@@ -54,7 +54,7 @@ import {
   isPaintableAsset, makeTilesetFromSlices, probeSheetGrid, sheetSlices, synthesizedSlices,
   tilesetIdForAsset, tilesetIdForSheet, type TileSlice,
 } from "./model/tile-slices";
-import { loadDraft, loadDraftSync, loadLegacyMap, mirrorLegacyMap, saveDraft } from "./storage/draft";
+import { deleteDraft, listDraftSnapshots, loadDraft, loadDraftById, loadDraftSync, loadLegacyMap, mirrorLegacyMap, saveDraft } from "./storage/draft";
 import { createInitialState, workspaceReducer, type SaveState, type UiState, type WorkspaceState } from "./state/workspace";
 
 interface Notice {
@@ -113,7 +113,9 @@ export default function App() {
   const [mode, setMode] = useState<EditorMode>("classic");
   const [classicDoc, setClassicDoc] = useState<ClassicDocument>(() => initialClassic?.document ?? createStarterClassic());
   const [classicUi, setClassicUi] = useState<ClassicUi>(() => initialClassic?.ui ?? { tab: "course", levelId: null, dialogueId: null, nodeId: null });
+  const [classicDraftId, setClassicDraftId] = useState(() => initialClassic?.draftId ?? classicDraftIdFor("classic-course"));
   const [classicSaveState, setClassicSaveState] = useState<SaveState>(() => initialClassic ? "saved" : "unsaved");
+  const [rpgDraftId, setRpgDraftId] = useState(() => loadDraftSync()?.record.draftId ?? "local-draft");
   const [classicPublishOpen, setClassicPublishOpen] = useState(false);
   const [mediaState, setMediaState] = useState<{ cache: MediaCache | null; error: boolean; loading: boolean }>({ cache: null, error: false, loading: true });
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -127,6 +129,10 @@ export default function App() {
   const [narrow, setNarrow] = useState(false);
   const latest = useRef(state);
   latest.current = state;
+  const rpgDraftIdRef = useRef(rpgDraftId);
+  rpgDraftIdRef.current = rpgDraftId;
+  const classicLatest = useRef({ doc: classicDoc, ui: classicUi, draftId: classicDraftId });
+  classicLatest.current = { doc: classicDoc, ui: classicUi, draftId: classicDraftId };
   const bundle = state.document;
   const { ui } = state;
   const map = bundle.maps[ui.activeMapId] ?? Object.values(bundle.maps)[0];
@@ -161,7 +167,7 @@ export default function App() {
     const current = latest.current;
     const uiRecord: Record<string, unknown> = {};
     for (const key of SAVED_UI_KEYS) uiRecord[key] = current.ui[key];
-    return { schema: 1, draftId: "local-draft", bundle: current.document, ui: uiRecord, savedAt: new Date().toISOString() };
+    return { schema: 1, draftId: rpgDraftIdRef.current, bundle: current.document, ui: uiRecord, savedAt: new Date().toISOString() };
   }, []);
 
   useEffect(() => {
@@ -183,6 +189,7 @@ export default function App() {
           const record = saved.record.bundle;
           if (!record?.project?.maps || !record.maps || !record.files) throw new Error("invalid draft");
           dispatch({ type: "load", document: normalizeBundle(record), ui: saved.record.ui as Partial<UiState>, restored: true, fallback: saved.source === "localstorage" });
+          setRpgDraftId(saved.record.draftId);
           return;
         }
         const legacy = loadLegacyMap();
@@ -344,10 +351,10 @@ export default function App() {
   useEffect(() => {
     if (classicSaveState !== "unsaved") return;
     const timer = window.setTimeout(() => {
-      setClassicSaveState(saveClassicDraft(classicDoc, classicUi) ? "saved" : "failed");
+      setClassicSaveState(saveClassicDraft(classicDoc, classicUi, classicDraftId) ? "saved" : "failed");
     }, AUTOSAVE_DELAY);
     return () => window.clearTimeout(timer);
-  }, [classicDoc, classicUi, classicSaveState]);
+  }, [classicDoc, classicUi, classicDraftId, classicSaveState]);
 
   function command(label: string, patches: Patch[], mergeKey?: string) {
     dispatch({ type: "command", label, patches, mergeKey });
@@ -808,20 +815,170 @@ export default function App() {
 
   function createCourse(info: CourseInfo, template: CourseTemplate, packs: MediaPack[]) {
     const next = projectFromWizard(info, template, packs, mediaState.cache ? cacheToIndex(mediaState.cache) : null);
+    setRpgDraftId(`rpgjs:${next.project.id}`);
     dispatch({ type: "reset", document: next });
+    setMode("rpgjs");
+    setCoursesOpen(false);
     showNotice("success", "cx.notice.created");
   }
 
+  /** Flushes the open course before a selector switch so debounced edits are not lost. */
+  async function flushActiveDraft() {
+    if (mode === "classic") {
+      const current = classicLatest.current;
+      saveClassicDraft(current.doc, current.ui, current.draftId);
+      return;
+    }
+    await saveDraft(draftRecord());
+  }
+
+  function openStarterClassic(persist = true) {
+    const id = `classic-${Date.now().toString(36)}`;
+    const next = createStarterClassic({ id, title: tx("cx.courses.newClassicTitle") });
+    setMode("classic");
+    setClassicDraftId(classicDraftIdFor(id));
+    updateClassic(next);
+    updateClassicUi({ tab: "course", levelId: next.course.levelOrder[0] ?? null, dialogueId: Object.keys(next.dialogues)[0] ?? null, nodeId: null, teacherContent: undefined });
+    setClassicSaveState(persist ? "unsaved" : "saved");
+  }
+
+  function newClassicCourse() {
+    // Flush before switching so a debounced edit in the previous course is never lost.
+    void flushActiveDraft().then(() => {
+      openStarterClassic();
+      setCoursesOpen(false);
+      showNotice("success", "cx.notice.classicCourseCreated");
+    });
+  }
+
+  async function openNextLocalDraft(kind: CourseSelectorKind) {
+    if (kind === "classic") {
+      const next = listClassicDrafts()[0];
+      const record = next ? loadClassicDraftById(next.draftId) : null;
+      if (record) {
+        setMode("classic");
+        setClassicDraftId(record.draftId);
+        setClassicDoc(record.document);
+        setClassicUi(record.ui);
+        setClassicSaveState("saved");
+      } else {
+        openStarterClassic(false);
+      }
+      return;
+    }
+    const next = (await listDraftSnapshots())[0];
+    const loaded = next ? await loadDraftById(next.draftId) : null;
+    setMode("rpgjs");
+    if (loaded) {
+      setRpgDraftId(loaded.record.draftId);
+      dispatch({
+        type: "load", document: normalizeBundle(loaded.record.bundle),
+        ui: loaded.record.ui as Partial<UiState>, restored: true, fallback: loaded.source === "localstorage",
+      });
+      setRemoteIssues([]);
+    } else {
+      setRpgDraftId(`rpg-${Date.now().toString(36)}`);
+      dispatch({ type: "reset", document: createStarterBundle() });
+      dispatch({ type: "saved", fallback: false });
+    }
+  }
+
+  async function deleteLocalDraft(draft: LocalDraftSummary) {
+    const active = draft.kind === "classic"
+      ? mode === "classic" && draft.draftId === classicDraftId
+      : mode === "rpgjs" && draft.draftId === rpgDraftId;
+    if (draft.kind === "classic") clearClassicDraft(draft.draftId);
+    else await deleteDraft(draft.draftId);
+    if (active) {
+      setCoursesOpen(false);
+      // Open the next local draft when one remains; otherwise show a fresh, unsaved course.
+      // The replacement is deliberately not persisted until the teacher edits it, so the
+      // deleted course cannot appear to come back on its own.
+      await openNextLocalDraft(draft.kind);
+    }
+    showNotice("success", "cx.notice.localDraftDeleted", { title: draft.title });
+  }
+
+  async function deleteCourse(course: CourseSummary) {
+    await editorApi.deleteCourse(course.id);
+    const kind = course.kind ?? "rpgjs";
+    const active = kind === "classic"
+      ? mode === "classic" && classicDraftId === classicDraftIdFor(course.id)
+      : mode === "rpgjs" && rpgDraftId === `rpgjs:${course.id}`;
+    // The published course and its editor draft share the same identity.
+    if (kind === "classic") clearClassicDraft(classicDraftIdFor(course.id));
+    else await deleteDraft(`rpgjs:${course.id}`);
+    if (active) {
+      setCoursesOpen(false);
+      await openNextLocalDraft(kind);
+    }
+    showNotice("success", "cx.notice.courseDeleted", { title: course.title });
+  }
+
+  async function startNewRpgjsCourse() {
+    await flushActiveDraft();
+    setMode("rpgjs");
+    dispatch({ type: "ui", patch: { screen: "wizard" } });
+    setCoursesOpen(false);
+  }
+
   async function loadCourse(course: CourseSummary) {
+    await flushActiveDraft();
     try {
       const detail = await editorApi.course(course.id);
-      const document = normalizeBundle(bundleFromCourseDetail(detail));
-      dispatch({ type: "load", document, restored: true, fallback: false });
-      setRemoteIssues([]);
+      const kind = course.kind ?? (detail.contentFiles["classic/course.json"] ? "classic" : "rpgjs");
+      if (kind === "classic") {
+        const document = classicDocumentFromFiles(detail.contentFiles);
+        setMode("classic");
+        setClassicDraftId(classicDraftIdFor(course.id));
+        setClassicDoc(document);
+        setClassicUi({
+          tab: "course", levelId: document.course.levelOrder[0] ?? null,
+          dialogueId: Object.keys(document.dialogues)[0] ?? null, nodeId: null, teacherContent: undefined,
+        });
+        setClassicSaveState("unsaved");
+        showNotice("success", "cx.notice.classicCourseLoaded", { title: document.course.title });
+      } else {
+        const document = normalizeBundle(bundleFromCourseDetail(detail));
+        setMode("rpgjs");
+        setRpgDraftId(`rpgjs:${course.id}`);
+        dispatch({ type: "load", document, restored: true, fallback: false, dirty: true });
+        setRemoteIssues([]);
+        showNotice("success", "cx.notice.courseLoaded");
+      }
       setCoursesOpen(false);
-      showNotice("success", "cx.notice.courseLoaded");
     } catch (error) {
       showNotice("error", "cx.notice.courseLoadFailed", { message: describeEditorError(error) });
+    }
+  }
+
+  async function loadLocalDraft(draft: LocalDraftSummary) {
+    await flushActiveDraft();
+    try {
+      if (draft.kind === "classic") {
+        const record = loadClassicDraftById(draft.draftId);
+        if (!record) throw new Error(tx("cx.notice.draftMissing"));
+        setMode("classic");
+        setClassicDraftId(record.draftId);
+        setClassicDoc(record.document);
+        setClassicUi(record.ui);
+        setClassicSaveState("saved");
+        showNotice("success", "cx.notice.localDraftLoaded", { title: record.document.course.title });
+      } else {
+        const loaded = await loadDraftById(draft.draftId);
+        if (!loaded) throw new Error(tx("cx.notice.draftMissing"));
+        setMode("rpgjs");
+        setRpgDraftId(loaded.record.draftId);
+        dispatch({
+          type: "load", document: normalizeBundle(loaded.record.bundle),
+          ui: loaded.record.ui as Partial<UiState>, restored: true, fallback: loaded.source === "localstorage",
+        });
+        setRemoteIssues([]);
+        showNotice("success", "cx.notice.localDraftLoaded", { title: loaded.record.bundle.project.title });
+      }
+      setCoursesOpen(false);
+    } catch (error) {
+      showNotice("error", "cx.notice.localDraftLoadFailed", { message: error instanceof Error ? error.message : String(error) });
     }
   }
 
@@ -921,19 +1078,22 @@ export default function App() {
         onPublish={() => mode === "classic" ? setClassicPublishOpen(true) : setPublishOpen(true)}
         onHelp={() => dispatch({ type: "ui", patch: { helpOpen: true } })}
         onNewCourse={() => {
-          if (mode === "classic") {
-            updateClassic(createStarterClassic());
-            updateClassicUi({ tab: "course", levelId: null, dialogueId: null, nodeId: null });
-          } else dispatch({ type: "ui", patch: { screen: "wizard" } });
+          if (mode === "classic") newClassicCourse();
+          else {
+            dispatch({ type: "ui", patch: { screen: "wizard" } });
+          }
         }}
         onReset={() => {
           if (mode === "classic") {
-            updateClassic(createStarterClassic());
-            updateClassicUi({ tab: "course", levelId: null, dialogueId: null, nodeId: null });
+            const reset = createStarterClassic({
+              id: classicDoc.course.id, slug: classicDoc.course.slug, title: classicDoc.course.title,
+            });
+            updateClassic(reset);
+            updateClassicUi({ tab: "course", levelId: reset.course.levelOrder[0] ?? null, dialogueId: Object.keys(reset.dialogues)[0] ?? null, nodeId: null, teacherContent: undefined });
           } else { dispatch({ type: "reset", document: createStarterBundle() }); log(tx("cx.top.reset")); }
         }}
         onRetrySave={() => {
-          if (mode === "classic") setClassicSaveState(saveClassicDraft(classicDoc, classicUi) ? "saved" : "failed");
+          if (mode === "classic") setClassicSaveState(saveClassicDraft(classicDoc, classicUi, classicDraftId) ? "saved" : "failed");
           else void saveDraft(draftRecord()).then((target) => dispatch(target === "failed" ? { type: "saveFailed" } : { type: "saved", fallback: target === "localstorage" }));
         }}
         onImport={(file) => void (mode === "classic" ? importClassic(file) : importFile(file))}
@@ -1055,7 +1215,19 @@ export default function App() {
         impact={pendingResize.impact} width={pendingResize.map.width} height={pendingResize.map.height}
         onCancel={cancelResize} onConfirm={confirmResize}
       />}
-      {coursesOpen && <CourseBrowser onClose={() => setCoursesOpen(false)} onLoad={(course) => void loadCourse(course)} />}
+      {coursesOpen && <CourseBrowser
+        mode={mode}
+        currentDraftId={mode === "classic" ? classicDraftId : rpgDraftId}
+        onClose={() => setCoursesOpen(false)}
+        onLoad={(course) => loadCourse(course)}
+        onLoadLocal={(draft) => loadLocalDraft(draft)}
+        onDeleteLocal={(draft) => deleteLocalDraft(draft)}
+        onDeleteRemote={(course) => deleteCourse(course)}
+        onNew={(kind) => {
+          if (kind === "classic") newClassicCourse();
+          else void startNewRpgjsCourse();
+        }}
+      />}
       {classicPublishOpen && <ClassicPublishDialog
         doc={classicDoc}
         errors={summary.errors}

@@ -11,7 +11,7 @@ function draftPack() {
   doc = addLevel(doc);
   doc = addLevel(doc);
   doc = addDialogue(doc);
-  const dialogueId = Object.keys(doc.dialogues)[0]!;
+  const dialogueId = Object.keys(doc.dialogues).at(-1)!;
   doc = updateLevel(doc, "l01", { dialogue: { introDialogueId: dialogueId } });
   return { doc, dialogueId, files: serializeClassic(doc) };
 }
@@ -31,16 +31,23 @@ describe("classic editor preview handshake", () => {
     expect(parsed.error).toBeUndefined();
     const data = parsed.data!;
     expect(data.course.kind).toBe("classic");
-    expect(data.outline.levels.map((level) => level.id)).toEqual(["l01", "l02"]);
+    expect(data.outline.levels.map((level) => level.id)).toEqual(["l_intro", "l01", "l02"]);
     expect(data.outline.levels.every((level) => level.status === "in_progress")).toBe(true);
-    expect(data.outline.chapters[0]).toMatchObject({ id: "ch_main", total: 2, completed: 0 });
-    expect(data.outline.progress).toMatchObject({ completed: 0, total: 2 });
+    expect(data.outline.chapters[0]).toMatchObject({ id: "ch_main", total: 3, completed: 0 });
+    expect(data.outline.progress).toMatchObject({ completed: 0, total: 3 });
 
     const detail = data.levels.l01!;
     expect(detail.challenge.template).toContain("console.log");
     expect(detail.publicJudge.cases[0]).toMatchObject({ id: "t1", expected: "hello\n" });
     expect(detail.dialogues.intro?.id).toBe(dialogueId);
     expect(data.dialogues[dialogueId]?.id).toBe(dialogueId);
+  });
+
+  it("previews the starter template before the author adds another level", () => {
+    const parsed = parseClassicPreviewPack(serializeClassic(createStarterClassic()));
+    expect(parsed.error).toBeUndefined();
+    expect(parsed.data?.outline.levels.map((level) => level.id)).toEqual(["l_intro"]);
+    expect(parsed.data?.levels.l_intro?.dialogues.intro?.id).toBe("d01_intro");
   });
 
   it("exposes draft media as data URLs and never forwards blob URLs", () => {
@@ -58,5 +65,24 @@ describe("classic editor preview handshake", () => {
     const parsed = parseClassicPreviewPack({ "classic/course.json": "{}" });
     expect(parsed.data).toBeUndefined();
     expect(parsed.error).toContain("classic/course.json");
+  });
+
+  it("names the failing field in the preview error", () => {
+    const files = serializeClassic(createStarterClassic());
+    const course = JSON.parse(files["classic/course.json"]!) as Record<string, unknown>;
+    files["classic/course.json"] = JSON.stringify({ ...course, langs: [] });
+    const parsed = parseClassicPreviewPack(files);
+    expect(parsed.data).toBeUndefined();
+    expect(parsed.error).toContain("$.langs");
+  });
+
+  it("reports an empty project separately from an invalid course file", () => {
+    const files = serializeClassic(createStarterClassic());
+    const course = JSON.parse(files["classic/course.json"]!) as Record<string, unknown>;
+    files["classic/course.json"] = JSON.stringify({ ...course, levelOrder: [] });
+    const parsed = parseClassicPreviewPack(files);
+    expect(parsed).toMatchObject({ empty: true });
+    expect(parsed.data).toBeUndefined();
+    expect(parsed.error).toBeUndefined();
   });
 });

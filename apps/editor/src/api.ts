@@ -104,6 +104,8 @@ export interface PublishResponse {
   publishedAt: string;
 }
 
+export type CourseKind = "rpgjs" | "classic";
+
 export interface CourseSummary {
   id: string;
   slug: string;
@@ -112,10 +114,17 @@ export interface CourseSummary {
   updatedAt: string;
   canEdit: boolean;
   status: "published" | "draft";
+  /** Server-derived course format; older responses may omit it. */
+  kind?: CourseKind;
 }
 
 export interface CourseListResponse {
   courses: CourseSummary[];
+}
+
+export interface DeleteCourseResponse {
+  deleted: true;
+  courseId: string;
 }
 
 export interface CourseMedia {
@@ -287,6 +296,9 @@ export const editorApi = {
 
   course: (courseId: string, options?: ApiRequestOptions) =>
     request<CourseDetailResponse>(`/courses/${encodeURIComponent(courseId)}`, {}, options),
+
+  deleteCourse: (courseId: string, options?: ApiRequestOptions) =>
+    request<DeleteCourseResponse>(`/courses/${encodeURIComponent(courseId)}`, { method: "DELETE" }, options),
 
   uploadMedia: (input: MediaUploadRequest, options?: ApiRequestOptions) =>
     request<MediaUploadResponse>("/media", { method: "POST", body: input }, options),

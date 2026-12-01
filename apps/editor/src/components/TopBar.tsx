@@ -68,11 +68,11 @@ export function TopBar({ project, mode, onMode, displayTitle, saveState, errors,
         </button>
         <span className="header-count" aria-label={`${errors} errors, ${warnings} warnings`}>{errors} / {warnings}</span>
         <button type="button" className="button button-outline button-small" onClick={onValidate} data-testid="validate">{tx("cx.top.validate")}</button>
+        <button type="button" className="button button-outline button-small" onClick={onCourses} data-testid="course-list"><BookOpen size={14} aria-hidden="true" />{tx("cx.top.courses")}</button>
         {mode === "rpgjs" && <>
           <button type="button" className="button button-outline button-small" onClick={onPreview} data-testid="preview"><Play size={14} aria-hidden="true" />{tx("cx.top.preview")}</button>
           <button type="button" className="button button-primary button-small" onClick={onRunPreview} data-testid="run-preview"
             title={`${tx("cx.top.runPreview")} · ${tx("cx.run.localOnly")} · Ctrl/Cmd+Enter`} aria-keyshortcuts="Control+Enter"><PlayCircle size={14} aria-hidden="true" />{tx("cx.top.runPreview")}</button>
-          <button type="button" className="button button-outline button-small" onClick={onCourses} data-testid="course-list"><BookOpen size={14} aria-hidden="true" />{tx("cx.top.courses")}</button>
         </>}
         <button type="button" className="button button-primary button-small" onClick={onPublish} data-testid="publish">{tx("cx.top.publish")}</button>
         <div className="header-more">

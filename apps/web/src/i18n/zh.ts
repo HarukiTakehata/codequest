@@ -327,6 +327,8 @@ export const zh: Record<keyof typeof en, string> = {
   "classic.loading": "正在加载课程…",
   "classic.loadFailed": "无法加载这门经典课程。",
   "classic.previewNotEmbedded": "此页面仅供 classic 编辑器预览。请从编辑器中打开学生预览。",
+  "classic.projectEmpty": "当前项目为空",
+  "classic.projectEmptyHint": "在编辑器中添加关卡后即可预览。",
   "classic.contents": "目录",
   "classic.closeContents": "关闭目录",
   "classic.chapterProgress": "{completed}/{total} 已完成",

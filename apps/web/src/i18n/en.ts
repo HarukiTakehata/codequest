@@ -325,6 +325,8 @@ export const en = {
   "classic.loading": "Loading course…",
   "classic.loadFailed": "Could not load this classic course.",
   "classic.previewNotEmbedded": "This page is only for the classic editor preview. Open it from the editor.",
+  "classic.projectEmpty": "This project is empty",
+  "classic.projectEmptyHint": "Add a level in the editor to preview it.",
   "classic.contents": "Contents",
   "classic.closeContents": "Close contents",
   "classic.chapterProgress": "{completed}/{total} completed",

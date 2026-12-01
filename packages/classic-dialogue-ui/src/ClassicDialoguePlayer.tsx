@@ -76,6 +76,10 @@ export function ClassicDialoguePlayer({
   const ready = phase === "ready" && !typing && !transitioning && !done;
   const onPortraitError = useCallback(() => setPortraitIdx((index) => index + 1), []);
 
+  // END nodes are never shown: the hook finishes from the previous line's exit
+  // animation, so no empty dialog box can flash before the player closes.
+  if (node?.type === "end") return null;
+
   return (
     <section className="classic-dialogue" aria-label={labels.dialogue}>
       <div className="classic-dialogue-head">
@@ -111,7 +115,7 @@ export function ClassicDialoguePlayer({
         ) : undefined}
       >
         <p className="classic-dialogue-text" aria-hidden="true">{shown}{typing ? <span className="classic-dialogue-caret" /> : null}</p>
-        <span className="sr-only" aria-live="polite">{ready ? text : ""}</span>
+        <span className="classic-dialogue-live" aria-live="polite">{ready ? text : ""}</span>
         {node?.type === "line" && node.voiceMediaId && <p className="classic-dialogue-voice"><Music2 size={13} aria-hidden="true" /> {node.voiceMediaId}</p>}
         {node?.type === "choice" && ready && (
           <div className="classic-dialogue-choices" aria-label={labels.choice}>

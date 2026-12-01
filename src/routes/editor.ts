@@ -104,6 +104,8 @@ interface EditorCourseRow {
   published_at: string | null;
   draft_owner: string | null;
   draft_updated_at: string | null;
+  entry: string;
+  course_version: number;
 }
 
 function canEdit(user: UserRow, row: Pick<EditorCourseRow, "created_by" | "draft_owner">): boolean {
@@ -111,21 +113,28 @@ function canEdit(user: UserRow, row: Pick<EditorCourseRow, "created_by" | "draft
 }
 
 const COURSE_SELECT = `SELECT c.id, c.slug, c.title, c.summary, c.langs, c.difficulty, c.created_by,
-  c.created_at, c.updated_at, c.current_version_id, cv.version AS published_version, cv.published_at,
+  c.created_at, c.updated_at, c.current_version_id, c.version AS course_version, c.entry,
+  cv.version AS published_version, cv.published_at,
   d.owner_id AS draft_owner, d.updated_at AS draft_updated_at
   FROM courses c
   LEFT JOIN course_versions cv ON cv.id = c.current_version_id
   LEFT JOIN editor_drafts d ON d.course_id = c.id`;
 
 function courseSummary(row: EditorCourseRow, user: UserRow) {
+  const kind = row.entry === "classic/course.json" ? "classic" as const : "rpgjs" as const;
   return {
     id: row.id,
     slug: row.slug,
     title: row.title,
-    version: row.published_version ?? "draft",
+    // classic 课程没有 course_versions 指针，上传成功即视为已发布；
+    // RPGJS 只有经过编辑器原子发布才以发布版本号展示，否则仍显示草稿。
+    version: kind === "classic" ? String(row.course_version ?? 1) : row.published_version ?? "draft",
     updatedAt: row.draft_updated_at ?? row.published_at ?? row.updated_at,
     canEdit: canEdit(user, row),
-    status: row.published_version ? "published" : "draft",
+    status: kind === "classic"
+      ? (row.course_version > 0 ? "published" as const : "draft" as const)
+      : (row.published_version ? "published" as const : "draft" as const),
+    kind,
   };
 }
 
@@ -149,9 +158,64 @@ async function readContentObject(env: AppEnv["Bindings"], key: string): Promise<
   return object.text();
 }
 
+/**
+ * Permanently removes one course the caller created (or any course for admins).
+ * Learner progress and all version pointers go with it; media blobs stay because
+ * they can be shared by other courses.
+ */
+editorRoutes.delete("/courses/:id", async (c) => {
+  const user = c.get("user");
+  const db = c.get("db");
+  const row = await editableCourse(db, user, c.req.param("id"));
+  if (user.role !== "admin" && row.created_by !== user.id) {
+    throw new HttpError(403, "EDITOR_FORBIDDEN", "只有课程创建者或管理员可以删除课程");
+  }
+  const stored = await db.prepare("SELECT * FROM courses WHERE id = ?1").bind(row.id).first<CourseRow>();
+  if (!stored) throw new HttpError(404, "COURSE_NOT_FOUND", "课程不存在");
+  const versions = await db.prepare("SELECT manifest_key FROM course_versions WHERE course_id = ?1")
+    .bind(row.id).all<{ manifest_key: string }>();
+  const now = nowIso();
+  const results = await db.batch([
+    db.prepare(`INSERT INTO admin_audit_events
+      (id, actor_id, actor_username, actor_email, action, target_type, target_id, metadata_json, created_at)
+      SELECT ?1, ?2, ?3, ?4, 'course_deleted', 'course', ?5, ?6, ?7
+      WHERE EXISTS (SELECT 1 FROM courses WHERE id = ?5)`)
+      .bind(newId("adt"), user.id, user.username, user.email, row.id,
+        JSON.stringify({ slug: row.slug, title: row.title, kind: row.entry === "classic/course.json" ? "classic" : "rpgjs" }), now),
+    db.prepare("UPDATE courses SET current_version_id = NULL WHERE id = ?1").bind(row.id),
+    db.prepare("DELETE FROM progress WHERE course_id = ?1").bind(row.id),
+    db.prepare("DELETE FROM editor_drafts WHERE course_id = ?1").bind(row.id),
+    db.prepare("DELETE FROM course_versions WHERE course_id = ?1").bind(row.id),
+    db.prepare("DELETE FROM courses WHERE id = ?1").bind(row.id),
+  ]);
+  if (results[results.length - 1]!.changes !== 1) {
+    throw new HttpError(409, "COURSE_DELETE_CONFLICT", "课程已被其他操作修改，请刷新后重试");
+  }
+  const keys = [stored.pack_key, ...versions.results.map((version) => version.manifest_key)]
+    .filter((key): key is string => Boolean(key));
+  await Promise.allSettled([
+    ...(c.env.CQ_CONTENT ? keys.map((key) => c.env.CQ_CONTENT!.delete(key)) : []),
+    ...(c.env.CQ_SEALED ? keys.map((key) => c.env.CQ_SEALED!.delete(key)) : []),
+  ]);
+  return c.json({ deleted: true as const, courseId: row.id });
+});
+
 editorRoutes.get("/courses/:id", async (c) => {
   const user = c.get("user");
   const row = await editableCourse(c.get("db"), user, c.req.param("id"));
+  if (row.entry === "classic/course.json") {
+    const legacy = await c.get("db").prepare("SELECT * FROM courses WHERE id = ?1").bind(row.id).first<CourseRow>();
+    if (!legacy) throw new HttpError(404, "COURSE_NOT_FOUND", "课程不存在");
+    const pack = await readCoursePack(c.env, legacy);
+    // Sealed judges never reach the browser, even when re-opening a published classic course.
+    const contentFiles = Object.fromEntries(Object.entries(pack).filter(([path]) => !path.startsWith("sealed/")));
+    return c.json({
+      course: courseSummary(row, user),
+      project: null,
+      contentFiles,
+      media: [],
+    });
+  }
   const draft = await c.get("db").prepare("SELECT draft_key, project_json FROM editor_drafts WHERE course_id = ?1")
     .bind(row.id).first<{ draft_key: string; project_json: string }>();
   if (draft) {
