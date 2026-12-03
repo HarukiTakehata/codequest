@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Code2, FlaskConical, Play, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { judge, type DiffMode, type JudgeResult } from "@codequest/judge";
-import { openAutomatedContainerSession, type AutomatedContainerSession } from "@codequest/runtime-shell/src/container-runtime";
+import type { AutomatedContainerSession } from "@codequest/runtime-shell/src/container-runtime";
 import { freeform } from "../api";
 import { buildFreeJudgeConfig, DEFAULT_FREE_TESTCASES, isFactoryFreeSample, type FreeTestCase } from "../free";
-import { runCode, type ExtendedRun } from "../runners";
+import { runCode, disposeRuntime, type ExtendedRun } from "../runners";
+import { prepareRuntime, resetRuntimePreparation, type RuntimePreparationState } from "../runtime-session";
 import { LANG_IDS } from "../editor-languages";
 import type { MessageKey } from "../i18n";
 import { useI18n } from "../i18n/I18nProvider";
@@ -49,6 +50,9 @@ export function FreeMode({ onBack, onContentReady }: Props) {
   const [diagnostics, setDiagnostics] = useState<{ line: number; message: string }[]>([]);
   const [loadedLang, setLoadedLang] = useState<Lang | null>(null);
   const [progress, setProgress] = useState<ContainerStartupProgressState | null>(null);
+  const [runtimeState, setRuntimeState] = useState<RuntimePreparationState | null>(null);
+  const [runtimeReady, setRuntimeReady] = useState(true);
+  const [editorReady, setEditorReady] = useState(false);
   const [containerReady, setContainerReady] = useState(false);
   const shellSessionRef = useRef<AutomatedContainerSession | null>(null);
   const progressChannelRef = useRef<BroadcastChannel | null>(null);
@@ -66,7 +70,29 @@ export function FreeMode({ onBack, onContentReady }: Props) {
   const startShellContainer = useCallback(async () => {
     closeShellSession();
     const generation = sessionGeneration.current;
-    if (typeof BroadcastChannel !== "undefined") {
+    const canTrackProgress = typeof BroadcastChannel !== "undefined";
+    let resolveStarted: (() => void) | null = null;
+    let rejectStarted: ((error: Error) => void) | null = null;
+    let startedSettled = false;
+    const started = new Promise<void>((resolve, reject) => {
+      resolveStarted = () => { startedSettled = true; resolve(); };
+      rejectStarted = (error) => { startedSettled = true; reject(error); };
+    });
+    started.catch(() => undefined);
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearStallTimer = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = null;
+    };
+    const scheduleDownloadStall = () => {
+      clearStallTimer();
+      if (startedSettled) return;
+      stallTimer = setTimeout(() => {
+        rejectStarted?.(new Error(tRef.current("terminal.downloadTimeout")));
+      }, 120_000);
+    };
+
+    if (canTrackProgress) {
       const channel = new BroadcastChannel("codequest-c2w-progress");
       channel.onmessage = (event: MessageEvent<ContainerStartupProgressState>) => {
         const next = event.data;
@@ -79,29 +105,44 @@ export function FreeMode({ onBack, onContentReady }: Props) {
           total: Number.isFinite(next.total) ? next.total : 0,
           message: next.message?.slice(0, 200),
         });
+        if (next.phase === "downloading") scheduleDownloadStall();
+        else if (next.phase === "starting") {
+          clearStallTimer();
+          resolveStarted?.();
+        } else {
+          clearStallTimer();
+          rejectStarted?.(new Error(next.message || tRef.current("free.containerNotReady")));
+        }
       };
       progressChannelRef.current = channel;
     }
     setProgress({ phase: "downloading", loaded: 0, total: 0 });
+    if (canTrackProgress) scheduleDownloadStall();
     let session: AutomatedContainerSession | null = null;
     try {
+      const { openAutomatedContainerSession } = await import("@codequest/runtime-shell/src/container-runtime");
       session = await openAutomatedContainerSession({}, { requestId: "shell-free" });
+      if (generation !== sessionGeneration.current) { session.close(); return; }
+      // 下载阶段不计算“无输出超时”；等运行时工件传输完成后再发送就绪探针。
+      if (canTrackProgress) await started;
       if (generation !== sessionGeneration.current) { session.close(); return; }
       const ready = await session.run({
         lang: "shell",
         code: "printf '__CQ_SESSION_READY__\\n'",
         stdin: "",
         files: {},
-        timeoutMs: 10_000,
+        timeoutMs: canTrackProgress ? 30_000 : 180_000,
       });
       if (ready.exitCode !== 0 || !ready.stdout.includes("__CQ_SESSION_READY__")) {
         throw new Error(ready.stderr || tRef.current("free.containerNotReady"));
       }
       if (generation !== sessionGeneration.current) { session.close(); return; }
+      clearStallTimer();
       shellSessionRef.current = session;
       setContainerReady(true);
       setProgress(null);
     } catch (error) {
+      clearStallTimer();
       session?.close();
       if (generation !== sessionGeneration.current) return;
       setProgress({ phase: "error", message: error instanceof Error ? error.message : String(error) });
@@ -113,6 +154,44 @@ export function FreeMode({ onBack, onContentReady }: Props) {
     void startShellContainer();
     return closeShellSession;
   }, [lang, startShellContainer, closeShellSession]);
+
+  useEffect(() => {
+    if (lang === "shell") {
+      setRuntimeState(null);
+      setRuntimeReady(true);
+      return;
+    }
+    let alive = true;
+    setRuntimeState({ phase: "downloading", loaded: 0, total: 0 });
+    setRuntimeReady(false);
+    const unsubscribe = prepareRuntime(lang, (state) => {
+      if (!alive) return;
+      if (state.phase === "ready") {
+        setRuntimeState(null);
+        setRuntimeReady(true);
+        return;
+      }
+      setRuntimeState(state);
+      setRuntimeReady(state.phase === "error");
+    });
+    return () => {
+      alive = false;
+      unsubscribe();
+      resetRuntimePreparation(lang);
+      disposeRuntime(lang);
+    };
+  }, [lang]);
+
+  useEffect(() => {
+    // 先让首帧和过渡层完成，再在主线程初始化 Monaco，避免“页面出来了但突然卡住”。
+    const callback = () => setEditorReady(true);
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(callback, { timeout: 1200 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(callback, 200);
+    return () => window.clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -135,6 +214,8 @@ export function FreeMode({ onBack, onContentReady }: Props) {
   const selectLanguage = (next: Lang) => {
     if (next === lang) return;
     setLoadedLang(null);
+    setRuntimeState(null);
+    setRuntimeReady(next === "javascript" || next === "shell");
     setCode(""); setStdin(""); setCases([]); setResult(null); setLastRun(null); setDiagnostics([]); setMessage(null);
     setLang(next);
   };
@@ -155,6 +236,7 @@ export function FreeMode({ onBack, onContentReady }: Props) {
   };
 
   const doRun = async () => {
+    if (runtimeState?.phase === "error") setRuntimeState(null);
     setBusy(true); setMessage(null);
     try {
       const response = lang === "shell"
@@ -168,6 +250,7 @@ export function FreeMode({ onBack, onContentReady }: Props) {
 
   const doSubmit = async () => {
     if (!cases.length) { setMessage("free.needCase"); return; }
+    if (runtimeState?.phase === "error") setRuntimeState(null);
     setBusy(true); setMessage(null);
     try {
       const verdict = await judge(
@@ -175,7 +258,7 @@ export function FreeMode({ onBack, onContentReady }: Props) {
           ? runShellRequest(code, caseStdin)
           : runCode(lang, { lang, code, stdin: caseStdin, files: {}, timeoutMs: 15_000 }),
         buildFreeJudgeConfig(cases),
-        15_000,
+        20_000,
       );
       setResult(verdict);
       updateDiagnostics(verdict.firstFailure?.stderr ?? "");
@@ -195,7 +278,15 @@ export function FreeMode({ onBack, onContentReady }: Props) {
   const patchCase = (index: number, patch: Partial<FreeTestCase>) =>
     setCases((prev) => prev.map((test, i) => i === index ? { ...test, ...patch } : test));
 
-  const disabled = busy || loadedLang !== lang || (lang === "shell" && !containerReady);
+  const disabled = busy || loadedLang !== lang || !runtimeReady || (lang === "shell" && !containerReady);
+  const runtimeProgress: ContainerStartupProgressState | null = runtimeState && runtimeState.phase !== "ready"
+    ? {
+      phase: runtimeState.phase,
+      loaded: runtimeState.loaded,
+      total: runtimeState.total,
+      message: runtimeState.message,
+    }
+    : null;
   return (
     <div className="page-container free-mode">
       <div className="page-toolbar">
@@ -221,7 +312,9 @@ export function FreeMode({ onBack, onContentReady }: Props) {
           <section className="editor-panel">
             <div className="panel-heading"><h2>{t("free.code")}</h2><span>.{LANG_IDS[lang]}</span></div>
             <div className="editor-wrap editor-wrap-large">
-              <LazyCodeEditor value={code} language={lang} onChange={setCode} diagnostics={diagnostics} />
+              {editorReady
+                ? <LazyCodeEditor value={code} language={lang} onChange={setCode} diagnostics={diagnostics} />
+                : <div className="code-editor code-editor-loading" aria-hidden="true" />}
             </div>
             <div className="controls">
               <button className="button button-secondary" onClick={() => void doRun()} disabled={disabled}><Play size={15} />{busy ? t("workbench.running") : t("workbench.run")}</button>
@@ -267,6 +360,7 @@ export function FreeMode({ onBack, onContentReady }: Props) {
         </div>
       </div>
       {lang === "shell" && progress && <ContainerStartupProgress progress={progress} />}
+      {lang !== "shell" && runtimeProgress && <ContainerStartupProgress kind="runtime" progress={runtimeProgress} />}
     </div>
   );
 }

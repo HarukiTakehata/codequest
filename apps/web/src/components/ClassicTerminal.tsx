@@ -10,6 +10,9 @@ import { terminalTheme } from "../terminal-theme";
 import { TerminalFrame } from "./TerminalFrame";
 import "@xterm/xterm/css/xterm.css";
 
+const DOWNLOAD_STALL_MS = 120_000;
+const BOOT_TIMEOUT_MS = 30_000;
+
 interface Props {
   /** Files written into the container before the shell starts. */
   presetFiles: Record<string, string>;
@@ -57,6 +60,27 @@ export function ClassicTerminal({ presetFiles, requestId, title, inspector = fal
     inputDisposablesRef.current = [];
     progressChannelRef.current?.close();
     progressChannelRef.current = null;
+
+    let stopped = false;
+    let stdoutStarted = false;
+    let startupTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearStartupTimer = () => {
+      if (startupTimer) clearTimeout(startupTimer);
+      startupTimer = null;
+    };
+    const scheduleStartupTimeout = (delay: number, reason: "download" | "boot") => {
+      clearStartupTimer();
+      if (stopped || stdoutStarted) return;
+      startupTimer = setTimeout(() => {
+        if (stopped || stdoutStarted || generation !== sessionGeneration.current) return;
+        stopRef.current?.();
+        const message = reason === "download" ? "terminal.downloadTimeout" : "terminal.timeout";
+        const title = reason === "download" ? "terminal.downloadTimedOut" : "terminal.timedOut";
+        setProgress({ phase: "error", message: tRef.current(message) });
+        term.writeln(`\r\n\x1b[31m${tRef.current(title)}\x1b[0m`);
+      }, delay);
+    };
+
     if (typeof BroadcastChannel !== "undefined") {
       const channel = new BroadcastChannel("codequest-c2w-progress");
       channel.onmessage = (event: MessageEvent<ContainerStartupProgressState>) => {
@@ -70,10 +94,14 @@ export function ClassicTerminal({ presetFiles, requestId, title, inspector = fal
           total: Number.isFinite(next.total) ? next.total : 0,
           message: next.message?.slice(0, 200),
         });
+        if (next.phase === "downloading") scheduleStartupTimeout(DOWNLOAD_STALL_MS, "download");
+        else if (next.phase === "starting") scheduleStartupTimeout(BOOT_TIMEOUT_MS, "boot");
+        else clearStartupTimer();
       };
       progressChannelRef.current = channel;
     }
     setProgress({ phase: "downloading", loaded: 0, total: 0 });
+    scheduleStartupTimeout(DOWNLOAD_STALL_MS, "download");
     term.clear();
 
     // WASI c2w only accepts a TTY size at startup, so measure once after fonts settle.
@@ -85,8 +113,6 @@ export function ClassicTerminal({ presetFiles, requestId, title, inspector = fal
       host.current.dataset.terminalRows = String(terminalSize.rows);
     }
 
-    let stopped = false;
-    let startupTimer: ReturnType<typeof setTimeout> | null = null;
     let session;
     try {
       session = await openContainerSession(presetFiles, {
@@ -96,14 +122,14 @@ export function ClassicTerminal({ presetFiles, requestId, title, inspector = fal
         onExit: (code) => {
           if (generation !== sessionGeneration.current || stopped) return;
           stopped = true;
-          if (startupTimer) clearTimeout(startupTimer);
+          clearStartupTimer();
           for (const disposable of inputDisposablesRef.current) disposable.dispose();
           inputDisposablesRef.current = [];
           setProgress(null);
           term.writeln(`\r\n\x1b[33m${tRef.current("terminal.exited", { code })}\x1b[0m`);
         },
       });
-      if (generation !== sessionGeneration.current) { session.close(); return; }
+      if (stopped || generation !== sessionGeneration.current) { session.close(); return; }
       onSessionRef.current?.(session);
       if (inspector) {
         void session.inspectorReady
@@ -116,9 +142,9 @@ export function ClassicTerminal({ presetFiles, requestId, title, inspector = fal
       } else {
         onInspectorReadyRef.current?.(true);
       }
-      setProgress((current) => current?.phase === "error" ? current : { phase: "starting" });
     } catch (error) {
       if (generation !== sessionGeneration.current) return;
+      clearStartupTimer();
       const message = error instanceof Error ? error.message : String(error);
       setProgress({ phase: "error", message });
       term.writeln(`\r\n\x1b[31m${tRef.current("terminal.startFailed", { message })}\x1b[0m`);
@@ -126,13 +152,12 @@ export function ClassicTerminal({ presetFiles, requestId, title, inspector = fal
       return;
     }
 
-    let stdoutStarted = false;
     const stdin = session.stdio.stdin.getWriter();
     const stdout = session.stdio.stdout.getReader();
     const stderr = session.stdio.stderr.getReader();
     stopRef.current = () => {
       stopped = true;
-      if (startupTimer) clearTimeout(startupTimer);
+      clearStartupTimer();
       for (const disposable of inputDisposablesRef.current) disposable.dispose();
       inputDisposablesRef.current = [];
       session.close(stdin, { stdout, stderr });
@@ -145,7 +170,7 @@ export function ClassicTerminal({ presetFiles, requestId, title, inspector = fal
         if (done || stopped) break;
         if (name === "stdout") {
           stdoutStarted = true;
-          if (startupTimer) clearTimeout(startupTimer);
+          clearStartupTimer();
           setProgress(null);
         }
         term.write(streamDecoder.decode(value, { stream: true }));
@@ -153,12 +178,6 @@ export function ClassicTerminal({ presetFiles, requestId, title, inspector = fal
     };
     void pump(stdout, "stdout");
     void pump(stderr, "stderr");
-    startupTimer = setTimeout(() => {
-      if (stopped || stdoutStarted || generation !== sessionGeneration.current) return;
-      stopRef.current?.();
-      setProgress({ phase: "error", message: tRef.current("terminal.timeout") });
-      term.writeln(`\r\n\x1b[31m${tRef.current("terminal.timedOut")}\x1b[0m`);
-    }, 30_000);
 
     // A real terminal: forwarding every key byte keeps Tab, arrows, Ctrl-C and vi working.
     inputDisposablesRef.current = [

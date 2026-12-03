@@ -55,9 +55,17 @@ describe("c2w worker 裸模块改写", () => {
     expect(vmWorker).toContain("codequest-c2w-runtime-v1");
     expect(vmWorker).toContain("SHA-256");
     expect(vmWorker).toContain("navigator.locks");
+    expect(vmWorker).toContain("content-range");
     expect(vmWorker.indexOf("codequest-c2w-progress")).toBeLessThan(vmWorker.indexOf(C2W_RUNTIME_CACHE_MARKER));
     expect(ringWorker).not.toContain(C2W_RUNTIME_CACHE_MARKER);
     expect(ringWorker).not.toContain("codequest-c2w-runtime-v1");
+  });
+
+  it("生成的 VM Worker 是语法合法的 ES module", async () => {
+    const { transform } = await import("esbuild");
+    const { vmWorker, ringWorker } = await loadC2wBrowserWorkerAssets(process.cwd(), { totalBytes: runtimeBytes });
+    await expect(transform(vmWorker, { loader: "js", format: "esm" })).resolves.toBeTruthy();
+    await expect(transform(ringWorker, { loader: "js", format: "esm" })).resolves.toBeTruthy();
   });
 
   it("Vite 禁止把 worker 内联为 data URL", () => {

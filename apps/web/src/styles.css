@@ -978,7 +978,7 @@ label { color: hsl(var(--foreground) / 0.8); font-size: 0.82rem; font-weight: 60
   .classic-sidebar,
   .classic-layout.is-contents-collapsed > .classic-sidebar { top: 61px; }
   .classic-toc-backdrop { top: 61px; }
-  .classic-dialogue {
+  .classic-page .classic-dialogue {
     --cq-dialogue-fixed-top: 73px;
     --cq-dialogue-fixed-max-height: calc(100dvh - 85px);
     --cq-dialogue-fixed-left: 16px;

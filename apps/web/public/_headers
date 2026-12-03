@@ -89,3 +89,17 @@
   X-Frame-Options: DENY
   ! Permissions-Policy
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Java Worker 直接以同源网络 Worker 加载（不是 blob），需要自己的 CSP 放行 TeaVM 的 eval。
+/java/worker-java.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Cache-Control: no-cache
+  ! X-Content-Type-Options
+  X-Content-Type-Options: nosniff
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  ! X-Frame-Options
+  X-Frame-Options: DENY
+  ! Permissions-Policy
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

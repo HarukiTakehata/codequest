@@ -84,7 +84,9 @@ describe("Shell 常驻真实容器会话", () => {
   it("classic Shell 挑战在判题时启动常驻容器会话并及时关闭", () => {
     const source = read("apps/web/src/components/ClassicCoursePage.tsx");
     expect(source).toContain("openAutomatedContainerSession");
-    expect(source).toContain("requestId: `classic-${course.id}-${levelId}-shell`");
+    expect(source).toContain("const requestId = `classic-${course.id}-${levelId}-shell`");
+    expect(source).toContain("waitForContainerStart");
+    expect(source).toContain("if (started) await started");
     expect(source).toContain("await session.run({");
     expect(source).toContain("session.close()");
     expect(source).not.toContain("runWasiSh");

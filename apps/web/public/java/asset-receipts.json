@@ -1,0 +1,30 @@
+{
+  "java-wasm.iife.js": {
+    "bytes": 2332,
+    "sha256": "0cf26b67734d559b25ead931e9a3937b140f7dacb9ccae8e85796971fdbfafc2"
+  },
+  "teavm/compile-classlib-teavm.bin": {
+    "bytes": 221666,
+    "sha256": "2148f03d1ff554c8114d434cb826d4c4abad9d898df82f9115daa6ac1be16dba"
+  },
+  "teavm/compiler.wasm": {
+    "bytes": 5459727,
+    "sha256": "bad2b9856e263d185d09bb377daa85f25a09598da8b2854111e3db5358dc3dc8"
+  },
+  "teavm/compiler.wasm-deobfuscator.wasm": {
+    "bytes": 40499,
+    "sha256": "aaa8c0b6fec394dbbf8a5f900a66824e554c7157cc9e8a402f37a4a7df144c73"
+  },
+  "teavm/compiler.wasm-runtime.js": {
+    "bytes": 16781,
+    "sha256": "4709a64b0b979090bb14999720576d614f13127932109ea3c9638154c04887cc"
+  },
+  "teavm/runtime-classlib-teavm.bin": {
+    "bytes": 2367751,
+    "sha256": "f677a5f6a2e9daa94a1438982737e7778777cf23ec93eca303e49aa9dee45a16"
+  },
+  "worker-java.js": {
+    "bytes": 23798,
+    "sha256": "b3c198b5f221da46b40725aeb835248428e7f2a8fc15d2d0eb71949a1fb92b14"
+  }
+}

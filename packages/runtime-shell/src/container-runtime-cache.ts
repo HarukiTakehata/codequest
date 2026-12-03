@@ -1,3 +1,4 @@
+import { downloadResumable, clearPartialDownload, RuntimeAssetHttpError } from "./resumable-download";
 export const C2W_RUNTIME_CACHE = "codequest-c2w-runtime-v1";
 export const C2W_PROGRESS_CHANNEL = "codequest-c2w-progress";
 
@@ -70,8 +71,8 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function isGzip(bytes: ArrayBuffer): boolean {
-  const view = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+function isGzip(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): boolean {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   return view[0] === 0x1f && view[1] === 0x8b;
 }
 
@@ -79,7 +80,7 @@ function wasmHeaders(): Headers {
   return new Headers({ "Content-Type": "application/wasm" });
 }
 
-function cachedResponse(bytes: ArrayBuffer): Response {
+function cachedResponse(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): Response {
   // 缓存保存校验过的原始传输字节（运行时通常为 gzip），但不带 Content-Encoding，避免再次自动解压。
   return new Response(bytes, {
     status: 200,
@@ -87,7 +88,7 @@ function cachedResponse(bytes: ArrayBuffer): Response {
   });
 }
 
-function instantiateResponse(bytes: ArrayBuffer): Response {
+function instantiateResponse(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): Response {
   if (!isGzip(bytes)) return new Response(bytes, { status: 200, headers: wasmHeaders() });
   if (typeof DecompressionStream === "undefined") throw new Error("当前浏览器无法解压容器运行时工件");
   const body = new Response(bytes).body!.pipeThrough(new DecompressionStream("gzip"));
@@ -117,8 +118,6 @@ async function openRuntimeCache(): Promise<Cache | null> {
 }
 
 async function loadRuntime(
-  input: Parameters<typeof fetch>[0],
-  init: Parameters<typeof fetch>[1],
   runtime: RuntimeUrl,
   fetchImpl: typeof fetch,
 ): Promise<Response> {
@@ -133,6 +132,7 @@ async function loadRuntime(
         const bytes = await cached.arrayBuffer();
         validateBytes(bytes, runtime);
         await validateSha256(bytes, runtime);
+        void clearPartialDownload(runtime.url.href);
         const response = instantiateResponse(bytes);
         reportProgress("starting", runtime);
         return response;
@@ -142,20 +142,22 @@ async function loadRuntime(
     }
   }
 
-  const response = await fetchImpl(input, init);
-  if (!response.ok) return response;
-  const bytes = await response.arrayBuffer();
   try {
-    validateBytes(bytes, runtime);
-    await validateSha256(bytes, runtime);
+    const bytes = await downloadResumable(runtime.url.href, {
+      expectedBytes: runtime.expectedBytes || undefined,
+      expectedSha256: runtime.expectedSha256,
+      fetchImpl,
+    });
     const wasmResponse = instantiateResponse(bytes);
     if (cache) {
       try {
         await cache.put(runtime.cacheKey, cachedResponse(bytes));
       } catch { /* 隐私模式或配额不足时仍允许本次容器启动 */ }
     }
+    reportProgress("starting", runtime);
     return wasmResponse;
   } catch (error) {
+    if (error instanceof RuntimeAssetHttpError) return error.response;
     reportProgress("error", runtime, error instanceof Error ? error.message : String(error));
     throw error;
   }
@@ -180,7 +182,7 @@ export async function fetchContainerRuntime(
     return instantiateResponse(await response.arrayBuffer());
   }
 
-  const load = () => loadRuntime(input, init, runtime, fetchImpl);
+  const load = () => loadRuntime(runtime, fetchImpl);
   if (typeof navigator !== "undefined" && navigator.locks) {
     return navigator.locks.request(`codequest-runtime:${runtime.cacheKey}`, load);
   }

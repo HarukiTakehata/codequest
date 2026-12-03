@@ -37,11 +37,17 @@ const progressPreamble = `${progressMarker}
     }
     if (!response.body) { channel.postMessage({ phase: "starting", environment, requestId }); return response; }
     const requestedTotal = Number(sourceUrl.searchParams.get("bytes")) || 0;
-    const total = Number(response.headers.get("content-length")) || requestedTotal || __C2W_TOTAL_BYTES__;
+    const contentRange = response.headers.get("content-range") || "";
+    const rangeMatch = /^bytes (\\d+)-(\\d+)\\/(\\d+|\\*)$/.exec(contentRange);
+    const rangeStart = rangeMatch ? Number(rangeMatch[1]) : 0;
+    const rangeTotal = rangeMatch && rangeMatch[3] !== "*" ? Number(rangeMatch[3]) : 0;
+    const contentLength = Number(response.headers.get("content-length")) || 0;
+    const total = rangeTotal || (contentLength ? contentLength + rangeStart : 0) || requestedTotal || __C2W_TOTAL_BYTES__;
     const reader = response.body.getReader();
-    let loaded = 0;
-    let reported = 0;
+    let loaded = Number.isSafeInteger(rangeStart) ? rangeStart : 0;
+    let reported = loaded;
     const reportStep = Math.max(256 * 1024, Math.floor(total * 0.01));
+    if (loaded > 0) channel.postMessage({ phase: "downloading", loaded, total, environment, requestId });
     const body = new ReadableStream({
       async pull(controller) {
         try {

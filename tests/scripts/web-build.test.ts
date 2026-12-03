@@ -236,6 +236,7 @@ describe("admin/editor 嵌入产物上传前校验", () => {
     expect(headers).toContain("/assets/ring-buffer-worker-:hash.js");
     expect(headers).toContain("/assets/online-worker-:hash.js");
     expect(headers).toContain("/assets/monaco-editor.worker-:hash.js");
+    expect(headers).toContain("/java/worker-java.js");
     const headerRules = headers.split("\n").filter((line) => line.startsWith("/"));
     expect(headerRules.every((rule) => (rule.match(/\*/g)?.length ?? 0) <= 1),
       "Wrangler header rules allow at most one wildcard").toBe(true);

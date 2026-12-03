@@ -61,6 +61,8 @@ session.close(stdinWriter, { stdout, stderr }) → 退出 guest、取消 reader/
   也必须通过完整 SHA-256 校验后才写入缓存，校验失败不会启动容器。
 - Web Locks 按工件路径合并多个 VM Worker 的首次下载，避免快速重置或严格模式重放产生重复费用。
 - Cache API 不可用、缓存读取失败或配额不足时降级为网络下载；Service Worker 更新会保留该缓存。
+- `/runtime/*` 支持 `Range` / `If-Range`；未完成的工件按 1 MiB 分块持久化到 IndexedDB，下一次启动从
+  `Content-Range` 偏移继续，完成后校验 SHA-256 再写入 Cache API。
 
 ## 启动进度
 
@@ -68,6 +70,7 @@ session.close(stdinWriter, { stdout, stderr }) → 退出 guest、取消 reader/
 - vm-worker 流式读取 WASM 时，通过 `BroadcastChannel("codequest-c2w-progress")` 上报
   `loaded / total`；总大小优先来自环境清单的 `bytes` 查询参数，缺少时回退到构建时注入的 Shell 工件大小。
 - 下载阶段显示百分比与 MiB；传输完成后切换为不确定滚动条，表示 Bochs / runc / shell 启动中。
+- 无输出超时只在下载完成后开始计时；下载阶段按进度消息重置 120 秒停滞计时，镜像传输超过 30 秒不会误报启动超时。
 - 收到首个 stdout 或容器退出后隐藏；下载失败时显示错误摘要。
 
 ## 边界与已知问题

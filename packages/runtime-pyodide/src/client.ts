@@ -1,22 +1,155 @@
 import type { RunRequest, RunResponse } from "@codequest/judge";
 
-export function runPython(request: RunRequest): Promise<RunResponse> {
-  return new Promise((resolve) => {
-    const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-    const timer = setTimeout(() => {
-      worker.terminate();
-      resolve({ stdout: "", stderr: `运行超过 ${request.timeoutMs}ms，已强制终止`, exitCode: 124 });
-    }, request.timeoutMs + 1000);
-    worker.onmessage = (event: MessageEvent<RunResponse>) => {
-      clearTimeout(timer);
-      worker.terminate();
-      resolve(event.data);
-    };
-    worker.onerror = (event) => {
-      clearTimeout(timer);
-      worker.terminate();
-      resolve({ stdout: "", stderr: event.message || "Pyodide Worker 错误", exitCode: 1 });
-    };
-    worker.postMessage(request);
+type WorkerMessage =
+  | { type: "ready" }
+  | { type: "result"; response: RunResponse }
+  | { type: "error"; message: string };
+
+interface ActiveRun {
+  timer: ReturnType<typeof setTimeout>;
+  succeed: (response: RunResponse) => void;
+  fail: (error: Error) => void;
+}
+
+const WARM_TIMEOUT_MS = 120_000;
+let worker: Worker | null = null;
+let ready: Promise<void> | null = null;
+let resolveReady: (() => void) | null = null;
+let rejectReady: ((error: Error) => void) | null = null;
+let active: ActiveRun | null = null;
+let queue: Promise<unknown> = Promise.resolve();
+
+function errorResponse(message: string, exitCode = 1): RunResponse {
+  return { stdout: "", stderr: message, exitCode, logs: [] };
+}
+
+function failActive(error: Error): void {
+  const current = active;
+  active = null;
+  if (!current) return;
+  clearTimeout(current.timer);
+  current.fail(error);
+}
+
+function failReady(error: Error): void {
+  const reject = rejectReady;
+  rejectReady = null;
+  resolveReady = null;
+  ready = null;
+  reject?.(error);
+}
+
+function terminateWorker(error?: Error): void {
+  worker?.terminate();
+  worker = null;
+  if (error) {
+    failActive(error);
+    failReady(error);
+    return;
+  }
+  ready = null;
+  resolveReady = null;
+  rejectReady = null;
+}
+
+function ensureWorker(): Worker {
+  if (worker) return worker;
+  const next = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  worker = next;
+  ready = new Promise<void>((resolve, reject) => {
+    resolveReady = resolve;
+    rejectReady = reject;
   });
+  ready.catch(() => undefined);
+  next.onmessage = (event: MessageEvent<WorkerMessage>) => {
+    const message = event.data;
+    if (message.type === "ready") {
+      resolveReady?.();
+      resolveReady = null;
+      rejectReady = null;
+      return;
+    }
+    if (message.type === "result") {
+      const current = active;
+      active = null;
+      if (!current) return;
+      clearTimeout(current.timer);
+      current.succeed(message.response);
+      return;
+    }
+    terminateWorker(new Error(message.message));
+  };
+  next.onerror = (event) => {
+    terminateWorker(new Error(event.message || "Pyodide Worker 错误"));
+  };
+  next.postMessage({ type: "preload" });
+  return next;
+}
+
+export function warmPython(): Promise<void> {
+  ensureWorker();
+  const current = ready;
+  if (!current) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      terminateWorker();
+      reject(new Error(`Pyodide 运行时加载超过 ${WARM_TIMEOUT_MS}ms`));
+    }, WARM_TIMEOUT_MS);
+    current.then(
+      () => { clearTimeout(timer); resolve(); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
+function runOnce(request: RunRequest): Promise<RunResponse> {
+  return new Promise<RunResponse>((resolve) => {
+    const currentWorker = worker;
+    if (!currentWorker) {
+      resolve(errorResponse("Pyodide Worker 未就绪"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      const current = active;
+      active = null;
+      terminateWorker();
+      current?.succeed({
+        stdout: "",
+        stderr: `运行超过 ${request.timeoutMs}ms，已强制终止`,
+        exitCode: 124,
+        logs: [],
+      });
+    }, request.timeoutMs + 1000);
+    active = {
+      timer,
+      succeed: (response) => { clearTimeout(timer); resolve(response); },
+      fail: (error) => { clearTimeout(timer); resolve(errorResponse(error.message)); },
+    };
+    try {
+      currentWorker.postMessage({ type: "run", request });
+    } catch (error) {
+      failActive(error instanceof Error ? error : new Error(String(error)));
+    }
+  });
+}
+
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = queue.then(task, task);
+  queue = result.then(() => undefined, () => undefined);
+  return result;
+}
+
+export function runPython(request: RunRequest): Promise<RunResponse> {
+  return enqueue(async () => {
+    try {
+      await warmPython();
+    } catch (error) {
+      return errorResponse(`Pyodide 加载失败: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return runOnce(request);
+  });
+}
+
+export function disposePython(): void {
+  terminateWorker(new Error("Pyodide Worker 已释放"));
 }

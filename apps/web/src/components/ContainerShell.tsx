@@ -11,6 +11,9 @@ import { terminalTheme } from "../terminal-theme";
 import { TerminalFrame } from "./TerminalFrame";
 import "@xterm/xterm/css/xterm.css";
 
+const DOWNLOAD_STALL_MS = 120_000;
+const BOOT_TIMEOUT_MS = 30_000;
+
 interface Props {
   onBack: () => void;
   /** 环境清单加载 settle 后通知进入过渡层；不等待容器运行时下载。 */
@@ -61,6 +64,27 @@ export function ContainerShell({ onBack, onContentReady }: Props) {
     inputDisposablesRef.current = [];
     progressChannelRef.current?.close();
     progressChannelRef.current = null;
+
+    let stopped = false;
+    let stdoutStarted = false;
+    let startupTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearStartupTimer = () => {
+      if (startupTimer) clearTimeout(startupTimer);
+      startupTimer = null;
+    };
+    const scheduleStartupTimeout = (delay: number, reason: "download" | "boot") => {
+      clearStartupTimer();
+      if (stopped || stdoutStarted) return;
+      startupTimer = setTimeout(() => {
+        if (stopped || stdoutStarted || generation !== sessionGeneration.current) return;
+        stopRef.current?.();
+        const message = reason === "download" ? "terminal.downloadTimeout" : "terminal.timeout";
+        const title = reason === "download" ? "terminal.downloadTimedOut" : "terminal.timedOut";
+        setProgress({ phase: "error", message: tRef.current(message) });
+        term.writeln(`\r\n\x1b[31m${tRef.current(title)}\x1b[0m`);
+      }, delay);
+    };
+
     if (typeof BroadcastChannel !== "undefined") {
       const channel = new BroadcastChannel("codequest-c2w-progress");
       channel.onmessage = (event: MessageEvent<ContainerStartupProgressState>) => {
@@ -75,10 +99,14 @@ export function ContainerShell({ onBack, onContentReady }: Props) {
           total: Number.isFinite(next.total) ? next.total : 0,
           message: next.message?.slice(0, 200),
         });
+        if (next.phase === "downloading") scheduleStartupTimeout(DOWNLOAD_STALL_MS, "download");
+        else if (next.phase === "starting") scheduleStartupTimeout(BOOT_TIMEOUT_MS, "boot");
+        else clearStartupTimer();
       };
       progressChannelRef.current = channel;
     }
     setProgress({ phase: "downloading", loaded: 0, total: 0 });
+    scheduleStartupTimeout(DOWNLOAD_STALL_MS, "download");
     term.clear();
     const selected = environments.find((item) => item.id === selectedId) ?? environments[0];
     const query = new URLSearchParams();
@@ -102,8 +130,6 @@ export function ContainerShell({ onBack, onContentReady }: Props) {
       host.current.dataset.terminalRows = String(terminalSize.rows);
     }
 
-    let stopped = false;
-    let startupTimer: ReturnType<typeof setTimeout> | null = null;
     let session;
     try {
       session = await openContainerSession({}, {
@@ -113,17 +139,17 @@ export function ContainerShell({ onBack, onContentReady }: Props) {
         onExit: (code) => {
           if (generation !== sessionGeneration.current || stopped) return;
           stopped = true;
-          if (startupTimer) clearTimeout(startupTimer);
+          clearStartupTimer();
           for (const disposable of inputDisposablesRef.current) disposable.dispose();
           inputDisposablesRef.current = [];
           setProgress(null);
           term.writeln(`\r\n\x1b[33m${tRef.current("terminal.exited", { code })}\x1b[0m`);
         },
       });
-      if (generation !== sessionGeneration.current) { session.close(); return; }
-      setProgress((current) => current?.phase === "error" ? current : { phase: "starting" });
+      if (stopped || generation !== sessionGeneration.current) { session.close(); return; }
     } catch (error) {
       if (generation !== sessionGeneration.current) return;
+      clearStartupTimer();
       const message = error instanceof Error ? error.message : String(error);
       setProgress({ phase: "error", message });
       term.writeln(`\r\n\x1b[31m${tRef.current("terminal.startFailed", { message })}\x1b[0m`);
@@ -131,13 +157,12 @@ export function ContainerShell({ onBack, onContentReady }: Props) {
       return;
     }
 
-    let stdoutStarted = false;
     const stdin = session.stdio.stdin.getWriter();
     const stdout = session.stdio.stdout.getReader();
     const stderr = session.stdio.stderr.getReader();
     stopRef.current = () => {
       stopped = true;
-      if (startupTimer) clearTimeout(startupTimer);
+      clearStartupTimer();
       for (const disposable of inputDisposablesRef.current) disposable.dispose();
       inputDisposablesRef.current = [];
       session.close(stdin, { stdout, stderr });
@@ -150,7 +175,7 @@ export function ContainerShell({ onBack, onContentReady }: Props) {
         if (done || stopped) break;
         if (name === "stdout") {
           stdoutStarted = true;
-          if (startupTimer) clearTimeout(startupTimer);
+          clearStartupTimer();
           setProgress(null);
         }
         term.write(streamDecoder.decode(value, { stream: true }));
@@ -158,12 +183,6 @@ export function ContainerShell({ onBack, onContentReady }: Props) {
     };
     void pump(stdout, "stdout");
     void pump(stderr, "stderr");
-    startupTimer = setTimeout(() => {
-      if (stopped || stdoutStarted || generation !== sessionGeneration.current) return;
-      stopRef.current?.();
-      setProgress({ phase: "error", message: tRef.current("terminal.timeout") });
-      term.writeln(`\r\n\x1b[31m${tRef.current("terminal.timedOut")}\x1b[0m`);
-    }, 30_000);
 
     // 真实终端：所有键盘字节（含 Tab、方向键、Ctrl-C、vi 控制序列）原样送入容器 stdin。
     inputDisposablesRef.current = [

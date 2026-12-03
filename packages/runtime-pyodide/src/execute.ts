@@ -35,10 +35,15 @@ sys.stdout = _cq_out
 sys.stderr = _cq_err
 `.trim();
 
+export interface PyodideNamespace {
+  set(key: string, value: unknown): void;
+  destroy?(): void;
+}
+
 export interface PyodideLike {
-  globals: { set(key: string, value: unknown): void };
-  runPythonAsync(code: string): Promise<unknown>;
-  runPython(code: string): unknown;
+  globals: PyodideNamespace;
+  runPythonAsync(code: string, options?: { globals?: PyodideNamespace }): Promise<unknown>;
+  runPython(code: string, options?: { globals?: PyodideNamespace }): unknown;
 }
 
 /** 运行时内核，接受任意 Pyodide 实例（浏览器 Worker 与 Node 测试共用同一份逻辑）。 */
@@ -46,21 +51,27 @@ export async function executePython(
   pyodide: PyodideLike,
   request: RunRequest,
 ): Promise<RunResponse> {
-  pyodide.globals.set("__cq_stdin", request.stdin);
-  await pyodide.runPythonAsync(PYTHON_BOOTSTRAP);
+  // 每次运行使用独立命名空间，使常驻 Pyodide 不会把上一次运行的变量泄漏到下一次。
+  const namespace = pyodide.runPython("{}") as PyodideNamespace;
   let thrown = "";
-  try {
-    await pyodide.runPythonAsync(request.code);
-  } catch (error) {
-    thrown = `${error instanceof Error ? error.message : String(error)}\n`;
-  }
   let stdout = "";
   let stderr = "";
   try {
-    stdout = String(pyodide.runPython("sys.stdout.getvalue()") ?? "");
-    stderr = String(pyodide.runPython("sys.stderr.getvalue()") ?? "");
-  } catch {
-    stderr += "无法读取 Python 输出缓冲区\n";
+    namespace.set("__cq_stdin", request.stdin);
+    await pyodide.runPythonAsync(PYTHON_BOOTSTRAP, { globals: namespace });
+    try {
+      await pyodide.runPythonAsync(request.code, { globals: namespace });
+    } catch (error) {
+      thrown = `${error instanceof Error ? error.message : String(error)}\n`;
+    }
+    try {
+      stdout = String(pyodide.runPython("sys.stdout.getvalue()", { globals: namespace }) ?? "");
+      stderr = String(pyodide.runPython("sys.stderr.getvalue()", { globals: namespace }) ?? "");
+    } catch {
+      stderr += "无法读取 Python 输出缓冲区\n";
+    }
+  } finally {
+    namespace.destroy?.();
   }
   stderr += thrown;
   return { stdout, stderr, exitCode: stderr.trim() ? 1 : 0, logs: [] };

@@ -1,12 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api, type CourseInfo, type User } from "./api";
 import { canOpenView } from "./features";
-import { FreeMode } from "./components/FreeMode";
-import { ContainerShell } from "./components/ContainerShell";
 import { ChangePasswordPage, CourseList, ForgotPasswordPage, LoginPage, ResetPasswordPage, SetupWizard } from "./components/Screens";
 import { AppShell } from "./components/AppShell";
-import { ClassicCoursePage } from "./components/ClassicCoursePage";
-import { ClassicPreviewHost } from "./components/ClassicPreviewHost";
 import { EntryTransition } from "./components/EntryTransition";
 import { ProfilePanel } from "./components/ProfilePanel";
 import type { MessageKey } from "./i18n";
@@ -19,6 +15,16 @@ import "./fonts.css";
 import "./styles.css";
 
 type AuthView = "loading" | "setup" | "login" | "password" | "ready";
+
+const FreeMode = lazy(() => import("./components/FreeMode").then((module) => ({ default: module.FreeMode })));
+const ContainerShell = lazy(() => import("./components/ContainerShell").then((module) => ({ default: module.ContainerShell })));
+const ClassicCoursePage = lazy(() => import("./components/ClassicCoursePage").then((module) => ({ default: module.ClassicCoursePage })));
+const ClassicPreviewHost = lazy(() => import("./components/ClassicPreviewHost").then((module) => ({ default: module.ClassicPreviewHost })));
+
+function RouteFallback() {
+  const { t } = useI18n();
+  return <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("app.connecting")}</p></div>;
+}
 
 export default function App() {
   return <CodeQuestApp />;
@@ -243,7 +249,9 @@ function CodeQuestApp() {
           : course?.title ?? t("transition.course"),
   });
 
-  if (route.name === "classicPreview") return <ClassicPreviewHost />;
+  if (route.name === "classicPreview") {
+    return <Suspense fallback={<RouteFallback />}><ClassicPreviewHost /></Suspense>;
+  }
 
   return (
     <AppShell
@@ -298,8 +306,16 @@ function CodeQuestApp() {
                 onContentReady={markContentReady}
               />
             )}
-            {route.name === "free" && <FreeMode onBack={() => navigate({ name: "courses" })} onContentReady={markContentReady} />}
-            {route.name === "container" && canOpenView("container") && <ContainerShell onBack={() => navigate({ name: "courses" })} onContentReady={markContentReady} />}
+            {route.name === "free" && (
+              <Suspense fallback={<RouteFallback />}>
+                <FreeMode onBack={() => navigate({ name: "courses" })} onContentReady={markContentReady} />
+              </Suspense>
+            )}
+            {route.name === "container" && canOpenView("container") && (
+              <Suspense fallback={<RouteFallback />}>
+                <ContainerShell onBack={() => navigate({ name: "courses" })} onContentReady={markContentReady} />
+              </Suspense>
+            )}
             {route.name === "course" && courseLoading && (
               <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("courses.loading")}</p></div>
             )}
@@ -307,13 +323,15 @@ function CodeQuestApp() {
               <NotFoundPage title={t("courses.loadFailed")} description={t("routes.notFoundDescription")} onBack={() => navigate({ name: "courses" })} />
             )}
             {route.name === "course" && !courseLoading && !courseError && course?.id === route.courseId && course.kind === "classic" && (
-              <ClassicCoursePage
-                course={course}
-                levelId={route.level}
-                onBack={() => navigate({ name: "courses" })}
-                onLevelChange={(levelId) => navigate({ name: "course", courseId: course.id, ...(levelId ? { level: levelId } : {}) })}
-                onContentReady={markContentReady}
-              />
+              <Suspense fallback={<RouteFallback />}>
+                <ClassicCoursePage
+                  course={course}
+                  levelId={route.level}
+                  onBack={() => navigate({ name: "courses" })}
+                  onLevelChange={(levelId) => navigate({ name: "course", courseId: course.id, ...(levelId ? { level: levelId } : {}) })}
+                  onContentReady={markContentReady}
+                />
+              </Suspense>
             )}
             {route.name === "course" && !courseLoading && !courseError && course?.id === route.courseId && course.kind !== "classic" && (
               <NotFoundPage title={t("routes.notFoundTitle")} description={t("routes.notFoundDescription")} onBack={() => navigate({ name: "courses" })} />

@@ -28,6 +28,21 @@ describe("首屏体积：Monaco 懒加载与 RPGJS 残留清理", () => {
     expect(languages).not.toContain("monaco");
   });
 
+  it("自由模式、容器终端与 classic 课程按路由懒加载，主包不包含 KaTeX/xterm", () => {
+    const app = read("apps/web/src/App.tsx");
+    expect(app).toContain('lazy(() => import("./components/FreeMode")');
+    expect(app).toContain('lazy(() => import("./components/ContainerShell")');
+    expect(app).toContain('lazy(() => import("./components/ClassicCoursePage")');
+    expect(app).toContain('lazy(() => import("./components/ClassicPreviewHost")');
+    expect(app).not.toContain('import { FreeMode }');
+    expect(app).not.toContain('import { ContainerShell }');
+    expect(app).not.toContain('import { ClassicCoursePage }');
+    expect(app).not.toContain('import { ClassicPreviewHost }');
+    const free = read("apps/web/src/components/FreeMode.tsx");
+    expect(free).toContain('await import("@codequest/runtime-shell/src/container-runtime")');
+    expect(free).not.toContain('import { openAutomatedContainerSession');
+  });
+
   it("Monaco 使用 ESM editor API 与五种 basic-languages，不打包 JSON/CSS/HTML/TS 语言服务", () => {
     const editor = read("apps/web/src/editor.ts");
     expect(editor).toContain('from "monaco-editor/esm/vs/editor/editor.api"');

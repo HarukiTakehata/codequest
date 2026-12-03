@@ -26,6 +26,9 @@ describe("Container Shell 与课程终端使用真实容器", () => {
     expect(source).toContain("manifestReady");
     expect(source).toContain("if (done || stopped) break");
     expect(source).toContain("atob(data)");
+    expect(source).toContain("DOWNLOAD_STALL_MS");
+    expect(source).toContain("terminal.downloadTimeout");
+    expect(source).toContain("scheduleStartupTimeout");
     expect(source).not.toContain("runShell");
     expect(source).not.toContain("executeShell");
     expect(source).not.toContain("setEditor");
@@ -41,9 +44,19 @@ describe("Container Shell 与课程终端使用真实容器", () => {
     expect(source).toContain("session.close(stdin, { stdout, stderr })");
     expect(source).toContain("if (done || stopped) break");
     expect(source).toContain("atob(data)");
+    expect(source).toContain("DOWNLOAD_STALL_MS");
+    expect(source).toContain("terminal.downloadTimeout");
+    expect(source).toContain("scheduleStartupTimeout");
     expect(source).not.toContain("runShell");
     expect(source).not.toContain("executeShell");
     expect(source).not.toContain("<input");
     expect(source).not.toContain("MVP 内存文件系统");
+  });
+
+  it("自由模式 Shell 等到运行时下载完成后再发送就绪探针", () => {
+    const source = read("apps/web/src/components/FreeMode.tsx");
+    expect(source).toContain("terminal.downloadTimeout");
+    expect(source).toContain("await started");
+    expect(source).toContain("timeoutMs: canTrackProgress ? 30_000 : 180_000");
   });
 });

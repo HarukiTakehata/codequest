@@ -7,9 +7,11 @@ import { classicChallengeLanguages, CLASSIC_LANG_LABELS, initialClassicCode } fr
 import type { ClassicLang } from "../../../../src/lib/classic/format";
 import { ApiError, classic, type ClassicAttemptVerdict, type ClassicCaseVerdict, type ClassicDialogue, type ClassicLevelDetail, type ClassicOutline, type ClassicTestCaseView, type CourseInfo } from "../api";
 import { buildClassicAttemptBody, isRevisionConflict, nextAttemptAfterVerdict, shouldClearAttempt } from "../classic-helpers";
-import { runCode } from "../runners";
+import { runCode, disposeRuntime } from "../runners";
+import { prepareRuntime, resetRuntimePreparation, type RuntimePreparationState } from "../runtime-session";
 import { useI18n } from "../i18n/I18nProvider";
 import { LazyCodeEditor } from "./LazyCodeEditor";
+import { ContainerStartupProgress, type ContainerStartupProgressState } from "./ContainerStartupProgress";
 import { GoalPanel } from "./GoalPanel";
 import { JudgePanel } from "./JudgePanel";
 import { ClassicDialoguePlayer, type DialogueTraceEntry } from "./ClassicDialoguePlayer";
@@ -21,6 +23,28 @@ import "driver.js/dist/driver.css";
 import { createTour, getClassicTourSteps } from "../tour";
 
 type JudgeResult = { passed: boolean; score: number; total: number; results: ClassicCaseVerdict[] };
+
+/** 等待 c2w 工件下载完成；下载阶段按进度消息重置停滞计时。 */
+function waitForContainerStart(requestId: string, timeoutMessage: string): Promise<void> {
+  if (typeof BroadcastChannel === "undefined") return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const channel = new BroadcastChannel("codequest-c2w-progress");
+    let timer: ReturnType<typeof setTimeout>;
+    const close = () => { clearTimeout(timer); channel.close(); };
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { close(); reject(new Error(timeoutMessage)); }, 120_000);
+    };
+    channel.onmessage = (event: MessageEvent<ContainerStartupProgressState>) => {
+      const next = event.data;
+      if (!next || (next.requestId && next.requestId !== requestId)) return;
+      if (next.phase === "downloading") arm();
+      else if (next.phase === "starting") { close(); resolve(); }
+      else if (next.phase === "error") { close(); reject(new Error(next.message || timeoutMessage)); }
+    };
+    arm();
+  });
+}
 
 export interface ClassicPreviewSession {
   /** Increments whenever the editor posts a new draft snapshot. */
@@ -155,6 +179,8 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   const [judge, setJudge] = useState<JudgeResult | null>(null);
   const [running, setRunning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [runtimeState, setRuntimeState] = useState<RuntimePreparationState | null>(null);
+  const [runtimeReady, setRuntimeReady] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [c2wSession, setC2wSession] = useState<ContainerSession | null>(null);
   const [c2wInspectorReady, setC2wInspectorReady] = useState(false);
@@ -316,9 +342,40 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
 
   const c2wMode = Boolean(outline?.course.c2wMode);
   const c2wReady = c2wInspectorReady && Boolean(c2wSession?.inspector);
+  const preloadLang = c2wMode || detail?.challenge?.mode === "term"
+    ? ""
+    : (activeLang || detail?.challenge?.lang || "");
   const visibleCode = code;
   const testCases = detail?.testCases ?? [];
   const publicCases = testCases.filter((testCase) => testCase.visibility === "public");
+
+  useEffect(() => {
+    if (!["python", "cpp", "java"].includes(preloadLang)) {
+      setRuntimeState(null);
+      setRuntimeReady(true);
+      return;
+    }
+    const lang = preloadLang as "python" | "cpp" | "java";
+    let alive = true;
+    setRuntimeState({ phase: "downloading", loaded: 0, total: 0 });
+    setRuntimeReady(false);
+    const unsubscribe = prepareRuntime(lang, (state) => {
+      if (!alive) return;
+      if (state.phase === "ready") {
+        setRuntimeState(null);
+        setRuntimeReady(true);
+        return;
+      }
+      setRuntimeState(state);
+      setRuntimeReady(state.phase === "error");
+    });
+    return () => {
+      alive = false;
+      unsubscribe();
+      resetRuntimePreparation(lang);
+      disposeRuntime(lang);
+    };
+  }, [preloadLang]);
 
   const executeCases = useCallback(async (cases: ClassicTestCaseView[]) => {
     const challenge = detail?.challenge;
@@ -350,13 +407,18 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
     const lang = (activeLang || challenge.lang) as any;
     const runs: AttemptRun[] = [];
     if (lang === "shell" || challenge.mode === "term") {
-      const session = await openAutomatedContainerSession(challenge.presetFiles ?? {}, {
-        requestId: `classic-${course.id}-${levelId}-shell`,
-      });
+      const requestId = `classic-${course.id}-${levelId}-shell`;
+      const canTrackProgress = typeof BroadcastChannel !== "undefined";
+      const started = canTrackProgress
+        ? waitForContainerStart(requestId, t("terminal.downloadTimeout"))
+        : null;
+      const session = await openAutomatedContainerSession(challenge.presetFiles ?? {}, { requestId });
       try {
+        if (started) await started;
         for (const testCase of cases) {
           const r = await session.run({
-            lang: "shell", code, stdin: testCase.stdin ?? "", files: {}, timeoutMs: 5000,
+            lang: "shell", code, stdin: testCase.stdin ?? "", files: {},
+            timeoutMs: canTrackProgress ? 15_000 : 180_000,
           });
           runs.push({
             caseId: testCase.id, stdout: r.stdout ?? "", stderr: r.stderr ?? "",
@@ -389,6 +451,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   }, [detail?.challenge?.c2w?.runtimeChecks]);
 
   const runLocal = useCallback(async () => {
+    if (!runtimeReady) return null;
     if (!detail?.challenge) return null;
     setRunning(true); setNotice(null);
     try {
@@ -411,11 +474,11 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
       setNotice(error instanceof Error ? error.message : String(error));
       return null;
     } finally { setRunning(false); }
-  }, [applyRuntimeChecks, detail, executeCases, publicCases]);
+  }, [applyRuntimeChecks, detail, executeCases, publicCases, runtimeReady]);
 
   const submit = useCallback(async () => {
     const challenge = detail?.challenge;
-    if (!detail || !challenge || !outline || !levelId) return;
+    if (!runtimeReady || !detail || !challenge || !outline || !levelId) return;
     setSubmitting(true); setNotice(null);
     try {
       const executed = await executeCases(testCases);
@@ -479,7 +542,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
       if (isRevisionConflict(e)) { setNotice(t("classic.revisionConflict")); await refreshOutline(levelId); }
       else setNotice(e instanceof Error ? e.message : String(e));
     } finally { setSubmitting(false); }
-  }, [applyRuntimeChecks, attemptId, c2wMode, code, course.id, detail, executeCases, introTrace, levelId, outline, preview, refreshOutline, t, testCases]);
+  }, [applyRuntimeChecks, attemptId, c2wMode, code, course.id, detail, executeCases, introTrace, levelId, outline, preview, refreshOutline, runtimeReady, t, testCases]);
 
   const startNarrative = useCallback(async () => {
     if (!detail || detail.challenge || !levelId) return;
@@ -588,8 +651,17 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
 
   const goalsAllDone = goals.length === 0 || goals.every((goal) => goal.done);
   const canSubmit = !!detail?.challenge && introDone && !pendingCompletion && !submitting && !running
+    && runtimeReady
     && (!detail.challenge.requireAllGoals || goalsAllDone)
     && (!c2wMode || (c2wReady && Boolean(detail.challenge.c2w)));
+  const runtimeProgress: ContainerStartupProgressState | null = runtimeState && runtimeState.phase !== "ready"
+    ? {
+      phase: runtimeState.phase,
+      loaded: runtimeState.loaded,
+      total: runtimeState.total,
+      message: runtimeState.message,
+    }
+    : null;
   const showOutro = pendingCompletion?.outroDialogueId && detail?.dialogues.outro;
   const levelCompleted = Boolean(outline.levels.some((level) => level.id === levelId && level.status === "completed"));
   const activeChallenge = detail?.challenge ?? null;
@@ -675,7 +747,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
       )}
       <div className="classic-actions">
         <button type="button" className="button button-outline" data-testid="classic-run"
-          disabled={running || submitting || (c2wMode && !c2wReady)} onClick={() => void runLocal()}><Play size={16} />{running ? t("classic.running") : t("classic.run")}</button>
+          disabled={running || submitting || !runtimeReady || (c2wMode && !c2wReady)} onClick={() => void runLocal()}><Play size={16} />{running ? t("classic.running") : t("classic.run")}</button>
         <button type="button" className="button button-primary" data-testid="classic-submit"
           disabled={!canSubmit} onClick={() => void submit()}><Send size={16} />{submitting ? t("classic.submitting") : t("classic.submit")}</button>
       </div>
@@ -816,6 +888,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
         </main>
       </div>
       {narrow && tocOpen && <button type="button" className="classic-toc-backdrop" tabIndex={-1} aria-hidden="true" data-testid="classic-toc-backdrop" onClick={() => setTocOpen(false)} />}
+      {runtimeProgress && <ContainerStartupProgress kind="runtime" progress={runtimeProgress} />}
     </div>
   );
 }
