@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ClassicDialogueControls } from "@codequest/classic-dialogue-ui";
 import { ArrowLeft, ListTree, Play, Send } from "lucide-react";
 import { MarkdownContent } from "@codequest/markdown-ui";
 import { compareOutput, evaluateGoals, type DiffMode, type GoalStatus, type RunResponse } from "@codequest/judge";
@@ -12,8 +13,10 @@ import { JudgePanel } from "./JudgePanel";
 import { ClassicDialoguePlayer, type DialogueTraceEntry } from "./ClassicDialoguePlayer";
 import { ClassicCourseContents } from "./ClassicCourseContents";
 import { ClassicTestCaseCards } from "./ClassicTestCaseCards";
+import { ClassicTerminal } from "./ClassicTerminal";
+import { openAutomatedContainerSession, type ContainerSession } from "@codequest/runtime-shell/src/container-runtime";
 import "driver.js/dist/driver.css";
-import { createTour, getClassicTourSteps, hasSeenTour, shouldAutoStartTour } from "../tour";
+import { createTour, getClassicTourSteps } from "../tour";
 
 type JudgeResult = { passed: boolean; score: number; total: number; results: ClassicCaseVerdict[] };
 
@@ -85,6 +88,16 @@ function normalizedDiffMode(mode?: string): DiffMode {
   return mode && ["exact", "eol", "ws", "regex-line", "numeric-tol"].includes(mode) ? mode as DiffMode : "eol";
 }
 
+function shellJoin(argv: string[]): string {
+  return argv.map((arg) => /^[A-Za-z0-9_./:=+-]+$/.test(arg)
+    ? arg
+    : `'${arg.replace(/'/g, `'"'"'`)}'`).join(" ");
+}
+
+function runtimeCheckName(id: string, checks: Array<{ id: string; name?: string }>): string {
+  return checks.find((check) => check.id === id)?.name ?? id;
+}
+
 function verdictForCase(testCase: ClassicTestCaseView, run: AttemptRun): ClassicCaseVerdict {
   const mode = normalizedDiffMode(testCase.mode);
   const expected = testCase.expected;
@@ -110,14 +123,18 @@ function loadAttemptId(courseId: string, levelId: string) {
 function saveAttemptId(courseId: string, levelId: string, id: string) { try { sessionStorage.setItem(attemptKey(courseId, levelId), id); } catch {} }
 function clearAttemptId(courseId: string, levelId: string) { try { sessionStorage.removeItem(attemptKey(courseId, levelId)); } catch {} }
 
-export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, preview }: {
+export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, preview, onContentReady }: {
   course: CourseInfo;
   levelId?: string;
   onBack: () => void;
   onLevelChange: (levelId?: string) => void;
   preview?: ClassicPreviewSession;
+  /** 首次目录加载 settle（成功或失败）后通知进入过渡层。 */
+  onContentReady?: () => void;
 }) {
   const { t } = useI18n();
+  const onContentReadyRef = useRef(onContentReady);
+  onContentReadyRef.current = onContentReady;
   const isPreview = Boolean(preview);
   const [outline, setOutline] = useState<ClassicOutline | null>(null);
   const [loading, setLoading] = useState(true);
@@ -137,6 +154,11 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   const [running, setRunning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [c2wSession, setC2wSession] = useState<ContainerSession | null>(null);
+  const [c2wInspectorReady, setC2wInspectorReady] = useState(false);
+  const [c2wInspectorError, setC2wInspectorError] = useState<string | null>(null);
+  const [runtimeCheckResults, setRuntimeCheckResults] = useState<Array<{ id: string; name: string; passed: boolean }>>([]);
+  const [dialogueControls, setDialogueControls] = useState<ClassicDialogueControls | null>(null);
   const [attemptId, setAttemptId] = useState("");
   const [pendingCompletion, setPendingCompletion] = useState<{ completionId: string; outroDialogueId?: string } | null>(null);
   const [completing, setCompleting] = useState(false);
@@ -226,7 +248,14 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   }, [course.id, levelId, onLevelChange, preview]);
 
   useEffect(() => { void refreshOutline(); }, [refreshOutline]);
+  useEffect(() => {
+    if (!loading) onContentReadyRef.current?.();
+  }, [loading]);
   useEffect(() => { if (!outline) return; if (levelId && outline.levels.some((l) => l.id === levelId)) return; const fallback = outline.progress.currentLevelId ?? outline.levels.find((l) => l.status !== "locked")?.id; if (fallback !== levelId) onLevelChange(fallback); }, [levelId, onLevelChange, outline]);
+
+  useEffect(() => {
+    setRuntimeCheckResults([]);
+  }, [levelId]);
 
   useEffect(() => {
     if (!outline || !levelId) { detailLevelRef.current = null; setDetail(null); return; }
@@ -283,6 +312,8 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
     return () => { cancelled = true; };
   }, [course.id, levelId, outline, preview, t]);
 
+  const c2wMode = Boolean(outline?.course.c2wMode);
+  const c2wReady = c2wInspectorReady && Boolean(c2wSession?.inspector);
   const visibleCode = code;
   const testCases = detail?.testCases ?? [];
   const publicCases = testCases.filter((testCase) => testCase.visibility === "public");
@@ -290,8 +321,51 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   const executeCases = useCallback(async (cases: ClassicTestCaseView[]) => {
     const challenge = detail?.challenge;
     if (!detail || !challenge) return null;
+    if (c2wMode) {
+      const inspector = c2wSession?.inspector;
+      if (!inspector) throw new Error(t("classic.c2wNotReady"));
+      if (!challenge.c2w) throw new Error(t("classic.c2wMissingCommand"));
+      const cmd = shellJoin(challenge.c2w.command);
+      const runs: AttemptRun[] = [];
+      for (const testCase of cases) {
+        const r = await inspector.exec({
+          cmd,
+          cwd: challenge.c2w.cwd,
+          stdin: testCase.stdin ?? "",
+          timeoutMs: 10_000,
+        });
+        runs.push({
+          caseId: testCase.id, stdout: r.stdout, stderr: r.stderr,
+          exitCode: typeof r.exitCode === "number" ? r.exitCode : 1,
+        });
+      }
+      const checkResults = await inspector.checkGoals(challenge.c2w.runtimeChecks ?? []);
+      return {
+        runs,
+        checks: Object.entries(checkResults).map(([checkId, passed]) => ({ checkId, passed })),
+      };
+    }
     const lang = (activeLang || challenge.lang) as any;
     const runs: AttemptRun[] = [];
+    if (lang === "shell" || challenge.mode === "term") {
+      const session = await openAutomatedContainerSession(challenge.presetFiles ?? {}, {
+        requestId: `classic-${course.id}-${levelId}-shell`,
+      });
+      try {
+        for (const testCase of cases) {
+          const r = await session.run({
+            lang: "shell", code, stdin: testCase.stdin ?? "", files: {}, timeoutMs: 5000,
+          });
+          runs.push({
+            caseId: testCase.id, stdout: r.stdout ?? "", stderr: r.stderr ?? "",
+            exitCode: typeof r.exitCode === "number" ? r.exitCode : 0,
+          });
+        }
+      } finally {
+        session.close();
+      }
+      return { runs, checks: [] as Array<{ checkId: string; passed: boolean }> };
+    }
     for (const testCase of cases) {
       const r = await runCode(lang, { lang, code, stdin: testCase.stdin ?? "", files: challenge.presetFiles ?? {}, timeoutMs: 5000 });
       runs.push({
@@ -299,36 +373,53 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
         exitCode: typeof r.exitCode === "number" ? r.exitCode : r.stderr ? 1 : 0,
       });
     }
-    return runs;
-  }, [activeLang, code, detail]);
+    return { runs, checks: [] as Array<{ checkId: string; passed: boolean }> };
+  }, [activeLang, c2wMode, c2wSession, code, course.id, detail, levelId, t]);
+
+  const applyRuntimeChecks = useCallback((checks: Array<{ checkId: string; passed: boolean }>) => {
+    const definitions = detail?.challenge?.c2w?.runtimeChecks ?? [];
+    setRuntimeCheckResults(checks.map((check) => ({
+      id: check.checkId,
+      name: runtimeCheckName(check.checkId, definitions),
+      passed: check.passed,
+    })));
+    return checks.every((check) => check.passed);
+  }, [detail?.challenge?.c2w?.runtimeChecks]);
 
   const runLocal = useCallback(async () => {
     if (!detail?.challenge) return null;
     setRunning(true); setNotice(null);
     try {
-      const runs = await executeCases(publicCases);
-      if (!runs) return null;
+      const executed = await executeCases(publicCases);
+      if (!executed) return null;
+      const { runs, checks } = executed;
+      const checksPassed = applyRuntimeChecks(checks);
       const results = publicCases.map((testCase, index) => verdictForCase(testCase, runs[index]!));
       const stdout = runs.map((run) => run.stdout).join("");
       const stderr = runs.map((run) => run.stderr).filter(Boolean).join("\n");
       setOutput(stdout);
       setLastRun({ stdout, stderr, exitCode: runs.some((run) => run.exitCode !== 0) ? (runs.find((run) => run.exitCode !== 0)?.exitCode ?? 1) : 0 });
       setJudge({
-        passed: results.every((result) => result.passed),
+        passed: results.every((result) => result.passed) && checksPassed,
         score: Math.round((results.filter((result) => result.passed).length / Math.max(1, results.length)) * 100),
         total: results.length, results,
       });
       return { runs, results };
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error));
+      return null;
     } finally { setRunning(false); }
-  }, [detail, executeCases, publicCases]);
+  }, [applyRuntimeChecks, detail, executeCases, publicCases]);
 
   const submit = useCallback(async () => {
     const challenge = detail?.challenge;
     if (!detail || !challenge || !outline || !levelId) return;
     setSubmitting(true); setNotice(null);
     try {
-      const runs = await executeCases(testCases);
-      if (!runs) return;
+      const executed = await executeCases(testCases);
+      if (!executed) return;
+      const { runs, checks } = executed;
+      const checksPassed = applyRuntimeChecks(checks);
       const publicStdout = runs.filter((_, index) => testCases[index]?.visibility === "public").map((run) => run.stdout).join("");
       const publicRuns = runs.filter((_, index) => testCases[index]?.visibility === "public");
       setOutput(publicStdout);
@@ -339,7 +430,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
       });
       if (preview) {
         const results = testCases.map((testCase, index) => verdictForCase(testCase, runs[index]!));
-        const passed = results.length > 0 && results.every((result) => result.passed);
+        const passed = results.length > 0 && results.every((result) => result.passed) && checksPassed;
         const score = Math.round((results.filter((result) => result.passed).length / Math.max(1, results.length)) * 100);
         setJudge({ passed, score, total: results.length, results });
         const completionId = passed ? crypto.randomUUID() : undefined;
@@ -368,12 +459,13 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
         if (passed) setPendingCompletion({ completionId: completionId!, outroDialogueId: detail.dialogues.outro?.id });
         return;
       }
-      const codeHash = await sha256Hex(code);
+      const codeHash = await sha256Hex(c2wMode ? JSON.stringify(challenge.c2w ?? {}) : code);
       const resp = await classic.attempt(course.id, levelId, buildClassicAttemptBody({
-        attemptId, detail: { ...detail, challenge }, codeHash, introTrace, runs,
+        attemptId, detail: { ...detail, challenge }, codeHash, introTrace, runs, checks,
       }));
       const verdict: ClassicAttemptVerdict = resp.verdict;
       setJudge({ passed: verdict.passed, score: verdict.score, total: verdict.results.length, results: verdict.results });
+      if (verdict.checks) applyRuntimeChecks(verdict.checks.map((check) => ({ checkId: check.checkId, passed: check.passed })));
       setOutline((prev) => prev ? { ...prev, progress: verdict.progress, levels: prev.levels.map((l) => l.id === levelId ? { ...l, status: verdict.passed ? (verdict.outroDialogueId ? "awaiting_outro" : "completed") : (l.status === "locked" ? l.status : "in_progress"), attemptCount: (l.attemptCount || 0) + (verdict.passed ? 0 : 1), bestScore: Math.max(l.bestScore ?? 0, verdict.score), completionId: verdict.completionId ?? l.completionId } : l) } : prev);
       if (verdict.passed && verdict.completionId) {
         setPendingCompletion({ completionId: verdict.completionId, outroDialogueId: verdict.outroDialogueId });
@@ -385,7 +477,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
       if (isRevisionConflict(e)) { setNotice(t("classic.revisionConflict")); await refreshOutline(levelId); }
       else setNotice(e instanceof Error ? e.message : String(e));
     } finally { setSubmitting(false); }
-  }, [attemptId, code, course.id, detail, executeCases, introTrace, levelId, outline, preview, refreshOutline, t, testCases]);
+  }, [applyRuntimeChecks, attemptId, c2wMode, code, course.id, detail, executeCases, introTrace, levelId, outline, preview, refreshOutline, t, testCases]);
 
   const startNarrative = useCallback(async () => {
     if (!detail || detail.challenge || !levelId) return;
@@ -462,18 +554,6 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
     } finally { setCompleting(false); }
   }, [course.id, detail, levelId, outline?.progress.revision, pendingCompletion, preview, refreshOutline, t]);
 
-  useEffect(() => {
-    if (isPreview || loading || !outline || !detail || !introDone || !shouldAutoStartTour("classic")) return;
-    const steps = getClassicTourSteps(detail.dialogues.intro, t);
-    if (steps.length === 0 || hasSeenTour("classic")) return;
-    const timer = window.setTimeout(() => {
-      tourRef.current?.destroy();
-      tourRef.current = createTour("classic", t, steps);
-      tourRef.current.drive();
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [detail, introDone, isPreview, loading, outline, t]);
-
   const replayTour = useCallback(() => {
     if (!detail) return;
     const steps = getClassicTourSteps(detail.dialogues.intro, t);
@@ -506,7 +586,8 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
 
   const goalsAllDone = goals.length === 0 || goals.every((goal) => goal.done);
   const canSubmit = !!detail?.challenge && introDone && !pendingCompletion && !submitting && !running
-    && (!detail.challenge.requireAllGoals || goalsAllDone);
+    && (!detail.challenge.requireAllGoals || goalsAllDone)
+    && (!c2wMode || (c2wReady && Boolean(detail.challenge.c2w)));
   const showOutro = pendingCompletion?.outroDialogueId && detail?.dialogues.outro;
   const levelCompleted = Boolean(outline.levels.some((level) => level.id === levelId && level.status === "completed"));
   const activeChallenge = detail?.challenge ?? null;
@@ -538,6 +619,105 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
     }
   };
 
+  const judgeSection = activeChallenge ? (
+    <section className="classic-judge card" data-tour="classic-judge">
+      <div className="classic-judge-head"><h3>{t("classic.judgeArea")}</h3>{!c2wMode && editorReadOnly && <span className="muted">{t("classic.mobileReadOnly")}</span>}</div>
+      <div className="classic-problem">
+        <h4>{t("classic.problem")}</h4>
+        <MarkdownContent source={activeChallenge.description} className="classic-problem-markdown" data-testid="classic-problem-markdown" />
+        {activeChallenge.hint && <MarkdownContent source={activeChallenge.hint} className="classic-problem-hint muted" />}
+      </div>
+      {c2wMode ? (
+        <>
+          <div className="classic-editor-wrap classic-terminal-wrap" data-testid="classic-c2w-terminal">
+            <ClassicTerminal
+              key={`${course.id}:${levelId}`}
+              presetFiles={activeChallenge.presetFiles ?? {}}
+              requestId={`classic-${course.id}-${levelId ?? "level"}`}
+              title={detail?.level.title ?? activeChallenge.title}
+              inspector
+              onSession={setC2wSession}
+              onInspectorReady={(ready, error) => {
+                setC2wInspectorReady(ready);
+                setC2wInspectorError(ready ? null : error ?? null);
+              }}
+            />
+          </div>
+          {!activeChallenge.c2w && <p className="classic-c2w-hint form-message form-error" data-testid="classic-c2w-notice">{t("classic.c2wMissingCommand")}</p>}
+          {activeChallenge.c2w && !c2wReady && (
+            c2wInspectorError
+              ? <p className="classic-c2w-hint form-message form-error" data-testid="classic-c2w-notice">{t("classic.c2wInspectorFailed", { message: c2wInspectorError })}</p>
+              : <p className="classic-c2w-hint muted" data-testid="classic-c2w-notice">{t("classic.c2wNotReady")}</p>
+          )}
+        </>
+      ) : (
+        <>
+          {challengeLangs.length > 1 && (
+            <div className="classic-lang-switch" role="group" aria-label={t("classic.language")} data-testid="classic-lang-switch">
+              {challengeLangs.map((lang) => (
+                <button
+                  key={lang}
+                  type="button"
+                  className={`button button-small${lang === effectiveLang ? " button-primary" : " button-outline"}`}
+                  aria-pressed={lang === effectiveLang}
+                  data-testid={`classic-lang-${lang}`}
+                  onClick={() => switchChallengeLang(lang)}
+                >{LANG_LABEL[lang] ?? lang}</button>
+              ))}
+            </div>
+          )}
+          <div className="classic-editor-wrap">
+            <CodeEditor value={visibleCode} onChange={setCode} language={effectiveLang as any} readOnly={editorReadOnly} />
+            {editorReadOnly && <div className="classic-editor-overlay">{t("classic.editOnDesktop")}</div>}
+          </div>
+        </>
+      )}
+      <div className="classic-actions">
+        <button type="button" className="button button-outline" data-testid="classic-run"
+          disabled={running || submitting || (c2wMode && !c2wReady)} onClick={() => void runLocal()}><Play size={16} />{running ? t("classic.running") : t("classic.run")}</button>
+        <button type="button" className="button button-primary" data-testid="classic-submit"
+          disabled={!canSubmit} onClick={() => void submit()}><Send size={16} />{submitting ? t("classic.submitting") : t("classic.submit")}</button>
+      </div>
+      {notice && <p className="form-message form-error" role="status">{notice}</p>}
+      <GoalPanel goals={goals} allDone={goalsAllDone} required={!!activeChallenge.requireAllGoals} />
+      <ClassicTestCaseCards testCases={testCases} results={judge?.results} />
+      {c2wMode && runtimeCheckResults.length > 0 && (
+        <div className="classic-runtime-checks" data-testid="classic-c2w-checks">
+          <h4>{t("classic.runtimeChecks")}</h4>
+          <ul>
+            {runtimeCheckResults.map((check) => (
+              <li key={check.id} className={check.passed ? "is-passed" : "is-failed"}>
+                <span>{check.name}</span>
+                <strong>{check.passed ? t("classic.casePassed") : t("classic.caseFailed")}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <JudgePanel
+        lastRun={{ stdout: output, stderr: "", exitCode: 0 }}
+        result={judge ? {
+          passed: judge.passed,
+          score: judge.score,
+          total: judge.total,
+          firstFailure: judge.results.find((r) => !r.passed && r.visibility === "public" && (r.expected !== undefined || r.actual !== undefined)) ? {
+            id: judge.results.find((r) => !r.passed && r.visibility === "public")?.caseId ?? "",
+            name: publicCases.find((c) => c.id === judge.results.find((r) => !r.passed && r.visibility === "public")?.caseId)?.name ?? "",
+            expected: String(judge.results.find((r) => !r.passed && r.visibility === "public")?.expected ?? ""),
+            actual: String(judge.results.find((r) => !r.passed && r.visibility === "public")?.actual ?? ""),
+            diff: Array.isArray(judge.results.find((r) => !r.passed && r.visibility === "public")?.diff) ? (judge.results.find((r) => !r.passed && r.visibility === "public")?.diff ?? []) : [],
+          } as any : undefined,
+          results: judge.results.filter((r) => r.visibility === "public").map((r) => ({
+            id: r.caseId,
+            name: publicCases.find((c) => c.id === r.caseId)?.name ?? r.caseId,
+            passed: !!r.passed,
+            reason: r.reason ?? (r.passed ? "ok" : "output"),
+          })),
+        } as any : null}
+      />
+    </section>
+  ) : null;
+
   return (
     <div className="page-container classic-page">
       <div className="page-head-row">
@@ -547,6 +727,15 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
           <p className="page-subtitle">{t("classic.progress", { completed: outline.progress.completed, total: outline.progress.total, points: outline.progress.points })}</p>
         </div>
         <div className="classic-head-actions">
+          {dialogueControls && <>
+            <button type="button" className={`button button-small${dialogueControls.mode === "auto" ? " button-primary" : " button-outline"}`}
+              data-testid="classic-dialogue-mode-toggle" aria-pressed={dialogueControls.mode === "auto"}
+              onClick={() => dialogueControls.setMode(dialogueControls.mode === "manual" ? "auto" : "manual")}>
+              {dialogueControls.mode === "auto" ? t("classic.dialogueAuto") : t("classic.dialogueManual")}
+            </button>
+            <button type="button" className="button button-outline button-small" data-testid="classic-dialogue-skip"
+              disabled={!dialogueControls.canSkip} onClick={dialogueControls.skip}>{t("classic.dialogueSkip")}</button>
+          </>}
           <button ref={tocButtonRef} type="button" className="button button-outline classic-toc-toggle" data-testid="classic-toc-toggle" aria-controls="classic-course-contents" aria-expanded={tocOpen} onClick={() => setTocOpen((open) => !open)}>
             <ListTree size={16} aria-hidden="true" />{t("classic.contents")}
           </button>
@@ -565,25 +754,32 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
           {!detailLoading && detail && (
             <>
               <section className="classic-level-head">
-                <p className="eyebrow">{activeChallenge ? LANG_LABEL[activeChallenge.lang] ?? activeChallenge.lang : t("classic.narrativeBadge")}</p>
+                <p className="eyebrow">{c2wMode && activeChallenge ? t("classic.c2wMode") : activeChallenge ? LANG_LABEL[activeChallenge.lang] ?? activeChallenge.lang : t("classic.narrativeBadge")}</p>
                 <h2>{detail.level.title}</h2>
                 <MarkdownContent source={activeChallenge?.description ?? detail.level.objective} className="classic-level-description" />
               </section>
 
+              {detail.level.teacherContent?.trim() && (
+                <section className="classic-document" data-testid="classic-document">
+                  <h3>{t("classic.documentTitle")}</h3>
+                  <MarkdownContent source={detail.level.teacherContent} className="classic-document-content" />
+                </section>
+              )}
+
               {showDialogueOverride && dialogueOverride && (
                 <section className="classic-dialogue-preview" data-testid="classic-preview-dialogue">
-                  <ClassicDialoguePlayer key={dialogueOverrideKey} courseId={course.id} speakers={detail.speakers} dialogue={dialogueOverride.dialogue} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={completeDialogueOverride} />
+                  <ClassicDialoguePlayer key={dialogueOverrideKey} courseId={course.id} speakers={detail.speakers} dialogue={dialogueOverride.dialogue} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={completeDialogueOverride} placeholder={judgeSection} onControls={setDialogueControls} />
                 </section>
               )}
 
               {!showDialogueOverride && (
                 <>
                   {!introDone && detail.dialogues.intro && (
-                    <ClassicDialoguePlayer courseId={course.id} speakers={detail.speakers} dialogue={detail.dialogues.intro} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={(trace) => { setIntroTrace(trace); setIntroDone(true); }} />
+                    <ClassicDialoguePlayer courseId={course.id} speakers={detail.speakers} dialogue={detail.dialogues.intro} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={(trace) => { setIntroTrace(trace); setIntroDone(true); }} placeholder={judgeSection} onControls={setDialogueControls} />
                   )}
 
                   {introDone && showOutro && detail.dialogues.outro && (
-                    <ClassicDialoguePlayer courseId={course.id} speakers={detail.speakers} dialogue={detail.dialogues.outro} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={(trace) => { void completeLevel(trace); }} />
+                    <ClassicDialoguePlayer courseId={course.id} speakers={detail.speakers} dialogue={detail.dialogues.outro} media={detail.media} mediaUrls={preview?.mediaUrls} variables={outline.progress.variables} isCompleted={isLevelCompleted} onComplete={(trace) => { void completeLevel(trace); }} placeholder={judgeSection} onControls={setDialogueControls} />
                   )}
 
                   {introDone && pendingCompletion && !showOutro && (
@@ -593,62 +789,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
                     </section>
                   )}
 
-                  {introDone && !pendingCompletion && activeChallenge && (
-                    <section className="classic-judge card" data-tour="classic-judge">
-                      <div className="classic-judge-head"><h3>{t("classic.judgeArea")}</h3>{editorReadOnly && <span className="muted">{t("classic.mobileReadOnly")}</span>}</div>
-                      <div className="classic-problem">
-                        <h4>{t("classic.problem")}</h4>
-                        <MarkdownContent source={activeChallenge.description} className="classic-problem-markdown" data-testid="classic-problem-markdown" />
-                        {activeChallenge.hint && <MarkdownContent source={activeChallenge.hint} className="classic-problem-hint muted" />}
-                      </div>
-                      {challengeLangs.length > 1 && (
-                        <div className="classic-lang-switch" role="group" aria-label={t("classic.language")} data-testid="classic-lang-switch">
-                          {challengeLangs.map((lang) => (
-                            <button
-                              key={lang}
-                              type="button"
-                              className={`button button-small${lang === effectiveLang ? " button-primary" : " button-outline"}`}
-                              aria-pressed={lang === effectiveLang}
-                              data-testid={`classic-lang-${lang}`}
-                              onClick={() => switchChallengeLang(lang)}
-                            >{LANG_LABEL[lang] ?? lang}</button>
-                          ))}
-                        </div>
-                      )}
-                      <div className="classic-editor-wrap">
-                        <CodeEditor value={visibleCode} onChange={setCode} language={effectiveLang as any} readOnly={editorReadOnly} />
-                        {editorReadOnly && <div className="classic-editor-overlay">{t("classic.editOnDesktop")}</div>}
-                      </div>
-                      <div className="classic-actions">
-                        <button type="button" className="button button-outline" data-testid="classic-run" disabled={running || submitting} onClick={() => void runLocal()}><Play size={16} />{running ? t("classic.running") : t("classic.run")}</button>
-                        <button type="button" className="button button-primary" data-testid="classic-submit" disabled={!canSubmit} onClick={() => void submit()}><Send size={16} />{submitting ? t("classic.submitting") : t("classic.submit")}</button>
-                      </div>
-                      {notice && <p className="form-message form-error" role="status">{notice}</p>}
-                      <GoalPanel goals={goals} allDone={goalsAllDone} required={!!activeChallenge.requireAllGoals} />
-                      <ClassicTestCaseCards testCases={testCases} results={judge?.results} />
-                      <JudgePanel
-                        lastRun={{ stdout: output, stderr: "", exitCode: 0 }}
-                        result={judge ? {
-                          passed: judge.passed,
-                          score: judge.score,
-                          total: judge.total,
-                          firstFailure: judge.results.find((r) => !r.passed && r.visibility === "public" && (r.expected !== undefined || r.actual !== undefined)) ? {
-                            id: judge.results.find((r) => !r.passed && r.visibility === "public")?.caseId ?? "",
-                            name: publicCases.find((c) => c.id === judge.results.find((r) => !r.passed && r.visibility === "public")?.caseId)?.name ?? "",
-                            expected: String(judge.results.find((r) => !r.passed && r.visibility === "public")?.expected ?? ""),
-                            actual: String(judge.results.find((r) => !r.passed && r.visibility === "public")?.actual ?? ""),
-                            diff: Array.isArray(judge.results.find((r) => !r.passed && r.visibility === "public")?.diff) ? (judge.results.find((r) => !r.passed && r.visibility === "public")?.diff ?? []) : [],
-                          } as any : undefined,
-                          results: judge.results.filter((r) => r.visibility === "public").map((r) => ({
-                            id: r.caseId,
-                            name: publicCases.find((c) => c.id === r.caseId)?.name ?? r.caseId,
-                            passed: !!r.passed,
-                            reason: r.reason ?? (r.passed ? "ok" : "output"),
-                          })),
-                        } as any : null}
-                      />
-                    </section>
-                  )}
+                  {introDone && !pendingCompletion && activeChallenge && !showOutro && judgeSection}
 
                   {introDone && !pendingCompletion && !activeChallenge && (
                     <section className="classic-complete card" data-testid="classic-narrative-complete">

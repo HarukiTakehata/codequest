@@ -17,6 +17,7 @@ describe("学习端显式路由", () => {
     ["/free", "free"],
     ["/container", "container"],
     ["/preview/classic", "classicPreview"],
+    ["/preview/rpgjs", "rpgjsPreview"],
   ] as const)("%s 映射到对应页面", (path, name) => {
     expect(routeFromPath(path)).toEqual({ name });
     expect(routeFromPath(`${path}/`)).toEqual({ name });
@@ -46,6 +47,7 @@ describe("学习端显式路由", () => {
     expect(pathForRoute({ name: "free" })).toBe(LEARNER_PATHS.free);
     expect(pathForRoute({ name: "container" })).toBe(LEARNER_PATHS.container);
     expect(pathForRoute({ name: "classicPreview" })).toBe(LEARNER_PATHS.classicPreview);
+    expect(pathForRoute({ name: "rpgjsPreview" })).toBe(LEARNER_PATHS.rpgjsPreview);
     expect(pathForRoute({ name: "course", courseId: "course one" })).toBe("/courses/course%20one");
     expect(coursePath("demo")).toBe("/courses/demo");
   });
@@ -65,6 +67,7 @@ describe("学习端显式路由", () => {
     expect(isProtectedRoute({ name: "setup" })).toBe(false);
     expect(isProtectedRoute({ name: "password" })).toBe(false);
     expect(isProtectedRoute({ name: "classicPreview" })).toBe(false);
+    expect(isProtectedRoute({ name: "rpgjsPreview" })).toBe(false);
     expect(isProtectedRoute({ name: "notfound" })).toBe(false);
   });
 });

@@ -1,9 +1,9 @@
 {
-  "label": "编辑器操作",
+  "label": "课程编辑器",
   "position": 2,
   "link": {
     "type": "generated-index",
-    "title": "地图编辑器操作",
-    "description": "RPGJS 地图编辑器的九个常用主题。"
+    "title": "课程编辑器操作",
+    "description": "课程编辑器的九个常用主题，覆盖 RPGJS 地图与 classic 关卡。"
   }
 }

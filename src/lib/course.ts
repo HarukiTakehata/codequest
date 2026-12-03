@@ -167,7 +167,7 @@ export async function prepareCoursePackWrite(
     // 尝试唯一 key：并发失败方只能清理自己的对象，不能覆盖或删除获胜方正文。
     pack_key: `courses/${existing?.id ?? courseId}/${expectedVersion + 1}/${newId("upl")}.json`,
     bytes, sha256,
-    enabled: 1, created_by: adminId, created_at: existing?.created_at ?? now, updated_at: now,
+    enabled: 1, visible_classes: existing?.visible_classes ?? null, created_by: adminId, created_at: existing?.created_at ?? now, updated_at: now,
   };
   let staged = false;
   if (useR2) {

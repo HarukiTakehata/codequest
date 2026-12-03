@@ -32,7 +32,7 @@ function call(path: string, fetcher?: Fetcher, headers?: Record<string, string>)
   } as unknown as ExecutionContext);
 }
 
-describe("同源 RPGJS 地图编辑器 /editor 路由", () => {
+describe("同源课程编辑器 /editor 路由", () => {
   it("/editor 跳转到 /editor/，HTML 与深层路由只回退到编辑器 index", async () => {
     const fetcher = assets({
       "/editor/index.html": editorHtml,
@@ -144,21 +144,21 @@ describe("同源 RPGJS 地图编辑器 /editor 路由", () => {
     const response = await call("/editor/assets/missing.js", fetcher);
     const body = await response.text();
     expect(response.status).toBe(404);
-    expect(body).toContain("地图编辑器资源不存在");
+    expect(body).toContain("课程编辑器资源不存在");
     expect(body).not.toContain("learning app");
   });
 
   it("未构建或应用标记错误时明确返回 404，而不是静默展示学习端主页", async () => {
     const unbuilt = await call("/editor/maps/starter", assets({ "/index.html": webHtml }));
     expect(unbuilt.status).toBe(404);
-    expect(await unbuilt.text()).toContain("地图编辑器未构建");
+    expect(await unbuilt.text()).toContain("课程编辑器未构建");
 
     const wrongApp = await call("/editor/", assets({
       "/editor/index.html": webHtml,
       "/index.html": editorHtml,
     }));
     expect(wrongApp.status).toBe(404);
-    expect(await wrongApp.text()).toContain("地图编辑器未构建");
+    expect(await wrongApp.text()).toContain("课程编辑器未构建");
   });
 
   it("浏览器带 If-None-Match 重新验证时仍返回完整编辑器 HTML", async () => {

@@ -11,6 +11,7 @@ export type LearnerRoute =
   | { name: "free" }
   | { name: "container" }
   | { name: "classicPreview" }
+  | { name: "rpgjsPreview" }
   | { name: "notfound" };
 
 export type NavigableLearnerRoute = Exclude<LearnerRoute, { name: "notfound" }>;
@@ -25,6 +26,7 @@ export const LEARNER_PATHS = {
   free: "/free",
   container: "/container",
   classicPreview: "/preview/classic",
+  rpgjsPreview: "/preview/rpgjs",
 } as const;
 
 export function coursePath(courseId: string): string {
@@ -45,6 +47,7 @@ export function routeFromPath(pathname: string, search = ""): LearnerRoute {
   if (path === LEARNER_PATHS.free) return { name: "free" };
   if (path === LEARNER_PATHS.container) return { name: "container" };
   if (path === LEARNER_PATHS.classicPreview) return { name: "classicPreview" };
+  if (path === LEARNER_PATHS.rpgjsPreview) return { name: "rpgjsPreview" };
 
   const course = /^\/courses\/([^/]+)$/.exec(path)?.[1];
   if (course) {
@@ -88,12 +91,13 @@ export function pathForRoute(route: NavigableLearnerRoute): string {
     case "free": return LEARNER_PATHS.free;
     case "container": return LEARNER_PATHS.container;
     case "classicPreview": return LEARNER_PATHS.classicPreview;
+    case "rpgjsPreview": return LEARNER_PATHS.rpgjsPreview;
   }
 }
 
-/** Recovery pages and the editor-only preview stay reachable without a session. */
-export function isPublicRoute(route: LearnerRoute): route is Extract<LearnerRoute, { name: "forgot" | "reset" | "classicPreview" }> {
-  return route.name === "forgot" || route.name === "reset" || route.name === "classicPreview";
+/** Recovery pages and the editor-only previews stay reachable without a session. */
+export function isPublicRoute(route: LearnerRoute): route is Extract<LearnerRoute, { name: "forgot" | "reset" | "classicPreview" | "rpgjsPreview" }> {
+  return route.name === "forgot" || route.name === "reset" || route.name === "classicPreview" || route.name === "rpgjsPreview";
 }
 
 export function isProtectedRoute(route: LearnerRoute): route is Extract<LearnerRoute, { name: "courses" | "course" | "free" | "container" }> {

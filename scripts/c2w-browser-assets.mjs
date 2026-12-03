@@ -109,11 +109,20 @@ export function patchC2wWorkerSource(source, { network = false } = {}) {
   let patched = source
     .replace(/from\s*["']comlink["']/g, 'from"/vendor/comlink/comlink.mjs"')
     .replace(/from\s*["']@bjorn3\/browser_wasi_shim["']/g, 'from"/vendor/browser_wasi_shim/index.js"');
-  if (!network && patched.includes('"--net"')) {
-    const withoutNetwork = patched.replace(/n\.push\("--net","socket"\),n\.push\("--mac",this\.#e\.net\.macAddress\),/, "");
-    if (withoutNetwork === patched) throw new Error("无法禁用 c2w 网络参数：worker 格式已变化");
-    patched = withoutNetwork;
+  if (!network && patched.includes('"--net"') && !patched.includes("__CQ_NETWORK__")) {
+    // Enable net per VM from the wrapper instead of baking it into every session.
+    const netPush = 'n.push("--net","socket"),n.push("--mac",this.#e.net.macAddress),';
+    if (!patched.includes(netPush)) throw new Error("无法按会话控制 c2w 网络参数：worker 格式已变化");
+    patched = patched.replace(
+      netPush,
+      'this.#e.env&&this.#e.env.__CQ_NETWORK__==="1"&&(n.push("--net","socket"),n.push("--mac",this.#e.net.macAddress)),',
+    );
   }
+  // The internal switch belongs to the wrapper; never leak it into the guest env.
+  patched = patched.replace(
+    "Object.entries(this.#e.env??{}).map",
+    'Object.entries(this.#e.env??{}).filter(([f])=>f!=="__CQ_NETWORK__").map',
+  );
   return patched;
 }
 

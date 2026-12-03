@@ -1,5 +1,8 @@
 import { RunTimeoutError, type Goal, type RunRequest, type RunResponse } from "@codequest/judge";
 import { resolveContainerRuntimeUrl } from "./container-runtime-assets";
+import { ContainerNetworkBridge } from "./container-net.ts";
+import { ContainerInspectorClient } from "./container-inspector-client.ts";
+import { INSPECTOR_AGENT_SOURCE } from "./container-inspector-agent.ts";
 
 export interface ContainerStdio {
   stdin: WritableStream<Uint8Array>;
@@ -14,6 +17,12 @@ export interface ContainerReaders {
 
 export interface ContainerSession {
   stdio: ContainerStdio;
+  /** Present when the session was opened with `inspector: true` after the guest is ready. */
+  inspector?: ContainerInspectorClient;
+  /** Resolves when the inspector is reachable; start pumping stdio before awaiting it. */
+  inspectorReady?: Promise<ContainerInspectorClient>;
+  /** Browser-side virtual network; present when `network` or `inspector` is enabled. */
+  network?: ContainerNetworkBridge;
   close: (writer?: WritableStreamDefaultWriter<Uint8Array>, readers?: ContainerReaders) => void;
 }
 
@@ -29,9 +38,19 @@ export interface ContainerSessionOptions {
   requestId?: string;
   /** 容器 TTY 的固定网格尺寸；WASI 版 c2w 不支持启动后 resize。 */
   terminalSize?: { cols: number; rows: number };
+  /** Enable the internal browser-only virtual NIC. Forced on by `inspector`. */
+  network?: boolean;
+  /** Start the cq-inspector agent and expose a typed client. Forces `network`. */
+  inspector?: boolean;
+  /** Inspector TCP port inside the guest virtual network. */
+  inspectorPort?: number;
 }
 
 const DEFAULT_WASM_URL = "/runtime/cq-dev-shell.wasm";
+const DEFAULT_INSPECTOR_PORT = 8123;
+const INSPECTOR_AGENT_FETCH_PORT = 9000;
+const INSPECTOR_AGENT_PATH = "/tmp/cq-inspector/agent.sh";
+const INSPECTOR_IMAGE_PATH = "/opt/cq-inspector/bin/cq-inspector";
 const MAX_INJECTED_BYTES = 512 * 1024;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 const MAX_PROTOCOL_BUFFER_CHARS = 4 * 1024 * 1024;
@@ -74,6 +93,26 @@ function writeFileCommand(path: string, content: string): string[] {
 
 function requestId(): string {
   return globalThis.crypto?.randomUUID?.().replaceAll("-", "") ?? Math.random().toString(36).slice(2);
+}
+
+async function waitForInspectorHealth(
+  inspector: ContainerInspectorClient,
+  timeoutMs = 30_000,
+): Promise<ContainerInspectorClient> {
+  const deadline = Date.now() + timeoutMs;
+  let lastError: unknown;
+  while (Date.now() < deadline) {
+    try {
+      const health = await inspector.health();
+      if (health.ok) return inspector;
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(`container inspector did not become healthy within ${timeoutMs}ms`);
 }
 
 function terminalDimension(value: number | undefined, fallback: number, max: number): number {
@@ -197,31 +236,63 @@ export function parseContainerGoalChecks(goals: Goal[], stdout: string): Record<
   return results;
 }
 
+export interface InspectorCommandOptions {
+  token: string;
+  port?: number;
+  /** Host-side virtual URL that serves the shell agent fallback. */
+  agentUrl: string;
+}
+
 export function buildInteractiveContainerCommand(
   files: Record<string, string>,
   automated = false,
   terminalSize?: { cols: number; rows: number },
+  inspector?: InspectorCommandOptions,
 ): string {
   const cols = terminalDimension(terminalSize?.cols, 80, 400);
   const rows = terminalDimension(terminalSize?.rows, 25, 200);
+  const inspectorPort = inspector?.port ?? DEFAULT_INSPECTOR_PORT;
+  const inspectorEnv = `CQ_INSPECTOR_TOKEN=${shellQuote(inspector?.token ?? "")} CQ_INSPECTOR_PORT=${inspectorPort}`;
+  const inspectorStart = inspector ? [
+    `mkdir -p ${shellQuote("/tmp/cq-inspector")}`,
+    `if [ -x ${shellQuote(INSPECTOR_IMAGE_PATH)} ]; then`,
+    `  ${inspectorEnv} ${shellQuote(INSPECTOR_IMAGE_PATH)} >/dev/null 2>&1 &`,
+    "else",
+    `  /bin/busybox wget -T 10 -qO ${shellQuote(INSPECTOR_AGENT_PATH)} ${shellQuote(inspector.agentUrl)} || exit 1`,
+    `  /bin/busybox chmod 755 ${shellQuote(INSPECTOR_AGENT_PATH)}`,
+    `  ${inspectorEnv} /bin/busybox nc -lk -p ${inspectorPort} -e ${shellQuote(INSPECTOR_AGENT_PATH)} >/dev/null 2>&1 &`,
+    "fi",
+  ] : [];
   return [
     ...buildContainerInitialization(files),
     // WASI 版 c2w 只能在此处设置一次 TTY 尺寸；启动后再变更 xterm 网格会与容器失配。
     `/bin/busybox stty rows ${rows} cols ${cols}`,
     `export COLUMNS=${cols} LINES=${rows}`,
+    ...inspectorStart,
     ...(automated ? ["/bin/busybox stty -echo", "PS1=", "export PS1"] : []),
     "exec /bin/sh",
   ].join("\n");
 }
 
-async function createC2wContainer(wasmUrl: string, command: string, onExit: (code: number) => void, id: string) {
+async function createC2wContainer(
+  wasmUrl: string,
+  command: string,
+  onExit: (code: number) => void,
+  id: string,
+  network = false,
+) {
   const { createContainer } = await import("@webvirt/c2w");
   const resolvedWasmUrl = await resolveContainerRuntimeUrl(wasmUrl);
   return createContainer({
     wasmUrl: versionedWasmUrl(resolvedWasmUrl, id),
     entrypoint: "/bin/sh",
     command: ["-c", command],
-    env: { TERM: "xterm", PS1: "$ ", HOME: "/home/student", LC_ALL: "C" },
+    env: {
+      TERM: "xterm", PS1: "$ ", HOME: "/home/student", LC_ALL: "C",
+      // Patched VM worker only adds `--net` when this flag is `1`; the worker
+      // filters it out before passing env to the guest.
+      __CQ_NETWORK__: network ? "1" : "0",
+    },
     onExit,
   });
 }
@@ -275,41 +346,83 @@ export async function openContainerSession(
   options: ContainerSessionOptions = {},
 ): Promise<ContainerSession> {
   const id = options.requestId ?? requestId();
+  const inspectorEnabled = options.inspector === true;
+  const networkEnabled = inspectorEnabled || options.network === true;
+  const inspectorPort = options.inspectorPort ?? DEFAULT_INSPECTOR_PORT;
+  const inspectorToken = inspectorEnabled ? requestId() : "";
   let exited = false;
   let closeStarted = false;
-  const container = await createC2wContainer(
-    options.wasmUrl ?? DEFAULT_WASM_URL,
-    buildInteractiveContainerCommand(files, options.automated, options.terminalSize),
-    (code) => {
-      exited = true;
-      options.onExit?.(code);
-    },
-    id,
-  );
-  if (exited) {
-    cancelStream(container.stdio.stdin);
-    cancelStream(container.stdio.stdout);
-    cancelStream(container.stdio.stderr);
-    throw new Error("容器提前退出");
+  let network: ContainerNetworkBridge | undefined;
+  let inspector: ContainerInspectorClient | undefined;
+  let inspectorReady: Promise<ContainerInspectorClient> | undefined;
+
+  if (networkEnabled) network = await ContainerNetworkBridge.open();
+  if (network && inspectorEnabled) {
+    await network.serveText(INSPECTOR_AGENT_FETCH_PORT, INSPECTOR_AGENT_SOURCE);
   }
-  return {
-    stdio: container.stdio,
-    close: (writer, readers) => {
-      if (closeStarted) return;
-      closeStarted = true;
-      let activeWriter = writer;
-      if (!activeWriter) {
-        try { activeWriter = container.stdio.stdin.getWriter(); }
-        catch {
-          cancelStream(container.stdio.stdin);
-          cancelReader(readers?.stdout);
-          cancelReader(readers?.stderr);
-          return;
+  try {
+    const container = await createC2wContainer(
+      options.wasmUrl ?? DEFAULT_WASM_URL,
+      buildInteractiveContainerCommand(
+        files,
+        options.automated,
+        options.terminalSize,
+        inspectorEnabled
+          ? {
+            token: inspectorToken,
+            port: inspectorPort,
+            agentUrl: `http://${network?.hostIp ?? "10.0.2.2"}:${INSPECTOR_AGENT_FETCH_PORT}/agent.sh`,
+          }
+          : undefined,
+      ),
+      (code) => {
+        exited = true;
+        options.onExit?.(code);
+      },
+      id,
+      networkEnabled,
+    );
+    if (exited) {
+      cancelStream(container.stdio.stdin);
+      cancelStream(container.stdio.stdout);
+      cancelStream(container.stdio.stderr);
+      throw new Error("容器提前退出");
+    }
+    if (network) network.attach(container.net);
+    if (network && inspectorEnabled) {
+      inspectorReady = network.waitForGuest().then(async (guestIp) => {
+        inspector = network!.inspector(inspectorPort, inspectorToken, guestIp);
+        return waitForInspectorHealth(inspector);
+      });
+      void inspectorReady.catch(() => undefined);
+    }
+    return {
+      stdio: container.stdio,
+      get inspector() { return inspector; },
+      inspectorReady,
+      network,
+      close: (writer, readers) => {
+        if (closeStarted) return;
+        closeStarted = true;
+        void inspector?.close();
+        void network?.close();
+        let activeWriter = writer;
+        if (!activeWriter) {
+          try { activeWriter = container.stdio.stdin.getWriter(); }
+          catch {
+            cancelStream(container.stdio.stdin);
+            cancelReader(readers?.stdout);
+            cancelReader(readers?.stderr);
+            return;
+          }
         }
-      }
-      void closeSession(container.stdio, activeWriter, readers);
-    },
-  };
+        void closeSession(container.stdio, activeWriter, readers);
+      },
+    };
+  } catch (error) {
+    await network?.close();
+    throw error;
+  }
 }
 
 export async function openAutomatedContainerSession(
@@ -329,6 +442,7 @@ export async function openAutomatedContainerSession(
       rejectActive?.(new Error(`容器提前退出 (${code})`));
     },
     id,
+    false,
   );
   if (exited) {
     cancelStream(container.stdio.stdin);

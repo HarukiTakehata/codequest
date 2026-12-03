@@ -61,7 +61,7 @@ export async function initializeInstance(
   const now = nowIso();
   const user: UserRow = {
     id: newId("usr"), username, email,
-    display_name: normalizeDisplayName(input.displayName), role: "admin", status: "active",
+    display_name: normalizeDisplayName(input.displayName), class_name: null, role: "admin", status: "active",
     password_hash: await hashPassword(input.password), password_updated_at: now,
     must_change_password: 0, auth_version: 1, last_seen_at: now, created_at: now,
   };

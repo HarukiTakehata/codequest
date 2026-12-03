@@ -60,10 +60,7 @@
   translate: -50% 0;
 }
 
-.classic-dialogue-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
-.classic-dialogue-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.classic-dialogue-mode { display: inline-flex; padding: 3px; border: 1px solid var(--classic-dialogue-soft); border-radius: 9px; background: var(--classic-dialogue-soft); }
-.classic-dialogue-mode .button[aria-pressed="true"] { color: var(--cq-dialogue-accent); background: var(--cq-dialogue-surface); box-shadow: 0 1px 4px rgb(20 26 40 / 10%); }
+
 .classic-dialogue-voice { margin: .65rem 0 0; display: flex; align-items: center; gap: .35rem; color: var(--cq-dialogue-muted); font-size: .78rem; white-space: normal; }
 
 .classic-dialogue-avatar {

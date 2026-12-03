@@ -58,8 +58,8 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(302, { Location: "/editor/" }).end();
       return;
     }
-    // The classic preview iframe loads the real learner build from the same origin.
-    const previewRoute = pathname === "/preview/classic";
+    // Both preview iframes load the real learner build from the same origin.
+    const previewRoute = pathname === "/preview/classic" || pathname === "/preview/rpgjs";
     if (!pathname.startsWith("/editor/") && !previewRoute && !pathname.startsWith("/assets/")) {
       res.writeHead(404).end("not found");
       return;
@@ -146,7 +146,7 @@ try {
   await page.getByTestId("editor-mode-rpgjs").click();
   const canvas = page.getByTestId("map-canvas");
   await canvas.waitFor({ state: "visible" });
-  await page.waitForFunction(() => document.title === "CodeQuest · RPGJS 地图编辑器");
+  await page.waitForFunction(() => document.title === "CodeQuest · 课程编辑器");
   assert.equal(await canvas.getAttribute("width"), "640");
   assert.equal(await canvas.getAttribute("height"), "480");
   const rpgColumns = await page.evaluate(() => [".left-panel", ".center-panel", ".right-panel"]
@@ -399,8 +399,8 @@ try {
   assert(!(await languageToggle.innerText()).includes("中文"));
   await languageToggle.click();
   await page.getByRole("menuitemradio", { name: "English" }).click();
-  await page.getByRole("heading", { name: "CodeQuest · RPGJS Map Editor" }).waitFor();
-  await page.waitForFunction(() => document.title === "CodeQuest · RPGJS Map Editor");
+  await page.getByRole("heading", { name: "CodeQuest · Course Editor" }).waitFor();
+  await page.waitForFunction(() => document.title === "CodeQuest · Course Editor");
   await languageToggle.focus();
   await page.keyboard.press("ArrowDown");
   assert.equal(await languageToggle.getAttribute("aria-expanded"), "true");
@@ -591,29 +591,26 @@ try {
   await assertDocsHelp("help-editor-preview", "/docs/editor/preview");
   assert.match(await page.getByTestId("preview-local-badge").innerText(), /本地预览|Local preview/);
   assert.match(await page.getByTestId("preview-help").innerText(), /Ctrl\/Cmd\+Enter|不连接服务器|no server/);
-  const playerPos = () => page.getByTestId("preview-player").evaluate((node) => ({ x: node.dataset.x, y: node.dataset.y }));
-  assert.deepEqual(await playerPos(), { x: "3", y: "4" }, "preview must start at project.start.spawn");
-  await page.getByTestId("preview-zoom-2").click();
-  const canvasWidth = await page.getByTestId("preview-canvas").evaluate((node) => node.getBoundingClientRect().width);
-  assert.equal(Math.round(canvasWidth), 20 * 32 * 2, "2× zoom must scale the canvas");
-  await page.getByTestId("preview-zoom-1").click();
-  await page.getByTestId("preview-collision").click();
-  assert.equal(await page.getByTestId("preview-collision").getAttribute("aria-pressed"), "true");
-  for (let step = 0; step < 3; step += 1) await page.keyboard.press("ArrowDown");
-  await page.waitForFunction(() => document.querySelector('[data-testid="preview-player"]')?.dataset.y === "7");
-  await page.keyboard.press("Space");
-  await page.getByTestId("preview-dialog").waitFor();
-  assert.match(await page.getByTestId("preview-dialog-text").innerText(), /你好/);
-  await page.getByTestId("preview-dialog-continue").click();
-  await page.keyboard.press("r");
-  await page.waitForFunction(() => {
-    const node = document.querySelector('[data-testid="preview-player"]');
-    return node?.dataset.x === "3" && node?.dataset.y === "4";
-  });
-  await page.keyboard.press("Escape");
+  await page.getByTestId("rpgjs-preview-frame").waitFor({ state: "visible" });
+  await page.getByTestId("rpgjs-preview-loading").waitFor({ state: "detached" });
+  const rpgFrame = page.frameLocator('[data-testid="rpgjs-preview-frame"]');
+  const rpgPlayer = rpgFrame.getByTestId("rpgjs-player");
+  await rpgPlayer.waitFor({ state: "visible" });
+  assert.equal(await rpgPlayer.getAttribute("data-player-x"), "3", "preview must start at project.start.spawn");
+  assert.equal(await rpgPlayer.getAttribute("data-player-y"), "4", "preview must start at project.start.spawn");
+  for (let step = 0; step < 3; step += 1) await rpgPlayer.press("ArrowDown");
+  await rpgFrame.locator('[data-testid="rpgjs-player"][data-player-y="7"]').waitFor();
+  await rpgPlayer.press("Space");
+  const rpgDialog = rpgFrame.getByTestId("rpgjs-dialog");
+  await rpgDialog.waitFor();
+  assert.match(await rpgFrame.getByTestId("rpgjs-dialog-text").innerText(), /你好/);
+  await rpgFrame.getByTestId("rpgjs-dialog-continue").click();
+  await rpgPlayer.press("r");
+  await rpgFrame.locator('[data-testid="rpgjs-player"][data-player-x="3"][data-player-y="4"]').waitFor();
+  await page.getByTestId("preview-close").click();
   await overlay.waitFor({ state: "detached" });
   assert.deepEqual(browserErrors, [], `run preview pageerror: ${browserErrors.join("\n")}`);
-  console.log("PASS 本地运行预览：出生点/缩放/碰撞叠加/方向键/空格对话/R 重置/Esc 关闭，无 pageerror");
+  console.log("PASS RPGJS 学生预览 iframe：出生点/方向键移动/空格对话/R 重置/关闭，无 pageerror");
 
   // 地图尺寸调整：放大/缩小/单改宽高后，已画图块坐标不变，网格与数据一致，无 pageerror。
   await page.getByTestId("tile-2").click();
@@ -751,18 +748,21 @@ try {
   await overlay.waitFor({ state: "visible" });
   const overlayBox = await overlay.boundingBox();
   assert(overlayBox && overlayBox.width > 1200 && overlayBox.height > 800, "run preview must be a full-screen overlay");
-  for (let step = 0; step < 3; step += 1) await page.keyboard.press("ArrowDown");
-  await page.waitForFunction(() => document.querySelector('[data-testid="preview-player"]')?.dataset.y === "7");
-  await page.keyboard.press("Space");
-  await page.getByTestId("preview-dialog").waitFor();
-  assert.equal(await page.getByTestId("preview-dialog-text").innerText(), "预览对话文本");
-  await page.getByTestId("preview-dialog-continue").click();
-  await page.getByTestId("preview-choice-continue").click();
-  assert.equal(await page.getByTestId("preview-dialog-text").innerText(), "你选择了继续");
-  await page.getByTestId("preview-dialog-continue").click();
-  await page.waitForFunction(() => document.querySelector('[data-testid="preview-log"]')?.textContent?.includes("showChoices"));
-  assert.match(await page.getByTestId("preview-log").innerText(), /b-guide-choice.*showChoices/);
-  await page.keyboard.press("Escape");
+  await page.getByTestId("rpgjs-preview-frame").waitFor({ state: "visible" });
+  await page.getByTestId("rpgjs-preview-loading").waitFor({ state: "detached" });
+  const draftFrame = page.frameLocator('[data-testid="rpgjs-preview-frame"]');
+  const draftPlayer = draftFrame.getByTestId("rpgjs-player");
+  await draftPlayer.waitFor({ state: "visible" });
+  for (let step = 0; step < 3; step += 1) await draftPlayer.press("ArrowDown");
+  await draftFrame.locator('[data-testid="rpgjs-player"][data-player-y="7"]').waitFor();
+  await draftPlayer.press("Space");
+  await draftFrame.getByTestId("rpgjs-dialog").waitFor();
+  assert.equal(await draftFrame.getByTestId("rpgjs-dialog-text").innerText(), "预览对话文本");
+  await draftFrame.getByTestId("rpgjs-dialog-continue").click();
+  await draftFrame.getByTestId("rpgjs-choice-continue").click();
+  assert.equal(await draftFrame.getByTestId("rpgjs-dialog-text").innerText(), "你选择了继续");
+  await draftFrame.getByTestId("rpgjs-dialog-continue").click();
+  await page.getByTestId("preview-close").click();
   await overlay.waitFor({ state: "detached" });
   assert.equal((await exportMap()).width, 22, "closing preview must not write back to the draft");
   assert.deepEqual(browserErrors, [], `draft preview pageerror: ${browserErrors.join("\n")}`);
@@ -920,12 +920,12 @@ try {
   console.log("PASS classic 真实播放器目录：抽屉展开、章节分组、翻关与 Esc 折叠");
 
   // Finish the event-flow preview, then run the authored template inside the iframe judge panel.
-  const skipButton = player.locator(".classic-dialogue-actions").getByRole("button", { name: "跳过" });
+  const skipButton = player.getByTestId("classic-dialogue-skip");
   await skipButton.waitFor({ state: "visible" });
   await page.waitForFunction(() => {
     const frame = document.querySelector('[data-testid="classic-preview-frame"]')?.contentDocument;
     return frame?.querySelector('.classic-dialogue-frame')?.getAttribute('data-phase') === 'ready'
-      && !frame?.querySelector('.classic-dialogue-actions button:last-child')?.disabled;
+      && !frame?.querySelector('[data-testid="classic-dialogue-skip"]')?.disabled;
   });
   // The aria-live transcript must not be visible, otherwise the finished line
   // is painted twice inside the dialog box.

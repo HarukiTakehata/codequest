@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useEditorI18n } from "../../i18n/editorStrings";
 import {
-  addChapter, addSpeaker, parsePrimitive, removeChapter, removeSpeaker, setVariables,
+  addChapter, addSpeaker, parsePrimitive, removeChapter, removeSpeaker, setC2wMode, setVariables,
   updateChapter, updateCourse, updateSpeaker, CLASSIC_LANGS, type ClassicDocument,
 } from "../../classic/model";
 import { SectionHelp } from "../SectionHelp";
-import { Field, PanelSection } from "./Fields";
+import { CheckboxField, Field, PanelSection } from "./Fields";
 
 interface CoursePanelProps {
   doc: ClassicDocument;
@@ -31,6 +31,9 @@ export function CoursePanel({ doc, onChange }: CoursePanelProps) {
         <Field label={tx("cx.classic.field.difficulty")} value={course.difficulty} testId="classic-course-difficulty"
           options={["beginner", "intermediate", "advanced"].map((value) => ({ value, label: value }))}
           onChange={(difficulty) => set({ difficulty: difficulty as "beginner" })} />
+        <CheckboxField label={tx("cx.classic.c2wMode")} checked={course.c2wMode}
+          hint={tx("cx.classic.c2wModeHint")} testId="classic-c2w-mode"
+          onChange={(c2wMode) => onChange(setC2wMode(doc, c2wMode))} />
         <fieldset className="classic-lang-set">
           <legend>{tx("cx.classic.field.langs")}</legend>
           {CLASSIC_LANGS.map((lang) => <label key={lang}>

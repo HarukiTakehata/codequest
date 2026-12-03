@@ -976,7 +976,7 @@ COPY --link --from=assets ./config/bochs/grub.cfg.template /
 RUN cat /grub.cfg.template | LOGLEVEL=$LINUX_LOGLEVEL envsubst > /iso/boot/grub/grub.cfg
 RUN mkdir /out && grub-mkrescue --directory ./grub-core -o /out/boot.iso /iso
 
-FROM ubuntu AS bios-amd64-dev
+FROM ubuntu:22.04 AS bios-amd64-dev
 ENV DEBIAN_FRONTEND=noninteractive \
     GIT_CONFIG_COUNT=1 \
     GIT_CONFIG_KEY_0=url.https://gh-proxy.org/https://github.com/.insteadOf \

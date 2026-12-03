@@ -73,7 +73,7 @@ assert.equal(firstDownload.headers.get("referrer-policy"), "no-referrer");
 const csv = await firstDownload.text();
 const lines = csv.trim().split(/\r?\n/);
 assert.equal(lines.length, 21);
-assert.equal(lines[0], "username,email,display_name,password");
+assert.equal(lines[0], "username,email,display_name,password,class_name");
 const firstCells = lines[1].split(",");
 const secondCells = lines[2].split(",");
 assert.equal(firstCells[0], "student0");

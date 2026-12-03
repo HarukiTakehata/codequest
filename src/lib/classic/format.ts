@@ -36,6 +36,8 @@ export const classicCourseSchema = z.object({
   langs: z.array(classicLangSchema).min(1).max(5).refine(uniqueItems, "课程语言不得重复"),
   difficulty: z.enum(["beginner", "intermediate", "advanced"]),
   version: classicSemverSchema,
+  /** Course-wide authoring switch: learner code editor is replaced by the c2w terminal. */
+  c2wMode: z.boolean().default(false),
   /** Project-level speaker registry shared by every dialogue in the pack. */
   speakers: z.array(classicSpeakerSchema).max(32),
   chapters: z.array(classicChapterSchema).min(1).max(50),
@@ -61,6 +63,30 @@ export const classicTestCaseSchema = z.object({
   visibility: classicCaseVisibilitySchema,
 }).strict();
 
+/** Final runtime conditions evaluated by the c2w inspector. */
+export const classicRuntimeCheckSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("file-exists"), path: z.string().min(1).max(500) }).strict(),
+  z.object({ kind: z.literal("file-contains"), path: z.string().min(1).max(500), value: z.string().max(2000) }).strict(),
+  z.object({ kind: z.literal("file-sha256"), path: z.string().min(1).max(500), sha256: z.string().regex(/^[a-f0-9]{64}$/i) }).strict(),
+  z.object({ kind: z.literal("port-listening"), port: z.number().int().min(1).max(65535), protocol: z.enum(["tcp", "udp"]).optional() }).strict(),
+  z.object({ kind: z.literal("process-match"), pattern: z.string().min(1).max(500), flags: z.string().max(8).optional() }).strict(),
+]);
+
+export const classicRuntimeCheckEntrySchema = z.object({
+  id: classicIdSchema,
+  name: z.string().min(1).max(160).optional(),
+  check: classicRuntimeCheckSchema,
+}).strict();
+
+export const classicC2wSchema = z.object({
+  /** argv for the per-testcase run; joined into a shell command by the client. */
+  command: z.array(z.string().max(500)).min(1).max(64),
+  cwd: z.string().max(500).optional(),
+  runtimeChecks: z.array(classicRuntimeCheckEntrySchema).max(32)
+    .refine((checks) => new Set(checks.map((check) => check.id)).size === checks.length, "runtimeChecks id 不得重复")
+    .optional(),
+}).strict();
+
 export const classicChallengeSchema = z.object({
   id: classicIdSchema,
   title: z.string().min(1).max(160),
@@ -68,6 +94,8 @@ export const classicChallengeSchema = z.object({
   lang: classicLangSchema,
   mode: z.enum(["code", "term"]).default("code"),
   termMode: z.enum(["script", "explore"]).optional(),
+  /** c2w terminal execution + inspector checks; only meaningful when course.c2wMode is on. */
+  c2w: classicC2wSchema.optional(),
   template: z.string().max(1_000_000).default(""),
   templates: z.partialRecord(classicLangSchema, z.string().max(1_000_000)).optional(),
   presetFiles: z.record(z.string(), z.string()).default({}),
@@ -100,6 +128,8 @@ export const classicLevelSchema = z.object({
   title: z.string().min(1).max(160),
   summary: z.string().max(1000).optional(),
   objective: z.string().min(1).max(2000),
+  /** Optional Markdown course document shown to learners below the level brief. */
+  teacherContent: z.string().max(20_000).optional(),
   estimatedMinutes: z.number().int().min(1).max(600).optional(),
   /** Omitted for narrative-only levels that have no code challenge. */
   challenge: classicChallengeRefSchema.optional(),
@@ -121,6 +151,9 @@ export type ClassicCourseJson = z.infer<typeof classicCourseSchema>;
 export type ClassicChallengeRef = z.infer<typeof classicChallengeRefSchema>;
 export type ClassicCaseVisibility = z.infer<typeof classicCaseVisibilitySchema>;
 export type ClassicTestCaseJson = z.infer<typeof classicTestCaseSchema>;
+export type ClassicRuntimeCheckJson = z.infer<typeof classicRuntimeCheckSchema>;
+export type ClassicRuntimeCheckEntryJson = z.infer<typeof classicRuntimeCheckEntrySchema>;
+export type ClassicC2wJson = z.infer<typeof classicC2wSchema>;
 export type ClassicChallengeJson = z.infer<typeof classicChallengeSchema>;
 export type ClassicUnlock = z.infer<typeof classicUnlockSchema>;
 export type ClassicRewards = z.infer<typeof classicRewardsSchema>;

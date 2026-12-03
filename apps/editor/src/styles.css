@@ -811,14 +811,13 @@ legend { padding: 0 4px; color: var(--muted); font-size: 0.68rem; font-weight: 7
 .classic-testcase-card-head { display: flex; align-items: center; gap: 7px; }
 .classic-testcase-card-head .field { flex: 1 1 auto; min-width: 0; }
 .classic-testcase-number { flex: 0 0 auto; color: var(--muted); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
-.classic-testcase-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.classic-testcase-fields label, .classic-testcase-mode { display: grid; gap: 4px; color: var(--muted); font-size: 0.66rem; }
-.classic-testcase-fields textarea { min-height: 52px; font-family: var(--font-mono); font-size: 0.7rem; }
+.classic-testcase-fields, .classic-goal-fields { display: grid; gap: 8px; }
+.classic-testcase-fields label:not(.classic-checkbox), .classic-goal-fields label:not(.classic-checkbox), .classic-testcase-mode { display: grid; gap: 4px; color: var(--muted); font-size: 0.66rem; }
+.classic-testcase-fields textarea, .classic-goal-fields textarea { min-height: 52px; font-family: var(--font-mono); font-size: 0.7rem; }
 .classic-testcase-mode select { width: 100%; }
 .classic-field .field { width: 100%; }
 .classic-field small { color: var(--muted); font-size: 0.65rem; }
-.classic-list-row { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.classic-list-row:last-child { border-bottom: 0; }
+.classic-list-row { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
 .classic-list-row > .classic-field { flex: 1 1 170px; margin: 0; }
 .classic-list-row code { padding: 7px 9px; border-radius: 6px; background: var(--surface-soft); color: var(--ink); font-size: 0.72rem; }
 .classic-lang-set, .classic-speakers { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; font-size: 0.72rem; }
@@ -849,7 +848,8 @@ legend { padding: 0 4px; color: var(--muted); font-size: 0.68rem; font-weight: 7
 .classic-issues-empty { display: flex; align-items: center; gap: 8px; padding: 16px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--surface-soft); color: var(--success); font-size: .75rem; }
 .classic-issues-empty p { margin: 0; }
 .classic-issue-list { max-width: 100%; }
-.classic-explorer-section { margin-bottom: 12px; }
+.classic-explorer-section { margin: 0; }
+.classic-explorer-section + .classic-explorer-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .classic-explorer-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
 .classic-explorer-row { display: flex; align-items: center; gap: 4px; border-radius: 8px; }
 .classic-drag-handle { width: 18px; height: 28px; flex: none; display: inline-grid; place-items: center; border-radius: 6px; color: var(--muted); cursor: grab; }
@@ -879,12 +879,10 @@ legend { padding: 0 4px; color: var(--muted); font-size: 0.68rem; font-weight: 7
 .classic-teacher-content-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .classic-teacher-content-head h4 { margin: 0; color: var(--ink); font-size: .82rem; }
 .classic-teacher-content-head > span { padding: 2px 7px; border-radius: 999px; color: var(--primary-dark); background: var(--primary-soft); font-size: .62rem; font-weight: 800; }
-.classic-teacher-content-grid { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.classic-teacher-content-input,
-.classic-teacher-content-preview {
+.classic-teacher-content-input {
   width: 100%;
   min-width: 0;
-  height: 280px;
+  height: 220px;
   margin: 0;
   padding: 12px;
   overflow: auto;
@@ -894,10 +892,12 @@ legend { padding: 0 4px; color: var(--muted); font-size: 0.68rem; font-weight: 7
   color: var(--ink);
   font-size: .76rem;
   line-height: 1.65;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  tab-size: 2;
+  white-space: pre;
 }
-.classic-teacher-content-input { resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; white-space: pre; }
 .classic-teacher-content-input:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
-.classic-teacher-content-preview[data-empty="true"]::before { content: attr(data-placeholder); color: var(--muted); }
 .classic-teacher-content-hint { margin: 0; color: var(--muted); font-size: .66rem; line-height: 1.5; }
 .markdown-body > :first-child { margin-top: 0; }
 .markdown-body > :last-child { margin-bottom: 0; }
@@ -915,27 +915,15 @@ legend { padding: 0 4px; color: var(--muted); font-size: 0.68rem; font-weight: 7
 .markdown-body table { width: 100%; border-collapse: collapse; }
 .markdown-body th, .markdown-body td { padding: 5px 7px; border: 1px solid var(--line); text-align: left; }
 .markdown-body .hljs { color: #e2e8f0; background: transparent; }
-html[data-theme="dark"] .classic-teacher-content-preview .hljs-keyword,
-html[data-theme="dark"] .classic-teacher-content-preview .hljs-selector-tag,
-html[data-theme="dark"] .classic-teacher-content-preview .hljs-literal,
-html[data-theme="dark"] .classic-teacher-content-preview .hljs-number { color: #f472b6; }
-html[data-theme="dark"] .classic-teacher-content-preview .hljs-string,
-html[data-theme="dark"] .classic-teacher-content-preview .hljs-attr { color: #86efac; }
-html[data-theme="dark"] .classic-teacher-content-preview .hljs-title,
-html[data-theme="dark"] .classic-teacher-content-preview .hljs-function .hljs-title { color: #93c5fd; }
-html[data-theme="dark"] .classic-teacher-content-preview .hljs-comment { color: #94a3b8; }
 .classic-preview-empty, .classic-empty { padding: 20px; color: var(--muted); font-size: 0.75rem; text-align: center; }
 
 /* Real learner player iframe: the editor only hosts it and posts the draft pack. */
-.classic-player-preview { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; }
+.classic-player-preview { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
 .classic-player-preview-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .classic-player-preview-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--primary-border); border-radius: 999px; color: var(--primary-dark); background: var(--primary-soft); font-size: 0.68rem; font-weight: 700; }
 .classic-player-preview-frame { position: relative; min-height: 300px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
 .classic-player-preview-iframe { display: block; width: 100%; height: 100%; min-height: 300px; border: 0; background: #fff; }
 .classic-player-preview-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 16px; color: var(--muted); background: var(--surface); font-size: 0.78rem; }
-.classic-player-preview-notes { border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
-.classic-player-preview-notes > summary { padding: 8px 10px; cursor: pointer; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
-.classic-player-preview-notes > .classic-teacher-content { padding: 0 10px 10px; }
 .classic-student-preview { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; container-type: inline-size; }.classic-student-preview.is-toc-open { grid-template-columns: clamp(9rem, 24%, 14rem) minmax(0, 1fr); }
 .classic-student-main { min-width: 0; display: grid; gap: 14px; }
 .classic-student-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
@@ -1013,8 +1001,7 @@ html[data-theme="dark"] .classic-teacher-content-preview .hljs-comment { color: 
 .classic-student-empty p { margin: 0; }
 
 @container (max-width: 650px) {
-  .classic-teacher-content-grid { grid-template-columns: minmax(0, 1fr); }
-  .classic-teacher-content-input, .classic-teacher-content-preview { height: 220px; }
+  .classic-teacher-content-input { height: 200px; }
   .classic-student-grid { grid-template-columns: minmax(0, 1fr); }
   .classic-student-cases { border-top: 1px solid var(--line); border-left: 0; }
   .classic-student-readonly { width: 100%; }
@@ -1107,3 +1094,15 @@ html[data-theme="dark"] .classic-teacher-content-preview .hljs-comment { color: 
   .header-more { width: 100%; }
   .block-options { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* RPGJS student-view iframe, matching the classic preview frame. */
+.rpgjs-player-preview { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.rpgjs-player-preview-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rpgjs-player-preview-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--primary-border); border-radius: 999px; color: var(--primary-dark); background: var(--primary-soft); font-size: 0.68rem; font-weight: 700; }
+.rpgjs-player-preview-frame { position: relative; min-height: 300px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
+.rpgjs-player-preview-iframe { display: block; width: 100%; height: 100%; min-height: 520px; border: 0; background: #fff; }
+.rpgjs-player-preview-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 16px; color: var(--muted); background: var(--surface); font-size: 0.78rem; }
+.rpgjs-preview-modal { width: min(1440px, 100%); height: calc(100vh - 32px); grid-template-rows: auto auto minmax(0, 1fr); }
+.rpgjs-preview-modal .rpgjs-player-preview { min-height: 0; }
+.rpgjs-preview-modal .rpgjs-player-preview-frame { min-height: 0; }
+.rpgjs-preview-modal .rpgjs-player-preview-iframe { min-height: 0; }

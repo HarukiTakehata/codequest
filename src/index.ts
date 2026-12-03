@@ -155,20 +155,20 @@ export function createApp(options: AppOptions = {}) {
     return new Response(html, { status: 200, headers });
   });
 
-  // 同源 /editor/ 嵌入 RPGJS 自建地图编辑器；深层路由只回退到编辑器 index。
+  // 同源 /editor/ 嵌入 CodeQuest 课程编辑器；深层路由只回退到编辑器 index。
   app.get("/editor", (c) => c.redirect("/editor/"));
   app.get("/editor/*", async (c) => {
-    if (!c.env.ASSETS) return c.text("地图编辑器未构建，请先运行 npm run build。", 404);
+    if (!c.env.ASSETS) return c.text("课程编辑器未构建，请先运行 npm run build。", 404);
     const path = c.req.path;
     const asset = path !== "/editor/index.html" && /^\/editor\/(?:assets(?:\/|$)|kenney(?:\/|$)|[^/]+\.[^/]+$)/.test(path);
     const target = asset ? path : "/editor/index.html";
     const response = await c.env.ASSETS.fetch(assetRequest(c, target));
     const contentType = response.headers.get("content-type") ?? "";
     if (!response.ok) {
-      return c.text(asset ? "地图编辑器资源不存在，请先运行 npm run build。" : "地图编辑器未构建，请先运行 npm run build。", 404);
+      return c.text(asset ? "课程编辑器资源不存在，请先运行 npm run build。" : "课程编辑器未构建，请先运行 npm run build。", 404);
     }
     if (asset && contentType.includes("text/html")) {
-      return c.text("地图编辑器资源不存在，请先运行 npm run build。", 404);
+      return c.text("课程编辑器资源不存在，请先运行 npm run build。", 404);
     }
     if (asset) {
       const headers = applySecurityHeaders(new Headers(response.headers), c.req.path);
@@ -176,7 +176,7 @@ export function createApp(options: AppOptions = {}) {
     }
     const html = await response.text();
     if (!html.includes('name="codequest-app" content="editor"')) {
-      return c.text("地图编辑器未构建，请先运行 npm run build。", 404);
+      return c.text("课程编辑器未构建，请先运行 npm run build。", 404);
     }
     const headers = applySecurityHeaders(new Headers(response.headers), c.req.path);
     headers.set("Cache-Control", "no-cache");
@@ -184,7 +184,7 @@ export function createApp(options: AppOptions = {}) {
   });
 
   // 学习端显式页面路由：深层导航统一返回学习端 index，课程内容仍只走鉴权 API。
-  for (const path of ["/setup", "/login", "/password", "/courses", "/courses/*", "/free", "/container", "/preview/classic"]) {
+  for (const path of ["/setup", "/login", "/password", "/courses", "/courses/*", "/free", "/container", "/preview/classic", "/preview/rpgjs"]) {
     app.get(path, learnerPage);
   }
 

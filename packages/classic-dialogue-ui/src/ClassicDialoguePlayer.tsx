@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Music2 } from "lucide-react";
 import { ClassicDialogueFrame } from "./ClassicDialogueFrame";
 import { useClassicDialoguePlayback } from "./useClassicDialoguePlayback";
-import type { DialoguePlaybackDialogue, DialoguePlaybackSpeaker, DialogueTraceEntry } from "./playback";
+import type {
+  DialoguePlaybackDialogue, DialoguePlaybackMode, DialoguePlaybackNode, DialoguePlaybackSpeaker, DialogueTraceEntry,
+} from "./playback";
 
 export interface ClassicDialoguePlayerLabels {
   dialogue: string;
@@ -13,6 +15,13 @@ export interface ClassicDialoguePlayerLabels {
   next: string;
   manualHint: string;
   choice: string;
+}
+
+export interface ClassicDialogueControls {
+  mode: DialoguePlaybackMode;
+  setMode: (mode: DialoguePlaybackMode) => void;
+  skip: () => void;
+  canSkip: boolean;
 }
 
 interface Props {
@@ -28,6 +37,14 @@ interface Props {
   keyboard?: boolean;
   fixed?: boolean;
   testId?: string;
+  placeholder?: ReactNode;
+  onControls?: (controls: ClassicDialogueControls | null) => void;
+  /** Fires before paint whenever the active playback node changes. */
+  onNodeChange?: (node: DialoguePlaybackNode | undefined) => void;
+  /** Hide the dialogue frame while an external guide replaces this step. */
+  hideFrame?: boolean;
+  /** Freeze auto-advance and keyboard shortcuts while the guide is shown. */
+  paused?: boolean;
 }
 
 export function ClassicDialoguePlayer({
@@ -42,8 +59,15 @@ export function ClassicDialoguePlayer({
   keyboard = true,
   fixed = true,
   testId = "classic-dialogue-frame",
+  placeholder,
+  onControls,
+  onNodeChange,
+  hideFrame = false,
+  paused = false,
 }: Props) {
-  const playback = useClassicDialoguePlayback({ dialogue, initialVariables: variables, isCompleted, onComplete, keyboard });
+  const playback = useClassicDialoguePlayback({
+    dialogue, initialVariables: variables, isCompleted, onComplete, keyboard, paused,
+  });
   const { node, shown, typing, phase, mode, setMode, done, options, transitioning, advance, choose, skip, completePhase } = playback;
   const speakerInfo = speakers.find((speaker) => speaker.id === node?.speakerId);
   const portraits = useMemo(
@@ -64,40 +88,40 @@ export function ClassicDialoguePlayer({
   useEffect(() => { setVoiceIdx(0); }, [node?.id, voiceKey]);
   useEffect(() => {
     const url = voices[voiceIdx];
-    if (!url) { voiceRef.current?.pause(); return; }
+    if (hideFrame || !url) { voiceRef.current?.pause(); return; }
     const audio = new Audio(url);
     voiceRef.current = audio;
     audio.onerror = () => setVoiceIdx((index) => index + 1);
     void audio.play().catch(() => setVoiceIdx((index) => index + 1));
     return () => { audio.pause(); audio.src = ""; audio.onerror = null; };
-  }, [voices, voiceIdx]);
+  }, [hideFrame, voices, voiceIdx]);
+
+  useLayoutEffect(() => { onNodeChange?.(node); }, [node, onNodeChange]);
 
   const text = node?.type === "line" ? node.text ?? "" : node?.type === "choice" ? node.prompt ?? "" : "";
   const ready = phase === "ready" && !typing && !transitioning && !done;
   const onPortraitError = useCallback(() => setPortraitIdx((index) => index + 1), []);
+
+  useEffect(() => {
+    if (!onControls) return;
+    if (node?.type === "end") {
+      onControls(null);
+      return () => onControls(null);
+    }
+    onControls({ mode, setMode, skip, canSkip: !done && !transitioning });
+    return () => onControls(null);
+  }, [done, mode, node?.type, onControls, setMode, skip, transitioning]);
+
+  // A guided line replaces the dialogue frame with the external guide. Keep the
+  // in-flow placeholder (judge workspace) so guide targets remain visible.
+  if (hideFrame) return <>{placeholder}</>;
 
   // END nodes are never shown: the hook finishes from the previous line's exit
   // animation, so no empty dialog box can flash before the player closes.
   if (node?.type === "end") return null;
 
   return (
-    <section className="classic-dialogue" aria-label={labels.dialogue}>
-      <div className="classic-dialogue-head">
-        <div>
-          <p className="eyebrow">{labels.dialogue}</p>
-          <h3>{dialogue.title}</h3>
-        </div>
-        <div className="classic-dialogue-actions">
-          <div className="classic-dialogue-mode" role="group" aria-label={labels.dialogueMode}>
-            <button type="button" className="button button-ghost button-small" aria-pressed={mode === "manual"}
-              onClick={() => setMode("manual")}>{labels.manual}</button>
-            <button type="button" className="button button-ghost button-small" aria-pressed={mode === "auto"}
-              onClick={() => setMode("auto")}>{labels.auto}</button>
-          </div>
-          <button type="button" className="button button-ghost" onClick={skip} disabled={done || transitioning}>{labels.skip}</button>
-        </div>
-      </div>
-
+    <section className="classic-dialogue" aria-label={labels.dialogue} data-tour="classic-dialogue">
       <ClassicDialogueFrame
         name={speakerInfo?.name}
         subtitle={speakerInfo?.subtitle}
@@ -110,6 +134,7 @@ export function ClassicDialoguePlayer({
         onAnimationEnd={completePhase}
         testId={testId}
         fixed={fixed}
+        placeholder={placeholder}
         footer={ready && node?.type === "line" ? (
           <button type="button" className="button button-primary" onClick={advance}>{labels.next}</button>
         ) : undefined}

@@ -4,9 +4,10 @@ import { PLACEHOLDER_TILESET_ID, type EditorBundle } from "../../apps/editor/src
 import { createStarterBundle } from "../../apps/editor/src/model/project";
 import { setTileCollision } from "../../apps/editor/src/model/map-ops";
 import {
-  actionTargets, canEnter, candidatesFor, insideZone, onceKey, resolveMapId, runPreviewEvent,
+  actionTargets, canEnter, candidatesFor, insideZone, onceKey, resolveMapId, runPlayerEvent,
   shouldRun, spawnFor, type TriggerContext,
-} from "../../apps/editor/src/preview/engine";
+} from "../../apps/web/src/rpgjs-player/engine";
+import { fromEditorBundle } from "../../apps/web/src/rpgjs-player/editor-bundle";
 
 function event(id: string, on: EventJson["trigger"]["on"] = "action", once?: boolean): EventJson {
   return {
@@ -23,19 +24,20 @@ function context(kind: TriggerContext["kind"], x: number, y: number): TriggerCon
 
 describe("editor run preview engine", () => {
   const bundle: EditorBundle = createStarterBundle();
-  const map = bundle.maps[bundle.project.start.mapId];
+  const course = fromEditorBundle(bundle);
+  const map = course.maps[course.project.start.mapId]!;
 
   it("blocks bounds, collision cells and per-tile collision, but never zones", () => {
-    expect(canEnter(bundle, map, 3, 4)).toBe(true);
-    expect(canEnter(bundle, map, -1, 4)).toBe(false);
-    expect(canEnter(bundle, map, 0, 0)).toBe(false);
-    expect(canEnter(bundle, map, 20, 4)).toBe(false);
-    const withTileCollision = setTileCollision(bundle, { tilesetId: PLACEHOLDER_TILESET_ID, tileKey: "1" }, true);
+    expect(canEnter(course, map, 3, 4)).toBe(true);
+    expect(canEnter(course, map, -1, 4)).toBe(false);
+    expect(canEnter(course, map, 0, 0)).toBe(false);
+    expect(canEnter(course, map, 20, 4)).toBe(false);
+    const withTileCollision = fromEditorBundle(setTileCollision(bundle, { tilesetId: PLACEHOLDER_TILESET_ID, tileKey: "1" }, true));
     expect(canEnter(withTileCollision, map, 3, 4)).toBe(false);
     const zone = { id: "z", eventId: "e", kind: "zone" as const, x: 2, y: 2, width: 2, height: 2 };
     expect(insideZone(zone, { x: 3, y: 3 })).toBe(true);
     expect(insideZone(zone, { x: 4, y: 3 })).toBe(false);
-    expect(canEnter(bundle, map, 2, 2)).toBe(true);
+    expect(canEnter(course, map, 2, 2)).toBe(true);
   });
 
   it("selects action targets by facing, then current tile", () => {
@@ -61,16 +63,16 @@ describe("editor run preview engine", () => {
   });
 
   it("resolves map changes and named entrances with clamped spawns", () => {
-    expect(resolveMapId(bundle, "missing")).toBe(bundle.project.start.mapId);
-    expect(spawnFor(bundle, map.id, { x: 5, y: 6 })).toEqual({ x: 5, y: 6 });
-    expect(spawnFor(bundle, map.id, { x: 99, y: -4 })).toEqual({ x: map.width - 1, y: 0 });
-    const withEntrance: EditorBundle = {
+    expect(resolveMapId(course, "missing")).toBe(course.project.start.mapId);
+    expect(spawnFor(course, map.id, { x: 5, y: 6 })).toEqual({ x: 5, y: 6 });
+    expect(spawnFor(course, map.id, { x: 99, y: -4 })).toEqual({ x: map.width - 1, y: 0 });
+    const withEntrance = fromEditorBundle({
       ...bundle,
       project: { ...bundle.project, maps: bundle.project.maps.map((meta) => meta.id === map.id
         ? { ...meta, entrances: [{ name: "back", x: 7, y: 8 }] } : meta) },
-    };
+    });
     expect(spawnFor(withEntrance, map.id, { entrance: "back" })).toEqual({ x: 7, y: 8 });
-    expect(spawnFor(withEntrance, map.id, { entrance: "unknown" })).toEqual(bundle.project.start.spawn);
+    expect(spawnFor(withEntrance, map.id, { entrance: "unknown" })).toEqual(course.project.start.spawn);
   });
 
   it("emits no effects after abort", async () => {
@@ -81,7 +83,7 @@ describe("editor run preview engine", () => {
     const host = {
       showText: () => new Promise((resolve) => { release = () => resolve("late"); }),
     } as unknown as EventHost;
-    const pending = runPreviewEvent(event("dialog"), host, ctx, (effects) => { emitted.push(effects); });
+    const pending = runPlayerEvent(event("dialog"), host, ctx, (effects) => { emitted.push(effects); });
     controller.abort();
     release();
     const result = await pending;
@@ -94,7 +96,7 @@ describe("editor run preview engine", () => {
     const emitted: string[] = [];
     const host = { showText: async () => true } as unknown as EventHost;
     const ctx: RunContext = { signal: new AbortController().signal, clock: { sleep: () => Promise.resolve() } };
-    const result = await runPreviewEvent(event("ok"), host, ctx, (effects) => {
+    const result = await runPlayerEvent(event("ok"), host, ctx, (effects) => {
       emitted.push(...effects.map((entry) => `${entry.blockId}:${entry.op}`));
     });
     expect(result.status).toBe("completed");

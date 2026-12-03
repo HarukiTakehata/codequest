@@ -1,9 +1,9 @@
 {
-  "label": "Editor tasks",
+  "label": "Course editor",
   "position": 2,
   "link": {
     "type": "generated-index",
-    "title": "Map editor tasks",
-    "description": "Nine common RPGJS map editor topics."
+    "title": "Course editor tasks",
+    "description": "Nine common course editor topics across RPGJS maps and classic levels."
   }
 }

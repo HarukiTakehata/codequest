@@ -13,7 +13,7 @@ M2.5 Java（teavm-javac）、M3 C/C++ 浏览器内真编译、M4 Shell 真实容
 **自由模式**（用户要求的优先功能）已实现：任选五语言、自定义测试点判题、草稿云端保存（见 [自由模式](docs/自由模式.md)）。
 **管理面板第一版（M6.1）**已落地：教师/管理员可进行 CSV 预览与原子批量发号、24 小时一次性领取、学生账号管理、临时密码重置、课程上传/上下架、审计与概览；管理员额外管理教师账号和审计。学习端头部向教师/管理员显示“管理工作台”入口，默认 `/admin/`，可用 `ADMIN_URL` 指向独立子域（见 [管理面板说明](docs/管理面板.md)）。
 **Container Shell** 已重新启用：课程列表独立入口运行 c2w 真实 Linux 容器，默认禁网；顶栏可选择 Shell / C/C++ / Java / Python / JavaScript 的 Alpine 开发环境，五种 wasm 工件均已生成并完成浏览器冒烟。Shell 启动实测约 2 秒；Java 环境内 `javac/java` 冒烟耗时更长。
-**当前版本课程接口**已抽象为通用 `CourseProvider`，不绑定 WebGAL、剧本格式或课程包布局；默认实现固定无课——`GET /api/v1/courses` 返回空数组，课程详情/整包/单文件接口返回 404。课程包存储保留为后续实现，WebGAL 兼容引擎代码已随 P4 清理删除；学习端与管理端 UI 暂不开放课程入口。
+**课程接口**已抽象为通用 `CourseProvider`，并接入 D1/R2 课程包存储：管理面板可上传、上架/下架并按班级控制可见范围；学习端按权限下发课程目录、详情、整包与单文件。课程包支持 RPGJS（`project.json`）与 classic（`classic/course.json`）两种格式；WebGAL 兼容引擎代码已随 P4 清理删除。
 **数据库层**已抽象为 `Database` / `DbStatement` 契约，D1 只是适配器；业务路由不直接依赖 D1 类型。当前版本未发布，数据库结构以 `migrations/0001_init.sql` 为唯一基线，可直接用 `npm run db:reset` 删库重建。
 
 现有剧情栈中的 WebGAL 兼容子集已随 P4 清理删除；当前有效目标是 RPGJS Worker 房间 + 浏览器客户端。RPGJS 场景脚本的课程 API、无头判题、Worker 兼容包与 ScriptWorkbench 已落地，RPGJS v5 运行时依赖已固定安装；Cloudflare Durable Object、TMX/TSX 加载、编辑器 JSON 适配和真实世界 effect 提交尚未接通。内容类型见 [运行时基线](docs/RPGJS运行时与内容类型.md)，架构见 [RPGJS + Cloudflare 设计](docs/RPGJS-Cloudflare架构设计.md)，实现状态见 [实现说明](docs/实现说明.md)。
@@ -46,7 +46,7 @@ npm run validate:course -- courses/demo
 | 路径 | 内容 |
 | --- | --- |
 | `docs/` | 设计书（v0.9）、RPGJS/Cloudflare 架构、运行时内容类型、课程包格式、实现说明 |
-| `src/` / `migrations/` | Workers 后端（Hono + D1 适配层）：登录、发号、进度；课程接口当前固定无课 |
+| `src/` / `migrations/` | Workers 后端（Hono + D1 适配层）：登录、发号、进度、课程上传与按班级可见性 |
 | `apps/web` | 学习端 SPA（React + Monaco 工作台 + Container Shell 终端） |
 | `apps/admin` | 管理面板 SPA（批量发号、账号、课程、审计）；生产构建输出到 `apps/web/dist/admin/` |
 | `packages/judge` | 判题器（纯 TS，前后端共用同一实现） |

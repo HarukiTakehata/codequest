@@ -48,7 +48,7 @@ export async function seedUser(
   const username = `learner_${id.slice(-8).toLowerCase()}`;
   const now = new Date().toISOString();
   const user: UserRow = {
-    id, username, email, display_name: null, role: "student", status,
+    id, username, email, display_name: null, class_name: null, role: "student", status,
     password_hash: await hashPassword(OLD_PASSWORD), password_updated_at: now,
     must_change_password: 1, auth_version: 1, last_seen_at: null, created_at: now,
   };

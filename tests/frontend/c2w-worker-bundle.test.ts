@@ -83,7 +83,7 @@ describe("c2w worker 裸模块改写", () => {
         expect(source).toContain("DecompressionStream");
         expect(source).toMatch(new RegExp(`requestedTotal\\s*\\|\\|\\s*${runtimeBytes}\\b`));
         expect(source).not.toContain("__C2W_TOTAL_BYTES__");
-        expect(source).not.toContain("--net");
+        expect(source).toContain("__CQ_NETWORK__");
       }
     }
   });

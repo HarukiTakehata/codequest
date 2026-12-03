@@ -143,6 +143,7 @@ export function parseClassicPreviewPack(files: Record<string, string>): ClassicP
     difficulty: course.difficulty,
     version: 0,
     kind: "classic",
+    c2wMode: course.c2wMode,
   };
   const outline: ClassicOutline = {
     course: courseInfo,
@@ -171,6 +172,7 @@ export function parseClassicPreviewPack(files: Record<string, string>): ClassicP
       level: {
         ...summary,
         chapterId: level.chapterId,
+        teacherContent: level.teacherContent,
       },
       challenge: challenge ? {
         id: challenge.id,
@@ -178,12 +180,13 @@ export function parseClassicPreviewPack(files: Record<string, string>): ClassicP
         description: challenge.description,
         lang: challenge.lang,
         mode: challenge.mode,
+        termMode: challenge.termMode,
         template: challenge.template,
         templates: challenge.templates,
         goals: challenge.goals ?? [],
         requireAllGoals: challenge.requireAllGoals ?? false,
         presetFiles: challenge.presetFiles ?? {},
-        termMode: challenge.termMode,
+        c2w: challenge.c2w,
         hint: challenge.hint,
       } : null,
       testCases: challenge?.testCases ?? [],

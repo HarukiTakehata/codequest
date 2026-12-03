@@ -36,3 +36,6 @@ packs_work/
 # Runtime WASM artifacts (distributed via R2)
 /runtime/*.wasm
 /runtime/*.wasm.gz
+
+# Locally built static inspector daemon (web asset is published from public/)
+/scripts/containers/inspector/cq-inspector-linux-amd64

@@ -43,10 +43,13 @@ export function validateClassicLevels(
       issues.push(classicIssue("CHALLENGE_INVALID", path, `挑战语言不在课程 langs 中: ${challenge.lang}`, "$.challenge.challengeId"));
     }
     if (challenge.mode === "term" && challenge.termMode !== "script") {
-      issues.push(classicIssue("CHALLENGE_INVALID", path, "classic 只接受 code 或 term/script 挑战", "$.challenge.challengeId"));
+      issues.push(classicIssue("CHALLENGE_INVALID", path, "classic 只接受 term/script 终端挑战", "$.challenge.challengeId"));
     }
     if (challenge.termMode === "explore") {
       issues.push(classicIssue("CHALLENGE_INVALID", path, "classic 不接受 explore 挑战", "$.challenge.challengeId"));
+    }
+    if (course.c2wMode && !challenge.c2w) {
+      issues.push(classicIssue("CHALLENGE_INVALID", path, "c2w 模式下的挑战必须配置 c2w.command", "$.challenge.challengeId"));
     }
   }
 }

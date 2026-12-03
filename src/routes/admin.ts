@@ -18,7 +18,8 @@ import { adminSettingsRoutes } from "./admin-settings";
 import { newId } from "../lib/ids";
 import { hashPassword, temporaryPassword, validatePassword } from "../lib/password";
 import { nowIso } from "../lib/time";
-import { normalizeDisplayName } from "../lib/user";
+import { normalizeDisplayName, classNameError, CLASS_NAME_MAX_LENGTH, normalizeClassList, normalizeClassName } from "../lib/user";
+import { parseVisibleClasses, serializeVisibleClasses } from "../lib/course-access";
 import { requireAdmin, requireStaff, requireUser } from "../middleware/identity";
 import type { CourseRow, UserRole, UserRow } from "../types";
 
@@ -27,7 +28,7 @@ const DOWNLOAD_LINK = /^\/api\/v1\/admin\/accounts\/download\/[^/]+$/;
 const DEFAULT_FILENAME = "codequest-accounts.csv";
 // D1 单查询最多 100 个绑定参数；批量 INSERT 按真实列数切块。
 const D1_BINDING_LIMIT = 100;
-const USER_INSERT_BATCH = Math.floor(D1_BINDING_LIMIT / 8);
+const USER_INSERT_BATCH = Math.floor(D1_BINDING_LIMIT / 9);
 const ISSUANCE_INSERT_BATCH = Math.floor(D1_BINDING_LIMIT / 3);
 const CONFLICT_QUERY_BATCH = D1_BINDING_LIMIT - 10;
 
@@ -146,6 +147,7 @@ function adminAccount(row: AdminAccountRow) {
     username: row.username,
     email: row.email,
     display_name: normalizeDisplayName(row.display_name),
+    class_name: row.class_name ?? null,
     role: row.role,
     status: row.status,
     must_change_password: row.must_change_password === 1,
@@ -161,6 +163,7 @@ function adminCourse(row: CourseRow) {
   return {
     ...publicCourse(row),
     enabled: row.enabled === 1,
+    visible_classes: parseVisibleClasses(row.visible_classes),
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -222,6 +225,10 @@ function validateRoster(roster: RosterRow[]): void {
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(row.display_name)) {
       throw new HttpError(400, "INVALID_CSV", `CSV 第 ${row.line} 行: 显示名称包含非法控制字符`);
     }
+    if (row.class_name !== null) {
+      const classError = classNameError(row.class_name);
+      if (classError) throw new HttpError(400, "INVALID_CSV", `CSV 第 ${row.line} 行: ${classError}`);
+    }
     if (row.password) {
       if (/[\u0000-\u001f\u007f]/.test(row.password)) throw new HttpError(400, "INVALID_CSV", `CSV 第 ${row.line} 行: 初始密码不能包含控制字符`);
       const error = validatePassword(row.password);
@@ -276,14 +283,32 @@ const batchSchema = z.object({
   ).optional(),
 });
 const packSchema = z.object({ pack: z.record(z.string(), z.string()) });
+const classNameSchema = z.string().trim().max(CLASS_NAME_MAX_LENGTH).refine(
+  (value) => !/[\u0000-\u001f\u007f]/.test(value), "班级包含非法控制字符",
+);
+const accountCreateSchema = z.object({
+  username: usernameSchema,
+  email: emailSchema.optional(),
+  display_name: z.string().trim().min(1).max(120),
+  class_name: classNameSchema.nullable().optional(),
+  role: z.enum(["student", "teacher", "admin"]).optional(),
+}).strict();
+
 const accountPatchSchema = z.object({
   username: usernameSchema.optional(),
   email: emailSchema.optional(),
   display_name: z.string().trim().max(120).optional(),
+  class_name: classNameSchema.nullable().optional(),
   role: z.enum(["student", "teacher", "admin"]).optional(),
   status: z.enum(["active", "disabled"]).optional(),
 }).refine((body) => body.username !== undefined || body.email !== undefined ||
-  body.display_name !== undefined || body.role !== undefined || body.status !== undefined,
+  body.display_name !== undefined || body.class_name !== undefined ||
+  body.role !== undefined || body.status !== undefined,
+"至少提供一个要修改的字段");
+const coursePatchSchema = z.object({
+  enabled: z.boolean().optional(),
+  visible_classes: z.array(classNameSchema).max(500).nullable().optional(),
+}).refine((body) => body.enabled !== undefined || body.visible_classes !== undefined,
 "至少提供一个要修改的字段");
 
 /** 管理员权限检查：管理员 204，未登录 401 / 非管理员 403。 */
@@ -389,6 +414,7 @@ adminRoutes.post("/accounts/batch/preview", async (c) => {
       username: row.username,
       email: row.email,
       display_name: row.display_name,
+      class_name: row.class_name,
       password_mode: row.password === undefined ? "generated" : "specified",
     })),
     conflicts,
@@ -411,12 +437,12 @@ adminRoutes.post("/accounts/batch", async (c) => {
   const batchId = newId("bat");
   const token = randomSecret(32);
   const tokenHash = await sha256Hex(`${token}${c.env.TOKEN_PEPPER}`);
-  const accounts: { id: string; username: string; email: string | null; display_name: string; password: string; passwordHash: string }[] = [];
+  const accounts: { id: string; username: string; email: string | null; display_name: string; class_name: string | null; password: string; passwordHash: string }[] = [];
   for (const row of roster) {
     const password = row.password ?? temporaryPassword();
     accounts.push({
       id: newId("usr"), username: row.username, email: row.email, display_name: row.display_name,
-      password, passwordHash: await hashPassword(password),
+      class_name: row.class_name, password, passwordHash: await hashPassword(password),
     });
   }
   const csvText = rosterToCsv(accounts);
@@ -437,12 +463,12 @@ adminRoutes.post("/accounts/batch", async (c) => {
   for (const chunk of chunks(accounts, USER_INSERT_BATCH)) {
     const values: (string | number | null)[] = [];
     const rows = chunk.map((account, index) => {
-      const base = index * 8;
-      values.push(account.id, account.username, account.email, account.display_name, role, account.passwordHash, now, now);
-      return `(?${base + 1}, ?${base + 2}, ?${base + 3}, ?${base + 4}, ?${base + 5}, 'active', ?${base + 6}, ?${base + 7}, 1, 1, NULL, ?${base + 8})`;
+      const base = index * 9;
+      values.push(account.id, account.username, account.email, account.display_name, account.class_name, role, account.passwordHash, now, now);
+      return `(?${base + 1}, ?${base + 2}, ?${base + 3}, ?${base + 4}, ?${base + 5}, ?${base + 6}, 'active', ?${base + 7}, ?${base + 8}, 1, 1, NULL, ?${base + 9})`;
     }).join(",");
     statements.push(c.get("db").prepare(`INSERT INTO users
-      (id, username, email, display_name, role, status, password_hash, password_updated_at, must_change_password, auth_version, last_seen_at, created_at)
+      (id, username, email, display_name, class_name, role, status, password_hash, password_updated_at, must_change_password, auth_version, last_seen_at, created_at)
       VALUES ${rows}`).bind(...values));
   }
   statements.push(c.get("db").prepare(`INSERT INTO issued_batches
@@ -472,6 +498,51 @@ adminRoutes.post("/accounts/batch", async (c) => {
   }
   c.header("Cache-Control", "no-store");
   return c.json({ batch: publicBatch(batch, Date.parse(now)), download_url: `/api/v1/admin/accounts/download/${token}` }, 201);
+});
+
+/** Creates one account outside the batch-issuance flow. The temporary password is returned once. */
+adminRoutes.post("/accounts", async (c) => {
+  const user = c.get("user");
+  const body = await parseBody(c, accountCreateSchema);
+  const role = body.role ?? "student";
+  if (user.role === "teacher" && role !== "student") {
+    throw new HttpError(403, "FORBIDDEN", "教师只能创建学生账号");
+  }
+  const displayName = normalizeDisplayName(body.display_name);
+  const className = role === "student" ? normalizeClassName(body.class_name ?? null) : null;
+  const password = temporaryPassword();
+  const passwordHash = await hashPassword(password);
+  const id = newId("usr");
+  const now = nowIso();
+  try {
+    await c.get("db").batch([
+      c.get("db").prepare(`INSERT INTO users
+        (id, username, email, display_name, class_name, role, status, password_hash, password_updated_at,
+         must_change_password, auth_version, last_seen_at, created_at)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'active', ?7, ?8, 1, 1, NULL, ?9)`)
+        .bind(id, body.username, body.email ?? null, displayName, className, role, passwordHash, now, now),
+      auditStatement(c.get("db"), user, "account_created", "user", id, {
+        username: body.username,
+        email: body.email ?? null,
+        display_name: displayName,
+        class_name: className,
+        role,
+        source: "manual",
+      }, now),
+    ]);
+  } catch (error) {
+    const conflict = identityConflict(error);
+    if (conflict) throw new HttpError(409, conflict.code, conflict.message);
+    throw error;
+  }
+  const row = await c.get("db").prepare(`
+    SELECT u.*, ui.batch_id, b.filename AS batch_filename
+    FROM users u LEFT JOIN user_issuance ui ON ui.user_id = u.id
+    LEFT JOIN issued_batches b ON b.id = ui.batch_id WHERE u.id = ?1
+  `).bind(id).first<AdminAccountRow>();
+  if (!row) throw new HttpError(500, "ACCOUNT_CREATE_FAILED", "账号创建失败");
+  c.header("Cache-Control", "no-store");
+  return c.json({ account: adminAccount(row), temporary_password: password }, 201);
 });
 
 adminRoutes.get("/accounts/download/:token", async (c) => {
@@ -555,7 +626,7 @@ adminRoutes.get("/accounts", async (c) => {
   const values: (string | number)[] = [];
   if (filters.query) {
     // instr 按字面子串搜索，避免 D1 对 LIKE pattern 的 50 字节上限。
-    where.push("(instr(lower(u.username), lower(?1)) > 0 OR instr(lower(COALESCE(u.email, '')), lower(?1)) > 0 OR instr(lower(COALESCE(u.display_name, '')), lower(?1)) > 0)");
+    where.push("(instr(lower(u.username), lower(?1)) > 0 OR instr(lower(COALESCE(u.email, '')), lower(?1)) > 0 OR instr(lower(COALESCE(u.display_name, '')), lower(?1)) > 0 OR instr(lower(COALESCE(u.class_name, '')), lower(?1)) > 0)");
     values.push(filters.query);
   }
   if (filters.role) {
@@ -601,6 +672,7 @@ adminRoutes.patch("/accounts/:id", async (c) => {
     (body.role !== undefined && body.role !== "admin") || body.status === "disabled"
   );
   const displayName = body.display_name === undefined ? undefined : normalizeDisplayName(body.display_name);
+  const className = body.class_name === undefined ? undefined : normalizeClassName(body.class_name);
   const assignments: string[] = [];
   const values: (string | number | null)[] = [];
   const metadata: Record<string, unknown> = {};
@@ -619,6 +691,7 @@ adminRoutes.patch("/accounts/:id", async (c) => {
   if (body.username !== undefined) assign("username", body.username, "username");
   if (body.email !== undefined) assign("email", body.email, "email", true);
   if (displayName !== undefined) assign("display_name", displayName, "display_name", true);
+  if (className !== undefined) assign("class_name", className, "class_name", true);
   if (body.role !== undefined) assign("role", body.role, "role");
   if (body.status !== undefined) assign("status", body.status, "status");
   if (body.role !== undefined || body.status !== undefined) {
@@ -717,6 +790,21 @@ adminRoutes.get("/courses", async (c) => {
   return c.json({ courses: rows.results.map(adminCourse) });
 });
 
+/** 管理面板可选班级：学生当前班级与课程已引用的班级取并集。 */
+adminRoutes.get("/classes", requireAdmin, async (c) => {
+  const students = await c.get("db").prepare(`
+    SELECT DISTINCT class_name FROM users
+    WHERE role = 'student' AND class_name IS NOT NULL AND trim(class_name) <> ''
+  `).all<{ class_name: string }>();
+  const courses = await c.get("db").prepare("SELECT visible_classes FROM courses WHERE visible_classes IS NOT NULL")
+    .all<{ visible_classes: string }>();
+  const classes = normalizeClassList([
+    ...students.results.map((row) => row.class_name),
+    ...courses.results.flatMap((row) => parseVisibleClasses(row.visible_classes) ?? []),
+  ]);
+  return c.json({ classes });
+});
+
 adminRoutes.post("/courses", async (c) => {
   const body = await parseBody(c, packSchema);
   if (Object.keys(body.pack).length > 500) throw new HttpError(400, "INVALID_PACK", "课程包文件过多");
@@ -732,16 +820,43 @@ adminRoutes.post("/courses", async (c) => {
 });
 
 adminRoutes.patch("/courses/:id", async (c) => {
-  const body = await parseBody(c, z.object({ enabled: z.boolean() }));
+  const body = await parseBody(c, coursePatchSchema);
+  const user = c.get("user");
+  if (body.visible_classes !== undefined && user.role !== "admin") {
+    throw new HttpError(403, "FORBIDDEN", "只有管理员可以修改课程班级可见性");
+  }
   const id = c.req.param("id");
-  const enabled = body.enabled ? 1 : 0;
   const now = nowIso();
+  const assignments: string[] = [];
+  const values: (string | number | null)[] = [];
+  const guards: { column: string; value: string | number | null; nullSafe?: boolean }[] = [];
+  const metadata: Record<string, unknown> = {};
+  let parameter = 1;
+  if (body.enabled !== undefined) {
+    const enabled = body.enabled ? 1 : 0;
+    assignments.push(`enabled = ?${parameter++}`);
+    values.push(enabled);
+    guards.push({ column: "enabled", value: enabled });
+    metadata.enabled = body.enabled;
+  }
+  if (body.visible_classes !== undefined) {
+    const serialized = serializeVisibleClasses(body.visible_classes);
+    assignments.push(`visible_classes = ?${parameter++}`);
+    values.push(serialized);
+    guards.push({ column: "visible_classes", value: serialized, nullSafe: true });
+    metadata.visible_classes = body.visible_classes === null ? null : parseVisibleClasses(serialized);
+  }
+  assignments.push(`updated_at = ?${parameter++}`);
+  values.push(now);
+  guards.push({ column: "updated_at", value: now });
+  const idParameter = parameter++;
+  values.push(id);
   const results = await c.get("db").batch([
-    c.get("db").prepare("UPDATE courses SET enabled = ?1, updated_at = ?2 WHERE id = ?3").bind(enabled, now, id),
-    auditStatement(c.get("db"), c.get("user"), "course_updated", "course", id, { enabled: body.enabled }, now, {
-      sql: (offset) => `EXISTS (SELECT 1 FROM courses WHERE id = ?${offset + 1}
-        AND enabled = ?${offset + 2} AND updated_at = ?${offset + 3})`,
-      values: [id, enabled, now],
+    c.get("db").prepare(`UPDATE courses SET ${assignments.join(", ")} WHERE id = ?${idParameter}`).bind(...values),
+    auditStatement(c.get("db"), user, "course_updated", "course", id, metadata, now, {
+      sql: (offset) => `EXISTS (SELECT 1 FROM courses WHERE id = ?${offset + 1} AND ${guards.map((guard, index) =>
+        `${guard.column} ${guard.nullSafe ? "IS" : "="} ?${offset + 2 + index}`).join(" AND ")})`,
+      values: [id, ...guards.map((guard) => guard.value)],
     }),
   ]);
   if (results[0]!.changes !== 1) throw new HttpError(404, "NOT_FOUND", "课程不存在");

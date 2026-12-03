@@ -15,6 +15,8 @@ interface Props {
   onAnimationEnd?: (event: AnimationEvent<HTMLDivElement>) => void;
   testId?: string;
   fixed?: boolean;
+  /** Replaces the default fixed-frame placeholder in document flow. */
+  placeholder?: ReactNode;
 }
 
 function DownArrow() {
@@ -27,7 +29,7 @@ function DownArrow() {
 
 export function ClassicDialogueFrame({
   name, subtitle, portraitUrl, phase, manual, manualHint = false, manualHintLabel,
-  children, footer, onPortraitError, onAnimationEnd, testId, fixed = false,
+  children, footer, onPortraitError, onAnimationEnd, testId, fixed = false, placeholder,
 }: Props) {
   const [failedPortrait, setFailedPortrait] = useState<string | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
@@ -52,7 +54,7 @@ export function ClassicDialogueFrame({
 
   return (
     <>
-      {fixed && (
+      {fixed && (placeholder !== undefined ? placeholder : (
         <div
           className="classic-dialogue-frame-placeholder"
           data-placement={fixedPlacement}
@@ -60,7 +62,7 @@ export function ClassicDialogueFrame({
           aria-hidden="true"
           style={{ width: placeholderSize.width, height: placeholderSize.height }}
         />
-      )}
+      ))}
       <div
         ref={frameRef}
         className="classic-dialogue-frame"

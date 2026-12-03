@@ -34,7 +34,7 @@ export async function recordClassicAttempt(
   if (current.status === "awaiting_outro") throw new HttpError(409, "COMPLETION_PENDING", "请先完成出场对话");
   const isCompleted = (levelId: string) => progress.levels[levelId]?.status === "completed";
   const introVariables = replayIntro(course, progress, level, request.introTrace, isCompleted);
-  const decision = await judgeClassicAttempt(course.pack, level, request.runs);
+  const decision = await judgeClassicAttempt(course.pack, level, request.runs, request.checks);
   const now = nowIso();
   const attemptCount = current.attemptCount + 1;
   const completionId = decision.passed && current.status !== "completed" ? crypto.randomUUID() : undefined;
@@ -65,7 +65,12 @@ export async function recordClassicAttempt(
     passed: decision.passed, score: decision.score,
     ...(completionId ? { completionId } : {}),
     ...(outroDialogueId ? { outroDialogueId } : {}),
-    createdAt: now, verdict: { passed: decision.passed, score: decision.score, results: minimalCaseResults(decision.results) },
+    createdAt: now,
+    verdict: {
+      passed: decision.passed, score: decision.score,
+      results: minimalCaseResults(decision.results),
+      checks: decision.checks,
+    },
   };
   next.revision = progress.revision + 1;
   next.updated_at = now;
@@ -77,7 +82,7 @@ export async function recordClassicAttempt(
     progress: written,
     verdict: {
       attemptId: request.attemptId, passed: decision.passed, score: decision.score,
-      results: decision.results, createdAt: now,
+      results: decision.results, checks: decision.checks, createdAt: now,
       ...(completionId ? { completionId } : {}),
       ...(outroDialogueId ? { outroDialogueId } : {}),
     },

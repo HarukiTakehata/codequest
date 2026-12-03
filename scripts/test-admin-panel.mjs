@@ -89,7 +89,7 @@ const state = {
   batches: [], audits: [], courses: [{
     id: "crs_demo", slug: "demo", title: "演示课程", summary: "管理面板验收", langs: ["javascript"],
     difficulty: "beginner", entry: "project.json", version: 1, bytes: 120, sha256: "a".repeat(64),
-    enabled: true, created_at: "2026-11-27T08:00:00.000Z", updated_at: "2026-11-27T08:00:00.000Z",
+    enabled: true, visible_classes: null, created_at: "2026-11-27T08:00:00.000Z", updated_at: "2026-11-27T08:00:00.000Z",
   }],
   previewRequests: [], createRequests: [], accountPatches: [], passwordChanges: [],
   settings: {
@@ -281,7 +281,7 @@ try {
       if (!batch) result = json({ error: { code: "LINK_EXPIRED", message: "发放链接无效或已被使用" } }, 404);
       else {
         batch.downloaded_at = new Date().toISOString();
-        result = { status: 200, contentType: "text/csv; charset=utf-8", body: "username,email,display_name,password\nalice,alice@example.test,Alice,Cq!generated-password-123\nbob,,Bob,Cq!generated-password-456\n", headers: { "Content-Disposition": `attachment; filename="${batch.filename}"`, "Cache-Control": "no-store" } };
+        result = { status: 200, contentType: "text/csv; charset=utf-8", body: "username,email,display_name,password,class_name\nalice,alice@example.test,Alice,Cq!generated-password-123,\nbob,,Bob,Cq!generated-password-456,\n", headers: { "Content-Disposition": `attachment; filename="${batch.filename}"`, "Cache-Control": "no-store" } };
       }
     } else if (path === "/api/v1/admin/accounts") {
       if (!authenticated) result = unauthorized();
@@ -342,15 +342,21 @@ try {
         audit("course_published", "course", course.id, { slug: course.slug });
         result = json({ course }, 201);
       }
-    } else if (path === "/api/v1/admin/courses") result = !authenticated ? unauthorized() : !isStaff() ? forbidden() : json({ courses: state.courses });
+    } else if (path === "/api/v1/admin/classes") result = !authenticated ? unauthorized() : !isAdmin() ? forbidden() : json({ classes: ["高一（1）班", "高一（2）班"] });
+    else if (path === "/api/v1/admin/courses") result = !authenticated ? unauthorized() : !isStaff() ? forbidden() : json({ courses: state.courses });
     else if (/^\/api\/v1\/admin\/courses\/[^/]+$/.test(path) && method === "PATCH") {
       if (!authenticated) result = unauthorized();
       else if (!isStaff()) result = forbidden();
       else {
         const course = state.courses.find((item) => item.id === path.split("/")[5]);
-        course.enabled = body().enabled;
-        audit("course_updated", "course", course.id, { enabled: course.enabled });
-        result = json({ course });
+        const patch = body();
+        if (patch.visible_classes !== undefined && !isAdmin()) result = forbidden();
+        else {
+          if (patch.enabled !== undefined) course.enabled = patch.enabled;
+          if (patch.visible_classes !== undefined) course.visible_classes = patch.visible_classes;
+          audit("course_updated", "course", course.id, patch);
+          result = json({ course });
+        }
       }
     } else if (path === "/api/v1/admin/audit") result = !authenticated ? unauthorized() : !isAdmin() ? forbidden() : json({ events: state.audits, total: state.audits.length, limit: 20, offset: 0 });
     else result = json({ error: { code: "NOT_FOUND", message: `unhandled ${method} ${path}` } }, 404);
@@ -644,7 +650,7 @@ try {
   const downloadPath = await download.path();
   assert.ok(downloadPath);
   const csv = await readFile(downloadPath, "utf8");
-  assert.match(csv, /^username,email,display_name,password/);
+  assert.match(csv, /^username,email,display_name,password,class_name/);
   assert.match(csv, /alice,alice@example\.test,Alice,/);
   assert.match(csv, /bob,,Bob,/);
   console.log("PASS CSV 预览、确认发号与一次性发放表下载");

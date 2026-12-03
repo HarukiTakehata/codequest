@@ -83,7 +83,7 @@ Cloudflare Worker 使用官方 `@rpgjs/server/cloudflare`：
 | schema、路径、尺寸、引用、许可校验 | Worker API | 上传和发布前强制校验 |
 | TMX/TSX 生成、artifact 构建、哈希计算 | Worker API 或浏览器 Worker | 不在服务端执行学生代码 |
 | 工程草稿 | 浏览器 localStorage/IndexedDB 或 D1/R2 | 第一版可先用浏览器本地草稿 |
-| 预览 | 浏览器 RPGJS client | 连接同一个 Worker 房间 |
+| 预览 | 浏览器共享本地播放器 | 当前 iframe 复用学习端学生视图，不接房间；权威房间接通后替换为浏览器 RPGJS client 连接同一个 Worker 房间 |
 
 编辑器输出改为 RPGJS artifact：
 
@@ -135,7 +135,9 @@ licenses/*
 1. **stdio 轨**：JavaScript、Python、C/C++、Java、Shell 统一返回 `stdout/stderr/exitCode`，由纯 TS OI 判题器处理。
 2. **世界状态轨**：RPGJS 学生脚本在浏览器 Worker 的 `SimWorld` 中断言 `state/effects/listeners/texts`。
 
-两轨共享挑战 UI、goals、成绩和进度，但互不替代。c2w 只有 Shell/终端接口，因此 Shell 不提供结构化世界状态判题；文件、进程、端口检查必须写成 shell 探针并判定其 stdio/退出码。探索令牌通过 RPGJS GUI 输入，不读取容器内部状态。
+两轨共享挑战 UI、goals、成绩和进度，但互不替代。**stdio 是 OI 与 Shell 判题的事实源，不可删除**；c2w 的 `container.net` / `cq-inspector` 只提供文件、端口、进程等附加结构化观测，不替代 stdout/stderr/exitCode，也不改变探索令牌的 RPGJS GUI 输入流程。
+
+**世界判题不以实时方式运行在服务端**：`judges/*.json` 提供公开用例，标题/隐藏用例与 `expect` 只存 `sealed/judges/*.json`（`CQ_SEALED`）。本地浏览器 Worker/c2w 容器执行学生脚本并产生事件流；宿主只做事件 schema、顺序、上限、case 覆盖校验和转发；服务端用 sealed judge 的隐藏 `expect` 重算 case 结果，校验通过后才写进度。可见性复用 classic 的 `public/title/hidden` 三级模型；stdio 与事件流分离，事件不得混入学生程序 stdout。服务端仍不执行学生源码，强防作弊 replay 需另行批准执行边界。详见 [世界判题服务端校验与事件流](补充设计-世界判题事件流与服务端校验.md)。
 
 ### 5.4 挑战工作台
 

@@ -428,6 +428,74 @@ label { color: hsl(var(--foreground) / 0.8); font-size: 0.82rem; font-weight: 60
 .loading-screen { min-height: calc(100vh - 150px); display: grid; place-content: center; justify-items: center; gap: 17px; color: hsl(var(--muted-foreground)); font-size: 0.9rem; }
 .loading-orbit { width: 34px; height: 34px; border: 3px solid hsl(var(--primary) / 0.15); border-top-color: hsl(var(--primary)); border-radius: 50%; animation: loading-spin 800ms linear infinite; }
 @keyframes loading-spin { to { transform: rotate(360deg); } }
+
+/* Entry transition: background veil, random tip, progress bar */
+.entry-content { min-width: 0; }
+.entry-content.is-revealing { animation: entry-content-in 440ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.entry-veil {
+  position: fixed;
+  inset: 0;
+  /* 高于 fixed 对话框(92)、目录遮罩(94)、容器进度(95)与页头(90)，低于真正的模态框(100+)。 */
+  z-index: 99;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  background: hsl(var(--background));
+  /* 首帧即不透明，避免路由切换后的目的页面在遮罩淡入前闪现。 */
+  opacity: 1;
+  overscroll-behavior: contain;
+}
+.entry-veil.is-revealing { animation: entry-veil-out 360ms ease-in both; pointer-events: none; }
+.entry-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(34rem, 100%);
+  text-align: center;
+}
+.entry-veil.is-entering .entry-card { animation: entry-card-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.entry-veil.is-leaving .entry-card { animation: entry-card-out 240ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+/* 退场后保持不可见：revealing 阶段会移除 is-leaving，不能让卡片回弹到 opacity: 1。 */
+.entry-veil.is-revealing .entry-card { opacity: 0; }
+.entry-tip-label {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.entry-tip {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.86);
+  font-size: clamp(0.88rem, 1.6vw, 0.98rem);
+  line-height: 1.75;
+  text-wrap: balance;
+}
+.entry-progress {
+  width: min(320px, 68vw);
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--border));
+}
+.entry-progress > span { display: block; height: 100%; border-radius: inherit; background: hsl(var(--primary)); }
+.entry-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+@keyframes entry-veil-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes entry-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes entry-card-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes entry-content-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
 .auth-screen {
   min-height: calc(100vh - 150px);
   padding: 42px 20px;
@@ -618,7 +686,9 @@ label { color: hsl(var(--foreground) / 0.8); font-size: 0.82rem; font-weight: 60
 .classic-lock-reason { align-items: center; }
 .classic-current { font-size: .72rem; font-weight: 700; color: hsl(var(--primary)); }
 .classic-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
-.classic-level-head,.classic-judge,.classic-complete { padding: 20px; border: 1px solid hsl(var(--border) / .7); border-radius: 18px; background: hsl(var(--card) / .78); box-shadow: var(--card-shadow); }
+.classic-level-head,.classic-document,.classic-judge,.classic-complete { padding: 20px; border: 1px solid hsl(var(--border) / .7); border-radius: 18px; background: hsl(var(--card) / .78); box-shadow: var(--card-shadow); }
+.classic-document h3 { margin: 0 0 10px; font-size: .95rem; }
+.classic-document-content { line-height: 1.7; }
 .classic-dialogue {
   --classic-dialogue-border: hsl(var(--foreground));
   --classic-dialogue-surface: hsl(var(--card));
@@ -631,6 +701,17 @@ label { color: hsl(var(--foreground) / 0.8); font-size: 0.82rem; font-weight: 60
 .classic-problem h4,.classic-public-cases h4 { margin: 0 0 8px; font-size: .92rem; }
 .classic-lang-switch { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
 .classic-editor-wrap { position: relative; height: clamp(280px, 40vh, 420px); min-height: 280px; border: 1px solid hsl(var(--border) / .7); border-radius: 14px; overflow: hidden; }
+.classic-terminal-wrap { height: clamp(340px, 52vh, 560px); }
+.classic-terminal { height: 100%; display: flex; flex-direction: column; background: hsl(var(--background)); }
+.classic-terminal-toolbar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid hsl(var(--border) / .7); }
+.classic-terminal .terminal-shell-window { flex: 1; height: auto; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+.classic-c2w-hint { margin: 10px 0 0; font-size: 0.78rem; }
+.classic-runtime-checks { margin-top: 14px; padding: 12px 14px; border: 1px solid hsl(var(--border) / .7); border-radius: 12px; background: hsl(var(--muted) / .28); }
+.classic-runtime-checks h4 { margin: 0 0 8px; font-size: 0.82rem; }
+.classic-runtime-checks ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.classic-runtime-checks li { display: flex; justify-content: space-between; gap: 12px; font-size: 0.76rem; color: hsl(var(--muted-foreground)); }
+.classic-runtime-checks li.is-passed strong { color: hsl(var(--success)); }
+.classic-runtime-checks li.is-failed strong { color: hsl(var(--danger)); }
 .classic-editor-overlay { position: absolute; inset: auto 12px 12px 12px; padding: 8px 10px; border-radius: 10px; background: hsl(var(--background) / .92); border: 1px solid hsl(var(--border)); font-size: .78rem; color: hsl(var(--muted-foreground)); }
 .classic-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
 .classic-public-cases ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
@@ -733,7 +814,7 @@ label { color: hsl(var(--foreground) / 0.8); font-size: 0.82rem; font-weight: 60
 @media (max-width: 600px) {
   .classic-head-actions { width: 100%; }
   .classic-head-actions .button { flex: 1; }
-  .classic-dialogue-head, .classic-judge-head { flex-direction: column; align-items: stretch; }
+  .classic-judge-head { flex-direction: column; align-items: stretch; }
 }
 
 /* Free mode workspace */
@@ -1077,3 +1158,42 @@ label { color: hsl(var(--foreground) / 0.8); font-size: 0.82rem; font-weight: 60
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   .container-startup-bar.is-indeterminate { width: 100%; animation: none; }
 }
+
+/* Shared RPGJS learner player (also used by the editor iframe preview). */
+.rpgjs-course-view .course-preview-panel { overflow: hidden; }
+.rpgjs-player { position: relative; display: block; }
+.rpgjs-player:focus { outline: none; }
+.rpgjs-player:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: -2px; }
+.rpgjs-player-stage { position: relative; }
+.rpgjs-player-canvas-scroll { max-width: 100%; padding: 20px; overflow: auto; background: hsl(var(--muted) / 0.45); }
+.rpgjs-player-canvas { display: block; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid hsl(var(--border)); border-radius: 8px; background: #dbeafe; image-rendering: pixelated; }
+.rpgjs-player-hint { margin: 0; padding: 8px 20px 12px; color: hsl(var(--muted-foreground)); font-size: 0.7rem; }
+.rpgjs-player-prompt { position: absolute; left: 20px; right: 20px; bottom: 44px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card) / 0.96); box-shadow: var(--card-shadow); }
+.rpgjs-player-prompt strong { flex-basis: 100%; color: hsl(var(--primary)); font-size: 0.78rem; }
+.rpgjs-player-prompt span { flex: 1 1 240px; }
+.rpgjs-player-prompt button { border: 1px solid hsl(var(--border)); border-radius: 8px; padding: 6px 10px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font: inherit; cursor: pointer; }
+.rpgjs-player-prompt input { min-width: 180px; margin-left: 8px; padding: 6px 8px; border: 1px solid hsl(var(--border)); border-radius: 8px; font: inherit; }
+.rpgjs-player-notices { position: absolute; top: 12px; right: 12px; z-index: 2; max-width: min(320px, 70%); margin: 0; padding: 8px 10px; list-style: none; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card) / 0.94); color: hsl(var(--muted-foreground)); font-size: 0.7rem; box-shadow: var(--card-shadow); }
+.rpgjs-player-notices li + li { margin-top: 4px; }
+@media (max-width: 640px) {
+  .rpgjs-player-canvas-scroll { padding: 10px; }
+  .rpgjs-player-prompt { left: 10px; right: 10px; bottom: 40px; }
+}
+
+.rpgjs-challenge-missing {
+  position: fixed;
+  inset: 84px 3vw 24px;
+  z-index: 60;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 18px;
+  background: hsl(var(--card));
+  box-shadow: var(--card-shadow);
+  text-align: center;
+}
+.rpgjs-challenge-missing h2 { margin: 0; font-size: 1.1rem; }
+.rpgjs-challenge-missing p { max-width: 520px; margin: 0; color: hsl(var(--muted-foreground)); }

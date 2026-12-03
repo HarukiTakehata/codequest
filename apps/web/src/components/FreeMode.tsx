@@ -25,13 +25,19 @@ const MODE_KEYS: Record<DiffMode, MessageKey> = {
   eol: "mode.eol", exact: "mode.exact", ws: "mode.ws", "regex-line": "mode.regex-line", "numeric-tol": "mode.numeric-tol",
 };
 
-interface Props { onBack: () => void }
+interface Props {
+  onBack: () => void;
+  /** 首次草稿加载 settle（成功或失败）后通知进入过渡层。 */
+  onContentReady?: () => void;
+}
 
 /** 自由模式：Shell 进入即启动常驻真实容器，运行/判题复用同一会话，退出销毁。 */
-export function FreeMode({ onBack }: Props) {
+export function FreeMode({ onBack, onContentReady }: Props) {
   const { t } = useI18n();
   const tRef = useRef(t);
   tRef.current = t;
+  const onContentReadyRef = useRef(onContentReady);
+  onContentReadyRef.current = onContentReady;
   const [lang, setLang] = useState<Lang>("javascript");
   const [code, setCode] = useState("");
   const [stdin, setStdin] = useState("");
@@ -121,7 +127,8 @@ export function FreeMode({ onBack }: Props) {
         isFactoryFreeSample(test) ? { ...test, name: tRef.current("free.sample") } : test
       )));
       setLoadedLang(lang);
-    }).catch(() => { if (alive) setMessage("errors.network"); });
+    }).catch(() => { if (alive) setMessage("errors.network"); })
+      .finally(() => { if (alive) onContentReadyRef.current?.(); });
     return () => { alive = false; };
   }, [lang]);
 

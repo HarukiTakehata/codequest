@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type CourseInfo, type User } from "./api";
 import { canOpenView } from "./features";
 import { FreeMode } from "./components/FreeMode";
@@ -8,6 +8,8 @@ import { AppShell } from "./components/AppShell";
 import { CoursePreview } from "./components/CoursePreview";
 import { ClassicCoursePage } from "./components/ClassicCoursePage";
 import { ClassicPreviewHost } from "./components/ClassicPreviewHost";
+import { RpgjsPreviewHost } from "./components/RpgjsPreviewHost";
+import { EntryTransition } from "./components/EntryTransition";
 import { ProfilePanel } from "./components/ProfilePanel";
 import type { MessageKey } from "./i18n";
 import { useI18n } from "./i18n/I18nProvider";
@@ -33,15 +35,39 @@ function CodeQuestApp() {
   const [course, setCourse] = useState<CourseInfo | null>(null);
   const [courseLoading, setCourseLoading] = useState(false);
   const [courseError, setCourseError] = useState(false);
+  const [readySurface, setReadySurface] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [authNotice, setAuthNotice] = useState<MessageKey | null>(null);
   const pendingRoute = useRef<NavigableLearnerRoute | null>(null);
   const knownCourse = useRef<CourseInfo | null>(null);
   const publicRoute = isPublicRoute(route);
-  const classicPreview = route.name === "classicPreview";
+  const previewOnly = route.name === "classicPreview" || route.name === "rpgjsPreview";
+
+  const entrySurface = view === "ready" && !publicRoute
+    ? route.name === "free"
+      ? "free"
+      : route.name === "course"
+        ? `course:${route.courseId}`
+        : route.name === "container" && canOpenView("container")
+          ? "container"
+          : route.name === "courses"
+            ? "courses"
+            : null
+    : null;
+  const surfaceRef = useRef<string | null>(entrySurface);
+  surfaceRef.current = entrySurface;
+  const previousSurface = useRef<string | null | undefined>(undefined);
+  if (previousSurface.current !== entrySurface) {
+    previousSurface.current = entrySurface;
+    if (readySurface !== null) setReadySurface(null);
+  }
+  const markContentReady = useCallback(() => {
+    const current = surfaceRef.current;
+    if (current) setReadySurface(current);
+  }, []);
 
   useEffect(() => {
-    if (classicPreview) return;
+    if (previewOnly) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -69,7 +95,7 @@ function CodeQuestApp() {
       }
     })();
     return () => { cancelled = true; };
-  }, [classicPreview]);
+  }, [previewOnly]);
 
   useEffect(() => {
     if (view === "loading") return;
@@ -141,17 +167,19 @@ function CodeQuestApp() {
         if (cancelled) return;
         setCourse(null);
         setCourseError(true);
+        markContentReady();
       })
       .finally(() => {
         if (!cancelled) setCourseLoading(false);
       });
 
     return () => { cancelled = true; };
-  }, [view, route, user?.id]);
+  }, [view, route, user?.id, markContentReady]);
 
   useEffect(() => {
     let title: string;
     if (route.name === "classicPreview") title = t("classic.loading");
+    else if (route.name === "rpgjsPreview") title = t("rpgjs.previewLoading");
     else if (publicRoute && route.name === "forgot") title = t("forgot.title");
     else if (publicRoute) title = t("reset.title");
     else if (view === "loading") title = t("app.connecting");
@@ -206,7 +234,19 @@ function CodeQuestApp() {
     navigate({ name: "course", courseId: info.id });
   };
 
+  const entryReady = entrySurface !== null && readySurface === entrySurface;
+  const entryLabel = entrySurface === null ? "" : t("transition.loading", {
+    name: entrySurface === "free"
+      ? t("free.title")
+      : entrySurface === "courses"
+        ? t("courses.heading")
+        : entrySurface === "container"
+          ? t("container.title")
+          : course?.title ?? t("transition.course"),
+  });
+
   if (route.name === "classicPreview") return <ClassicPreviewHost />;
+  if (route.name === "rpgjsPreview") return <RpgjsPreviewHost />;
 
   return (
     <AppShell
@@ -250,36 +290,40 @@ function CodeQuestApp() {
         />
       )}
       {!publicRoute && view === "ready" && user && (
-        <>
-          {route.name === "courses" && (
-            <CourseList
-              user={user}
-              onOpen={openCourse}
-              onFree={() => navigate({ name: "free" })}
-              onContainer={() => { if (canOpenView("container")) navigate({ name: "container" }); }}
-            />
-          )}
-          {route.name === "free" && <FreeMode onBack={() => navigate({ name: "courses" })} />}
-          {route.name === "container" && canOpenView("container") && <ContainerShell onBack={() => navigate({ name: "courses" })} />}
-          {route.name === "course" && courseLoading && (
-            <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("courses.loading")}</p></div>
-          )}
-          {route.name === "course" && courseError && (
-            <NotFoundPage title={t("courses.loadFailed")} description={t("routes.notFoundDescription")} onBack={() => navigate({ name: "courses" })} />
-          )}
-          {route.name === "course" && !courseLoading && !courseError && course?.id === route.courseId && course.kind === "classic" && (
-            <ClassicCoursePage
-              course={course}
-              levelId={route.level}
-              onBack={() => navigate({ name: "courses" })}
-              onLevelChange={(levelId) => navigate({ name: "course", courseId: course.id, ...(levelId ? { level: levelId } : {}) })}
-            />
-          )}
-          {route.name === "course" && !courseLoading && !courseError && course?.id === route.courseId && course.kind !== "classic" && (
-            <CoursePreview course={course} onBack={() => navigate({ name: "courses" })} />
-          )}
-          {route.name === "notfound" && <NotFoundPage title={t("routes.notFoundTitle")} description={t("routes.notFoundDescription")} onBack={() => navigate({ name: "courses" })} />}
-        </>
+        <EntryTransition surface={entrySurface} active={view === "ready"} ready={entryReady} label={entryLabel}>
+          <>
+            {route.name === "courses" && (
+              <CourseList
+                user={user}
+                onOpen={openCourse}
+                onFree={() => navigate({ name: "free" })}
+                onContainer={() => { if (canOpenView("container")) navigate({ name: "container" }); }}
+                onContentReady={markContentReady}
+              />
+            )}
+            {route.name === "free" && <FreeMode onBack={() => navigate({ name: "courses" })} onContentReady={markContentReady} />}
+            {route.name === "container" && canOpenView("container") && <ContainerShell onBack={() => navigate({ name: "courses" })} onContentReady={markContentReady} />}
+            {route.name === "course" && courseLoading && (
+              <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("courses.loading")}</p></div>
+            )}
+            {route.name === "course" && courseError && (
+              <NotFoundPage title={t("courses.loadFailed")} description={t("routes.notFoundDescription")} onBack={() => navigate({ name: "courses" })} />
+            )}
+            {route.name === "course" && !courseLoading && !courseError && course?.id === route.courseId && course.kind === "classic" && (
+              <ClassicCoursePage
+                course={course}
+                levelId={route.level}
+                onBack={() => navigate({ name: "courses" })}
+                onLevelChange={(levelId) => navigate({ name: "course", courseId: course.id, ...(levelId ? { level: levelId } : {}) })}
+                onContentReady={markContentReady}
+              />
+            )}
+            {route.name === "course" && !courseLoading && !courseError && course?.id === route.courseId && course.kind !== "classic" && (
+              <CoursePreview course={course} onBack={() => navigate({ name: "courses" })} onContentReady={markContentReady} />
+            )}
+            {route.name === "notfound" && <NotFoundPage title={t("routes.notFoundTitle")} description={t("routes.notFoundDescription")} onBack={() => navigate({ name: "courses" })} />}
+          </>
+        </EntryTransition>
       )}
     </AppShell>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight, ArrowUpRight, BookOpen, Braces, Check, Code2, Layers3, LockKeyhole,
   Terminal, Zap,
@@ -339,6 +339,8 @@ interface CourseProps {
   onOpen: (course: CourseInfo) => void;
   onFree: () => void;
   onContainer: () => void;
+  /** 课程目录加载 settle（成功或失败）后通知进入过渡层。 */
+  onContentReady?: () => void;
 }
 
 function followRoute(event: React.MouseEvent<HTMLAnchorElement>, follow: () => void) {
@@ -347,12 +349,19 @@ function followRoute(event: React.MouseEvent<HTMLAnchorElement>, follow: () => v
   follow();
 }
 
-export function CourseList({ user, onOpen, onFree, onContainer }: CourseProps) {
+export function CourseList({ user, onOpen, onFree, onContainer, onContentReady }: CourseProps) {
   const { t } = useI18n();
+  const onContentReadyRef = useRef(onContentReady);
+  onContentReadyRef.current = onContentReady;
   const [courses, setCourses] = useState<CourseInfo[]>([]);
   const [error, setError] = useState(false);
   useEffect(() => {
-    void api.courses().then((r) => setCourses(r.courses)).catch(() => setError(true));
+    let alive = true;
+    void api.courses()
+      .then((r) => { if (alive) setCourses(r.courses); })
+      .catch(() => { if (alive) setError(true); })
+      .finally(() => { if (alive) onContentReadyRef.current?.(); });
+    return () => { alive = false; };
   }, []);
   const name = displayNameOf(user);
 

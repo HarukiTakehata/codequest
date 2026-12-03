@@ -42,7 +42,7 @@ media/*、sounds/*
 
 - `classic/course.json` 的 `levelOrder` 是权威关卡顺序，必须与关卡文件集合完全一致。
 - 对话图必须无环、所有节点可达、所有路径最终到 `end`。
-- classic 首版只复用 `mode: "code"` 或 `mode: "term", termMode: "script"` 的 OI stdio 测试用例。
+- classic 复用 `mode: "code"` 的 OI stdio 测试用例和 shell 的 `mode: "term", termMode: "script"`；需要交互式真实终端时在 `classic/course.json` 开启课程级 `c2wMode`。
 - 测试用例的 `visibility` 支持 `public`、`title`、`hidden`：全公开显示输入/输出与通过结果，半公开只显示标题和通过情况，非公开只显示通过率。
 - classic 包不得混入 `maps/`、`tilesets/`、`events/`、`database/`、`judges/` 或 `sealed/judges/`。
 

@@ -22,6 +22,46 @@ describe("classic 课程格式校验", () => {
     expect(result.stats).toMatchObject({ levels: 4, dialogues: 3, challenges: 4, hiddenCases: 7 });
   });
 
+  it("接受关卡课程文档并限制长度", () => {
+    const valid = classicDemoPack();
+    editJson(valid, "classic/levels/l01_hello.json", (level) => {
+      level.teacherContent = "## 提示\n\n先输出 hello。";
+    });
+    expect(validateClassicPack(valid).ok).toBe(true);
+
+    const tooLong = classicDemoPack();
+    editJson(tooLong, "classic/levels/l01_hello.json", (level) => {
+      level.teacherContent = "x".repeat(20_001);
+    });
+    expect(codes(tooLong)).toContain("CLASSIC_SCHEMA_INVALID");
+  });
+
+  it("默认关闭课程级 c2w 模式并要求开启后配置运行命令", () => {
+    const defaults = classicDemoPack();
+    editJson(defaults, "classic/course.json", (course) => { delete course.c2wMode; });
+    expect(validateClassicPack(defaults).ok).toBe(true);
+
+    const missingCommand = classicDemoPack();
+    editJson(missingCommand, "classic/course.json", (course) => { course.c2wMode = true; });
+    expect(codes(missingCommand)).toContain("CHALLENGE_INVALID");
+
+    const c2w = classicDemoPack();
+    editJson(c2w, "classic/course.json", (course) => { course.c2wMode = true; });
+    for (const path of ["ch_cd_hello", "ch_cd_sum", "ch_cd_max", "ch_cd_fizzbuzz"]) {
+      editJson(c2w, `challenges/${path}.json`, (challenge) => {
+        challenge.c2w = {
+          command: ["sh", "-c", "sh /workspace/answer.sh"],
+          runtimeChecks: [{ id: "c_port", check: { kind: "port-listening", port: 8080, protocol: "tcp" } }],
+        };
+      });
+    }
+    expect(validateClassicPack(c2w).ok).toBe(true);
+
+    const invalid = classicDemoPack();
+    editJson(invalid, "classic/course.json", (course) => { course.c2wMode = "yes"; });
+    expect(codes(invalid)).toContain("CLASSIC_SCHEMA_INVALID");
+  });
+
   it("接受课程级说话人副标题并拒绝超长副标题", () => {
     const valid = classicDemoPack();
     editJson(valid, "classic/course.json", (course) => {
@@ -165,7 +205,7 @@ describe("classic 课程格式校验", () => {
     expect(codes(invalid)).toContain("CLASSIC_SCHEMA_INVALID");
   });
 
-  it("接受 term/script，拒绝 explore 与缺少测试用例", () => {
+  it("接受 shell term/script，拒绝 explore 并保留测试用例约束", () => {
     const script = classicDemoPack();
     editJson(script, "classic/course.json", (course) => { (course.langs as string[]).push("shell"); });
     editJson(script, "challenges/ch_cd_hello.json", (challenge) => {

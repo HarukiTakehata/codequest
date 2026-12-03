@@ -81,6 +81,8 @@ npx vitest run packages/runtime-clang/tests/template.test.ts tests/acceptance/cp
 
 ## 4. 镜像、c2w 与 R2 工件
 
+> 专用维护流程见新的 `container-image-maintenance` skill；本节保留架构速查。
+
 当前生产镜像是五个 Alpine 3.22 开发环境：
 
 - `cq-dev-shell:cn`、`cq-dev-cpp:cn`、`cq-dev-java:cn`、`cq-dev-python:cn`、`cq-dev-javascript:cn`。

@@ -3,7 +3,7 @@ import { HttpError } from "./http-error";
 
 /**
  * 通用课程契约：只描述课程目录、详情与内容包，不假设剧本格式、文件布局或引擎实现。
- * 当前版本没有接入任何课程实现，所有读取接口固定返回空目录 / 404。
+ * 默认 provider 不提供课程；D1/R2 存储中的已发布课程由路由层合并下发。
  * 后续接入其它课程系统时，实现这些接口并替换 provider 即可，路由层无需改动。
  */
 export interface CourseSummary {
@@ -41,7 +41,7 @@ export interface AdminCourseProvider {
   setEnabled(id: string, enabled: boolean): Promise<AdminCourseSummary | null>;
 }
 
-export const COURSE_DISABLED_MESSAGE = "当前版本暂不提供课程功能";
+export const COURSE_DISABLED_MESSAGE = "课程发布功能未启用";
 
 class DisabledCourseProvider implements CourseProvider, AdminCourseProvider {
   async list(): Promise<CourseSummary[]> {

@@ -104,6 +104,7 @@ const auditActionMessageKeys: Record<string, MessageKey> = {
   "batch_revoked": "admin.audit.action.batchRevoked",
   "batch_downloaded": "admin.audit.action.batchDownloaded",
   "account.created": "admin.audit.action.accountCreated",
+  "account_created": "admin.audit.action.accountCreatedSingle",
   "account.updated": "admin.audit.action.accountUpdated",
   "account.enabled": "admin.audit.action.accountEnabled",
   "account.disabled": "admin.audit.action.accountDisabled",
@@ -118,6 +119,7 @@ const auditActionMessageKeys: Record<string, MessageKey> = {
   "course_created": "admin.audit.action.courseCreated",
   "course_updated": "admin.audit.action.courseUpdated",
   "course_published": "admin.audit.action.coursePublished",
+  "course_deleted": "admin.audit.action.courseDeleted",
   "settings_updated": "admin.audit.action.settingsUpdated",
 };
 

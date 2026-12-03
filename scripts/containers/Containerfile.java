@@ -6,6 +6,9 @@ RUN sed -i 's|https://dl-cdn.alpinelinux.org/alpine|https://mirrors.tuna.tsinghu
     && mkdir -p /workspace \
     && chown student:student /workspace
 
+COPY inspector/cq-inspector-linux-amd64 /opt/cq-inspector/bin/cq-inspector
+RUN chmod 755 /opt/cq-inspector/bin/cq-inspector
+
 USER student
 WORKDIR /workspace
 ENV HOME=/home/student JAVA_HOME=/usr/lib/jvm/java-21-openjdk

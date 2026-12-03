@@ -68,7 +68,7 @@ describe("公共界面组件", () => {
     const courses = render("en", createElement(CourseList, { user, onOpen: () => undefined, onFree: () => undefined, onContainer: () => undefined }));
     expect(courses).toContain("Welcome back, Ada");
     expect(courses).toContain("Free mode");
-    expect(courses).toContain("Course content is not available in this version yet");
+    expect(courses).toContain("No courses are available yet");
     expect(courses).toContain('href="/free"');
     expect(courses).toContain('href="/container"');
   });

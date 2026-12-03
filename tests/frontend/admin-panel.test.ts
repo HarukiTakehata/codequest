@@ -287,7 +287,7 @@ describe("M6.1 管理面板前端", () => {
       data: settingsResponse, loading: false, error: null, reload: vi.fn(), updateData: vi.fn(),
     } as never);
     const html = renderWithI18n(createElement(SettingsPage, { adminEmail: adminUser.email, onUpdated: () => undefined }));
-    expect(html).toContain("维护环境");
+    expect(html).toContain("系统设置");
     expect(html).toContain("来自环境变量 SMTP_HOST · 已锁定");
     expect(html).toMatch(/<input[^>]*id="settings-smtp-host"[^>]*disabled=""/);
     expect(html).toMatch(/<input[^>]*id="settings-editor-url"[^>]*disabled=""/);
@@ -336,11 +336,11 @@ describe("M6.1 管理面板前端", () => {
       data: settingsResponse, loading: false, error: null, reload: vi.fn(), updateData: vi.fn(),
     } as never);
     const html = renderWithI18n(createElement(SettingsPage, { adminEmail: adminUser.email, onUpdated: () => undefined }), "en");
-    expect(html).toContain("Environment &amp; settings");
+    expect(html).toContain("System settings");
     expect(html).toContain("From environment variable SMTP_HOST · Locked");
     expect(html).toContain("We recommend using environment variable SMTP_PASS instead; panel saves are stored in plaintext in D1.");
     expect(html).toContain("Send test email");
-    expect(html).not.toContain("维护环境");
+    expect(html).not.toContain("系统设置");
     expect(html).not.toContain("面板保存会以明文存入 D1");
   });
 
@@ -361,14 +361,14 @@ describe("M6.1 管理面板前端", () => {
     expect(teacher).not.toContain('href="/audit"');
     expect(teacher).not.toContain("审计记录");
     expect(teacher).not.toContain('href="/settings"');
-    expect(teacher).not.toContain("维护环境");
+    expect(teacher).not.toContain("系统设置");
 
     const admin = renderWithI18n(createElement(AdminShell, { ...props, user: adminUser }));
     expect(admin).toContain("管理员");
     expect(admin).toContain('href="/audit"');
     expect(admin).toContain("审计记录");
     expect(admin).toContain('href="/settings"');
-    expect(admin).toContain("维护环境");
+    expect(admin).toContain("系统设置");
   });
 
   it("禁止页区分学生与教师权限说明", () => {
@@ -392,6 +392,7 @@ describe("M6.1 管理面板前端", () => {
     const roleFilter = teacher.match(/<select[^>]*id="account-role-filter"[^>]*>/)?.[0] ?? "";
     expect(roleFilter).toContain("disabled");
     expect(teacher).toContain("仅展示学生账号");
+    expect(teacher).toContain("创建账号");
     expect(teacher).not.toContain('value="teacher"');
     expect(teacher).not.toContain('id="account-role"');
 
@@ -404,6 +405,7 @@ describe("M6.1 管理面板前端", () => {
     expect(admin).toContain('value="admin"');
     expect(admin).toContain("搜索用户名、邮箱或显示名称");
     expect(admin).toContain("展示学生、教师与管理员账号");
+    expect(admin).toContain("创建账号");
   });
 
   it("账号管理文本接入共享 i18n，可按语言渲染", () => {
@@ -413,6 +415,7 @@ describe("M6.1 管理面板前端", () => {
     expect(html).toContain("Account management");
     expect(html).toContain("All roles");
     expect(html).toContain("Search username, email, or display name");
+    expect(html).toContain("Create account");
     expect(html).not.toContain("账号管理");
   });
 
@@ -493,6 +496,8 @@ describe("M6.1 管理面板前端", () => {
     expect(batchStatusLabel("pending", chinese)).toBe("待领取");
     expect(auditActionLabel("batch_created", english)).toBe("Create issuance batch");
     expect(auditActionLabel("batch_created", chinese)).toBe("创建发号批次");
+    expect(auditActionLabel("course_deleted", english)).toBe("Delete course");
+    expect(auditActionLabel("course_deleted", chinese)).toBe("删除课程");
     expect(auditTargetLabel("issued_batch", english)).toBe("Issuance batch");
     expect(errorMessage(new ApiError(409, "USERNAME_TAKEN", "用户名已被使用"), english)).toBe("The username is already in use.");
     expect(errorMessage(new ApiError(400, "CUSTOM_CODE", "服务端具体说明"), english)).toBe("服务端具体说明");
@@ -578,7 +583,7 @@ describe("M6.1 管理面板前端", () => {
     const adminRole = admin.match(/<select[^>]*id="batch-role"[^>]*>/)?.[0] ?? "";
     expect(adminRole).not.toContain("disabled");
     expect(admin).toContain('value="teacher"');
-    expect(admin).toContain("username,email,display_name,password");
+    expect(admin).toContain("username,email,display_name,password,class_name");
     expect(admin).toContain("username,email,display_name[,password]");
     expect(admin).toContain("用户名必填，邮箱可空");
   });

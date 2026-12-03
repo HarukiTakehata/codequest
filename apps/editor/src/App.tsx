@@ -838,7 +838,7 @@ export default function App() {
     setMode("classic");
     setClassicDraftId(classicDraftIdFor(id));
     updateClassic(next);
-    updateClassicUi({ tab: "course", levelId: next.course.levelOrder[0] ?? null, dialogueId: Object.keys(next.dialogues)[0] ?? null, nodeId: null, teacherContent: undefined });
+    updateClassicUi({ tab: "course", levelId: next.course.levelOrder[0] ?? null, dialogueId: Object.keys(next.dialogues)[0] ?? null, nodeId: null });
     setClassicSaveState(persist ? "unsaved" : "saved");
   }
 
@@ -934,7 +934,7 @@ export default function App() {
         setClassicDoc(document);
         setClassicUi({
           tab: "course", levelId: document.course.levelOrder[0] ?? null,
-          dialogueId: Object.keys(document.dialogues)[0] ?? null, nodeId: null, teacherContent: undefined,
+          dialogueId: Object.keys(document.dialogues)[0] ?? null, nodeId: null,
         });
         setClassicSaveState("unsaved");
         showNotice("success", "cx.notice.classicCourseLoaded", { title: document.course.title });
@@ -1089,7 +1089,7 @@ export default function App() {
               id: classicDoc.course.id, slug: classicDoc.course.slug, title: classicDoc.course.title,
             });
             updateClassic(reset);
-            updateClassicUi({ tab: "course", levelId: reset.course.levelOrder[0] ?? null, dialogueId: Object.keys(reset.dialogues)[0] ?? null, nodeId: null, teacherContent: undefined });
+            updateClassicUi({ tab: "course", levelId: reset.course.levelOrder[0] ?? null, dialogueId: Object.keys(reset.dialogues)[0] ?? null, nodeId: null });
           } else { dispatch({ type: "reset", document: createStarterBundle() }); log(tx("cx.top.reset")); }
         }}
         onRetrySave={() => {
@@ -1107,7 +1107,7 @@ export default function App() {
         <Wizard packs={mediaState.cache ? [...mediaState.cache.packs.values()] : []} onCreate={createCourse} onCancel={() => dispatch({ type: "ui", patch: { screen: "workspace" } })} />
       ) : mode === "classic" ? (
         <main id="editor-main" className="classic-main">
-          <ClassicEditor doc={classicDoc} ui={classicUi} issues={issues} onDoc={updateClassic} onUi={updateClassicUi} />
+          <ClassicEditor doc={classicDoc} ui={classicUi} onDoc={updateClassic} onUi={updateClassicUi} />
         </main>
       ) : (
         <div className={workspaceClass(ui.leftCollapsed, ui.rightCollapsed)}>

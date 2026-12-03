@@ -159,7 +159,7 @@ describe("admin/editor 嵌入产物上传前校验", () => {
     await writeAssets(missingMedia, "admin");
     await writeAssets(missingMedia, "editor");
     await rm(join(missingMedia, "editor/kenney/test/tile.png"));
-    await expect(verifyWebBuild(missingMedia)).rejects.toThrow("地图编辑器素材文件缺失");
+    await expect(verifyWebBuild(missingMedia)).rejects.toThrow("课程编辑器素材文件缺失");
   });
 
   it("缺少 editor 嵌入目录时失败，不允许只校验 admin", async () => {

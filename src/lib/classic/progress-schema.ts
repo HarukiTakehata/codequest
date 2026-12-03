@@ -43,6 +43,7 @@ export const classicAttemptReceiptSchema = z.object({
   verdict: z.object({
     passed: z.boolean(), score: z.number().int().min(0).max(100),
     results: z.array(classicCaseVerdictSchema).max(50),
+    checks: z.array(z.object({ checkId: classicIdSchema, passed: z.boolean() }).strict()).max(32).optional(),
   }).strict(),
 }).strict();
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDialogue, addLevel, createStarterClassic, setLevelChallenge, updateLevel } from "../../apps/editor/src/classic/model";
+import { addDialogue, addLevel, createStarterClassic, setLevelChallenge, updateCourse, updateLevel } from "../../apps/editor/src/classic/model";
 import { serializeClassic } from "../../apps/editor/src/classic/serialize";
 import { parseClassicPreviewPack } from "../../apps/web/src/classic-preview-data";
 import {
@@ -41,6 +41,29 @@ describe("classic editor preview handshake", () => {
     expect(detail.testCases[0]).toMatchObject({ id: "t1", expected: "hello\n", visibility: "public" });
     expect(detail.dialogues.intro?.id).toBe(dialogueId);
     expect(data.dialogues[dialogueId]?.id).toBe(dialogueId);
+  });
+
+  it("carries the per-level course document into preview detail", () => {
+    let doc = createStarterClassic();
+    doc = updateLevel(doc, "l_intro", { teacherContent: "## 文档\n\n先阅读再答题。" });
+    const data = parseClassicPreviewPack(serializeClassic(doc)).data!;
+    expect(data.levels.l_intro?.level.teacherContent).toBe("## 文档\n\n先阅读再答题。");
+  });
+
+  it("previews shell term/script challenges", () => {    const doc = createStarterClassic();
+    const challenge = JSON.parse(doc.files["challenges/ch_first.json"]!);
+    doc.files["challenges/ch_first.json"] = JSON.stringify({
+      ...challenge, lang: "shell", mode: "term", termMode: "script", template: "echo hello\n",
+    });
+    const data = parseClassicPreviewPack(serializeClassic(doc)).data!;
+    expect(data.levels.l_intro?.challenge).toMatchObject({ lang: "shell", mode: "term", termMode: "script" });
+  });
+
+  it("propagates the course-level c2w switch into the preview outline", () => {
+    const doc = updateCourse(createStarterClassic(), { c2wMode: true });
+    const data = parseClassicPreviewPack(serializeClassic(doc)).data!;
+    expect(data.outline.course.c2wMode).toBe(true);
+    expect(parseClassicPreviewPack(serializeClassic(createStarterClassic())).data!.outline.course.c2wMode).toBe(false);
   });
 
   it("previews a narrative-only level without a challenge or public judge", () => {

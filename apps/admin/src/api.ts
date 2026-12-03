@@ -122,6 +122,7 @@ export interface AdminUser {
   username: string;
   email: string | null;
   display_name: string | null;
+  class_name?: string | null;
   role: UserRole;
   status?: "active" | "disabled";
   must_change_password: boolean;
@@ -187,6 +188,7 @@ export interface AdminAccount {
   username: string;
   email: string | null;
   display_name: string | null;
+  class_name?: string | null;
   role: ManagedAccountRole;
   status: "active" | "disabled";
   must_change_password: boolean;
@@ -209,6 +211,7 @@ export interface AdminCourse {
   sha256?: string;
   entry?: string;
   enabled: boolean;
+  visible_classes?: string[] | null;
   created_at: string;
   updated_at: string;
 }
@@ -242,6 +245,7 @@ export interface BatchPreviewRow {
   username: string;
   email: string | null;
   display_name: string;
+  class_name: string | null;
   password_mode: "generated" | "specified";
 }
 
@@ -333,10 +337,21 @@ export const api = {
       offset: params.offset,
     })}`,
   ),
+  createAccount: (body: {
+    username: string;
+    email?: string | null;
+    display_name: string;
+    class_name?: string | null;
+    role?: ManagedAccountRole;
+  }) => request<{
+    account: AdminAccount;
+    temporary_password: string;
+  }>(`${admin}/accounts`, { method: "POST", body: JSON.stringify(body) }),
   updateAccount: (id: string, patch: {
     username?: string;
     email?: string | null;
     display_name?: string;
+    class_name?: string | null;
     role?: ManagedAccountRole;
     status?: "active" | "disabled";
   }) => request<{
@@ -351,6 +366,7 @@ export const api = {
   }>(`${admin}/accounts/${encodeURIComponent(id)}/password-reset`, { method: "POST" }),
 
   courses: () => request<{ courses: AdminCourse[] }>(`${admin}/courses`),
+  classes: () => request<{ classes: string[] }>(`${admin}/classes`),
   uploadCourse: (pack: CoursePack) => request<{ course: AdminCourse }>(`${admin}/courses`, {
     method: "POST",
     body: JSON.stringify({ pack }),
@@ -358,6 +374,10 @@ export const api = {
   setCourseEnabled: (id: string, enabled: boolean) => request<{ course: AdminCourse }>(
     `${admin}/courses/${encodeURIComponent(id)}`,
     { method: "PATCH", body: JSON.stringify({ enabled }) },
+  ),
+  setCourseVisibility: (id: string, visibleClasses: string[] | null) => request<{ course: AdminCourse }>(
+    `${admin}/courses/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify({ visible_classes: visibleClasses }) },
   ),
 
   audit: (limit: number, offset: number) => request<PageResult<AuditEvent> & { events: AuditEvent[] }>(

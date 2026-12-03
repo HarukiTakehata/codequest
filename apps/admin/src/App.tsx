@@ -204,7 +204,7 @@ export default function App() {
       {shellRoute === "overview" && <OverviewPage role={user.role} config={config.data} configLoading={config.loading} configError={config.error} onReloadConfig={config.reload} navigate={navigate} />}
       {shellRoute === "batches" && <BatchesPage role={user.role} ttlHours={config.data?.download_link_ttl_hours ?? 24} />}
       {shellRoute === "accounts" && <AccountsPage role={user.role} currentUserId={user.id} onChangeOwnPassword={() => openProfile(true)} />}
-      {shellRoute === "courses" && <CoursesPage />}
+      {shellRoute === "courses" && <CoursesPage role={user.role} />}
       {shellRoute === "audit" && <AuditPage />}
       {shellRoute === "settings" && user.role === "admin" && <SettingsPage adminEmail={user.email} onUpdated={config.reload} />}
       {shellRoute === "notfound" && (

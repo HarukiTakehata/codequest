@@ -12,6 +12,7 @@ import {
   UserCheck,
   UserRoundX,
   Users,
+  UserPlus,
 } from "lucide-react";
 import { useI18n } from "@codequest/i18n";
 import { api, errorMessage, type AdminAccount, type AdminUser, type ManagedAccountRole } from "../api";
@@ -68,10 +69,19 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
     [query, effectiveRole, status, passwordState, offset],
   );
 
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createUsername, setCreateUsername] = useState("");
+  const [createEmail, setCreateEmail] = useState("");
+  const [createDisplayName, setCreateDisplayName] = useState("");
+  const [createClassName, setCreateClassName] = useState("");
+  const [createRole, setCreateRole] = useState<ManagedAccountRole>("student");
+  const [createError, setCreateError] = useState<unknown>(null);
+  const [creating, setCreating] = useState(false);
   const [editTarget, setEditTarget] = useState<AdminAccount | null>(null);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [className, setClassName] = useState("");
   const [editRole, setEditRole] = useState<ManagedAccountRole>("student");
   const [editError, setEditError] = useState<unknown>(null);
   const [savingName, setSavingName] = useState(false);
@@ -82,6 +92,7 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
   const [resetError, setResetError] = useState<unknown>(null);
   const [resetting, setResetting] = useState(false);
   const [temporary, setTemporary] = useState<{ account: AdminAccount; password: string } | null>(null);
+  const [temporaryKind, setTemporaryKind] = useState<"reset" | "created">("reset");
   const [copyState, setCopyState] = useState<"copied" | "failed" | null>(null);
 
   const replaceAccount = (updated: AdminAccount) => {
@@ -96,6 +107,7 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
     setUsername(account.username);
     setEmail(account.email ?? "");
     setDisplayName(isPlaceholderDisplayName(account.display_name) ? "" : account.display_name ?? "");
+    setClassName(account.class_name ?? "");
     setEditRole(account.role);
     setEditError(null);
   };
@@ -111,6 +123,7 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
         username: username.trim(),
         email: email.trim() || null,
         display_name: displayName.trim(),
+        ...(editRole === "student" ? { class_name: className.trim() || null } : {}),
         ...(roleChanged ? { role: editRole } : {}),
       });
       replaceAccount(result.account);
@@ -142,6 +155,42 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
     }
   };
 
+  const openCreate = () => {
+    setCreateUsername("");
+    setCreateEmail("");
+    setCreateDisplayName("");
+    setCreateClassName("");
+    setCreateRole("student");
+    setCreateError(null);
+    setCreateOpen(true);
+  };
+
+  const createAccount = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!createUsername.trim() || !createDisplayName.trim()) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const result = await api.createAccount({
+        username: createUsername.trim(),
+        email: createEmail.trim() || null,
+        display_name: createDisplayName.trim(),
+        class_name: createRole === "student" ? createClassName.trim() || null : null,
+        ...(isAdmin ? { role: createRole } : {}),
+      });
+      setCreateOpen(false);
+      setTemporaryKind("created");
+      setTemporary({ account: result.account, password: result.temporary_password });
+      setCopyState(null);
+      toast(t("accounts.created"));
+      accounts.reload();
+    } catch (reason) {
+      setCreateError(reason);
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const resetPassword = async () => {
     if (!resetTarget || resetTarget.id === currentUserId) return;
     setResetting(true);
@@ -149,6 +198,7 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
     try {
       const result = await api.resetPassword(resetTarget.id);
       replaceAccount({ ...resetTarget, must_change_password: true });
+      setTemporaryKind("reset");
       setTemporary({ account: resetTarget, password: result.temporary_password });
       setResetTarget(null);
       setCopyState(null);
@@ -188,7 +238,7 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
         eyebrow={t("accounts.eyebrow")}
         title={t("accounts.title")}
         description={t(isAdmin ? "accounts.description.admin" : "accounts.description.teacher")}
-        actions={<Button variant="outline" size="small" onClick={accounts.reload} disabled={accounts.loading}><RefreshCw size={15} />{t("accounts.refresh")}</Button>}
+        actions={<><Button variant="primary" size="small" onClick={openCreate}><UserPlus size={15} />{t("accounts.create")}</Button><Button variant="outline" size="small" onClick={accounts.reload} disabled={accounts.loading}><RefreshCw size={15} />{t("accounts.refresh")}</Button></>}
       />
 
       <section className="panel accounts-panel" aria-labelledby="accounts-table-title">
@@ -236,11 +286,12 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
               <div className="table-wrap">
                 <table className="data-table accounts-table">
                   <caption className="sr-only">{t("accounts.heading")}</caption>
-                  <thead><tr><th>{t("accounts.member")}</th><th>{t("accounts.role")}</th><th>{t("accounts.status")}</th><th>{t("accounts.passwordState")}</th><th>{t("accounts.lastSeen")}</th><th>{t("accounts.sourceBatch")}</th><th className="align-right">{t("accounts.actions")}</th></tr></thead>
+                  <thead><tr><th>{t("accounts.member")}</th><th>{t("accounts.role")}</th><th>{t("accounts.className")}</th><th>{t("accounts.status")}</th><th>{t("accounts.passwordState")}</th><th>{t("accounts.lastSeen")}</th><th>{t("accounts.sourceBatch")}</th><th className="align-right">{t("accounts.actions")}</th></tr></thead>
                   <tbody>{rows.map((account) => (
                     <tr key={account.id} data-label={t("accounts.member")}>
                       <td><div className="account-cell"><span className={`avatar ${account.status === "disabled" ? "avatar-muted" : ""}`}>{initials(account.display_name, account.username, account.email)}</span><span><strong>{accountName(account)}</strong><small className="mono">{account.username}</small><small>{account.email || t("accounts.noEmail")}</small></span></div></td>
                       <td data-label={t("accounts.role")}><Badge tone={account.role === "admin" ? "danger" : account.role === "teacher" ? "warning" : "info"}>{t(roleMessageKeys[account.role])}</Badge></td>
+                      <td data-label={t("accounts.className")}>{account.role === "student" && account.class_name ? account.class_name : "—"}</td>
                       <td data-label={t("accounts.status")}><Badge tone={account.status === "active" ? "success" : "danger"}>{t(account.status === "active" ? "accounts.status.active" : "accounts.status.disabled")}</Badge></td>
                       <td data-label={t("accounts.passwordState")}><Badge tone={account.must_change_password ? "warning" : "neutral"}>{t(account.must_change_password ? "accounts.password.required" : "accounts.password.ready")}</Badge></td>
                       <td data-label={t("accounts.lastSeen")}>{formatDate(account.last_seen_at, locale)}</td>
@@ -268,6 +319,42 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
       </section>
 
       <Modal
+        open={createOpen}
+        onClose={() => { if (!creating) setCreateOpen(false); }}
+        title={t("accounts.createTitle")}
+        description={t("accounts.createDescription")}
+        footer={<><Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={creating}>{t("common.cancel")}</Button><Button type="submit" form="create-account-form" loading={creating} disabled={!createUsername.trim() || !createDisplayName.trim()}><UserPlus size={16} />{t("accounts.createSubmit")}</Button></>}
+      >
+        <form id="create-account-form" className="form-stack" onSubmit={createAccount}>
+          <label htmlFor="create-account-username">{t("accounts.username")}
+            <input id="create-account-username" className="field" value={createUsername} onChange={(event) => setCreateUsername(event.target.value)} minLength={3} maxLength={32} required disabled={creating} data-autofocus />
+          </label>
+          <label htmlFor="create-account-email">{t("accounts.email")} <span className="optional">{t("accounts.optional")}</span>
+            <input id="create-account-email" className="field" type="email" value={createEmail} onChange={(event) => setCreateEmail(event.target.value)} maxLength={254} disabled={creating} />
+          </label>
+          <label htmlFor="create-display-name">{t("accounts.displayName")}
+            <input id="create-display-name" className="field" value={createDisplayName} onChange={(event) => setCreateDisplayName(event.target.value)} maxLength={120} required disabled={creating} />
+          </label>
+          {createRole === "student" && (
+            <label htmlFor="create-account-class">{t("accounts.className")} <span className="optional">{t("accounts.optional")}</span>
+              <input id="create-account-class" className="field" value={createClassName} onChange={(event) => setCreateClassName(event.target.value)} maxLength={64} disabled={creating} placeholder={t("accounts.classNamePlaceholder")} />
+            </label>
+          )}
+          {isAdmin && (
+            <label htmlFor="create-account-role">{t("accounts.role")}
+              <select id="create-account-role" className="field" value={createRole} onChange={(event) => setCreateRole(event.target.value as ManagedAccountRole)} disabled={creating}>
+                <option value="student">{t("role.student")}</option>
+                <option value="teacher">{t("role.teacher")}</option>
+                <option value="admin">{t("role.admin")}</option>
+              </select>
+            </label>
+          )}
+          <p className="field-hint">{t("accounts.createPasswordHint")}</p>
+          <InlineFieldError>{createError}</InlineFieldError>
+        </form>
+      </Modal>
+
+      <Modal
         open={Boolean(editTarget)}
         onClose={() => { if (!savingName) setEditTarget(null); }}
         title={t("accounts.editTitle")}
@@ -284,6 +371,11 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
           <label htmlFor="display-name">{t("accounts.displayName")}
             <input id="display-name" className="field" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={120} required disabled={savingName} />
           </label>
+          {editRole === "student" && (
+            <label htmlFor="account-class">{t("accounts.className")} <span className="optional">{t("accounts.optional")}</span>
+              <input id="account-class" className="field" value={className} onChange={(event) => setClassName(event.target.value)} maxLength={64} disabled={savingName} placeholder={t("accounts.classNamePlaceholder")} />
+            </label>
+          )}
           {isAdmin && (
             <label htmlFor="account-role">{t("accounts.role")}
               <select id="account-role" className="field" value={editRole} onChange={(event) => setEditRole(event.target.value as ManagedAccountRole)} disabled={savingName}>
@@ -333,7 +425,11 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
         footer={<Button onClick={() => { setTemporary(null); setCopyState(null); }}><CheckCircle2 size={16} />{t("accounts.saved")}</Button>}
       >
         {temporary && <div className="temporary-credential">
-          <div className="notice notice-warning"><KeyRound size={18} /><span><strong>{t("accounts.resetDescription")}</strong>{t("accounts.resetNotice")}</span></div>
+          <div className="notice notice-warning"><KeyRound size={18} /><span>
+            {temporaryKind === "created"
+              ? <><strong>{t("accounts.createSuccessNotice")}</strong>{t("accounts.createPasswordNotice")}</>
+              : <><strong>{t("accounts.resetDescription")}</strong>{t("accounts.resetNotice")}</>}
+          </span></div>
           <label htmlFor="temporary-password">{t("accounts.temporaryFor", { name: accountName(temporary.account) })}
             <input id="temporary-password" className="field credential-input mono" value={temporary.password} readOnly onFocus={(event) => event.currentTarget.select()} spellCheck={false} data-autofocus />
           </label>

@@ -38,10 +38,10 @@
   - 允许删库重建：当前未发布，`migrations/0001_init.sql` 与 `db/schema.sql` 是唯一基线，结构变化直接 `npm run db:reset`，不维护旧数据迁移。
   - 验收：`tests/backend/db-adapter.test.ts` 验证查询/写入/批量事务与源码守卫；全量测试与构建通过。
 
-- [x] **抽象学习端课程接口并固定无课**
-  - 现状：课程路由直接读取 `courses` 表与 WebGAL 兼容课程包，当前版本不再提供课程内容。
-  - 处理：新增通用 `CourseProvider` / `AdminCourseProvider` 契约与默认空实现；学习端 `GET /api/v1/courses` 固定返回 `{ courses: [] }`，详情/整包/单文件固定 404；路由不再引用课程表、课程包读取或 WebGAL 类型。
-  - 验收：`tests/backend/course-storage.test.ts` 校验默认 provider 与路由解耦；`m0` / `admin` 测试校验上传后学习端仍返回空目录；学习端空状态与管理端课程页提示当前版本不提供课程。
+- [x] **抽象学习端课程接口**
+  - 现状：课程路由直接读取 `courses` 表与 WebGAL 兼容课程包。
+  - 处理：新增通用 `CourseProvider` / `AdminCourseProvider` 契约与默认空实现；学习端 `GET /api/v1/courses` 在无课程时返回 `{ courses: [] }`；路由不再引用课程表、课程包读取或 WebGAL 类型。后续任务已接入 D1/R2 课程包存储。
+  - 验收：`tests/backend/course-storage.test.ts` 校验默认 provider 与路由解耦；课程存储接入后学习端按上下架状态与班级可见范围下发课程，学习端空状态提示暂无可学习的课程。
 
 - [x] **统一初始化入口为 `/setup`**
   - 处理：删除管理面板初始化表单与 `/auth/bootstrap` 兼容路由，仅保留学习端四步向导和同一后端初始化服务。

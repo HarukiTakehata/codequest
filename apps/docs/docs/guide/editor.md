@@ -1,12 +1,12 @@
 ---
 title: 教师与编辑器
 sidebar_position: 4
-description: RPGJS 地图编辑器总览与九个操作主题。
+description: 课程编辑器总览与九个操作主题。
 ---
 
 # 教师与编辑器
 
-`/editor/` 是浏览器内的 RPGJS 地图编辑器，无需安装客户端，草稿默认保存在当前浏览器。它创作地图剧情课程，不创作 classic 按关挑战课程。
+`/editor/` 是浏览器内的课程编辑器，支持 RPGJS 地图剧情课程与 classic 按关课程，无需安装客户端，草稿默认保存在当前浏览器。
 
 ## 工作流程
 

@@ -1,5 +1,5 @@
 export { ClassicDialogueFrame } from "./ClassicDialogueFrame";
-export { ClassicDialoguePlayer, type ClassicDialoguePlayerLabels } from "./ClassicDialoguePlayer";
+export { ClassicDialoguePlayer, type ClassicDialoguePlayerLabels, type ClassicDialogueControls } from "./ClassicDialoguePlayer";
 export { useClassicDialoguePlayback } from "./useClassicDialoguePlayback";
 export {
   applyPlaybackWrites,

@@ -9,6 +9,8 @@ import { CheckboxField, Field, PanelSection } from "./Fields";
 import { SectionHelp } from "../SectionHelp";
 import { TestCaseEditor } from "./TestCaseEditor";
 import { GoalEditor } from "./GoalEditor";
+import { C2wChallengeEditor } from "./C2wChallengeEditor";
+import { ClassicTeacherContent } from "./ClassicTeacherContent";
 
 interface LevelPanelProps {
   doc: ClassicDocument;
@@ -78,6 +80,8 @@ export function LevelPanel({ doc, selectedId, onSelect, onChange }: LevelPanelPr
           onChange={(testCases) => onChange(updateClassicChallenge(doc, challenge.id, { testCases }))} />
         <GoalEditor challenge={challenge}
           onChange={(patch) => onChange(updateClassicChallenge(doc, challenge.id, patch))} />
+        {doc.course.c2wMode && <C2wChallengeEditor challenge={challenge}
+          onChange={(patch) => onChange(updateClassicChallenge(doc, challenge.id, patch))} />}
       </>}
       <Field label={tx("cx.classic.introDialogueId")} value={level.dialogue.introDialogueId ?? NONE} testId="classic-level-intro"
         options={dialogueOptions}
@@ -94,6 +98,10 @@ export function LevelPanel({ doc, selectedId, onSelect, onChange }: LevelPanelPr
         onChange={(text) => patch({ rewards: { ...level.rewards, points: Number(text) } })} />
       <WritesEditor doc={doc} value={level.rewards.variables ?? []}
         onChange={(variables) => patch({ rewards: { ...level.rewards, variables: variables.length ? variables : undefined } })} />
+      <ClassicTeacherContent
+        value={level.teacherContent ?? ""}
+        onChange={(teacherContent) => patch({ teacherContent: teacherContent || undefined })}
+      />
     </PanelSection>
   );
 }

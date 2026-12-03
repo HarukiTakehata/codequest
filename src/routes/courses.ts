@@ -3,6 +3,7 @@ import type { AppEnv } from "../context";
 import { sha256Hex } from "../lib/crypto";
 import { HttpError } from "../lib/http-error";
 import { getCourseProvider, type CourseSummary } from "../lib/course-provider";
+import { canViewCourse } from "../lib/course-access";
 import { requireUser } from "../middleware/identity";
 
 export const courseRoutes = new Hono<AppEnv>();
@@ -22,6 +23,7 @@ export interface StoredCourse {
   bytes: number;
   sha256: string;
   enabled: number;
+  visible_classes: string | null;
   current_version_id: string | null;
 }
 
@@ -69,12 +71,16 @@ function mergeSummaries(provider: CourseSummary[], stored: CourseSummary[]): Cou
 async function listStoredCourses(c: Context<AppEnv>): Promise<CourseSummary[]> {
   if (!c.env.CQ_CONTENT) return [];
   const rows = await c.get("db").prepare("SELECT * FROM courses WHERE enabled = 1 ORDER BY updated_at DESC, id DESC").all<StoredCourse>();
-  return rows.results.map(summaryOf);
+  const viewer = c.get("user");
+  return rows.results.filter((row) => canViewCourse(viewer, row.visible_classes)).map(summaryOf);
 }
 
 export async function storedCourse(c: Context<AppEnv>, id: string): Promise<StoredCourse | null> {
   if (!c.env.CQ_CONTENT) return null;
-  return c.get("db").prepare("SELECT * FROM courses WHERE id = ?1 AND enabled = 1").bind(id).first<StoredCourse>();
+  const row = await c.get("db").prepare("SELECT * FROM courses WHERE id = ?1 AND enabled = 1").bind(id).first<StoredCourse>();
+  // 不可见课程与不存在课程同样返回 null，避免学生探测课程是否存在。
+  if (!row || !canViewCourse(c.get("user"), row.visible_classes)) return null;
+  return row;
 }
 
 function parsePack(raw: string): Record<string, string> {

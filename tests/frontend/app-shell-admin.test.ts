@@ -40,29 +40,29 @@ describe("学习端管理面板入口", () => {
     expect(markup).toContain("lucide-shield-check");
   });
 
-  it.each(["teacher", "admin"] as const)("%s 账号显示同源地图编辑器入口", (role) => {
+  it.each(["teacher", "admin"] as const)("%s 账号显示同源课程编辑器入口", (role) => {
     const markup = renderShell(role);
     expect(markup).toContain('class="map-editor-link" href="/editor/"');
-    expect(markup).toContain("Map editor");
+    expect(markup).toContain("Course editor");
     expect(markup).toContain("lucide-map");
   });
 
-  it("student 账号不显示管理工作台或地图编辑器入口", () => {
+  it("student 账号不显示管理工作台或课程编辑器入口", () => {
     const markup = renderShell("student");
     expect(markup).not.toContain("admin-workspace-link");
     expect(markup).not.toContain("Admin workspace");
     expect(markup).not.toContain('href="/admin/"');
     expect(markup).not.toContain('href="/editor/"');
-    expect(markup).not.toContain("Map editor");
+    expect(markup).not.toContain("Course editor");
   });
 
   it("危险或无效的编辑器地址不渲染入口", () => {
     for (const editorUrl of ["javascript:alert(1)", "//evil.example/editor/", null]) {
       const markup = renderShell("admin", "/admin/", "en", editorUrl);
       expect(markup).not.toContain("map-editor-link");
-      expect(markup).not.toContain("Map editor");
+      expect(markup).not.toContain("Course editor");
     }
-    expect(renderShell("teacher", "/admin/", "zh")).toContain("地图编辑器");
+    expect(renderShell("teacher", "/admin/", "zh")).toContain("课程编辑器");
   });
 
   it.each([

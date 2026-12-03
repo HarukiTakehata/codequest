@@ -36,21 +36,20 @@ function renderPlayer(portraitMediaId?: string, fixed = true) {
 }
 
 describe("shared classic dialogue player", () => {
-  it("renders the student toolbar and fixed top-left portrait frame", () => {
+  it("renders a fixed top-left portrait frame without an in-player toolbar", () => {
     const html = renderPlayer("mentor");
     expect(html).toContain('class="classic-dialogue"');
-    expect(html).toContain('class="classic-dialogue-head"');
-    expect(html).toContain('class="classic-dialogue-actions"');
-    expect(html).toContain("跳过");
+    expect(html).toContain('data-tour="classic-dialogue"');
+    expect(html).not.toContain('class="classic-dialogue-head"');
+    expect(html).not.toContain('class="classic-dialogue-actions"');
     expect(html).toContain('data-variant="portrait"');
     expect(html).toContain('data-fixed-placement="top-left"');
     expect(html).toContain('data-testid="player-frame-placeholder"');
   });
 
-  it("renders the same toolbar with a fixed mid-top plain frame when portrait is absent", () => {
+  it("renders a fixed mid-top plain frame when portrait is absent", () => {
     const html = renderPlayer();
-    expect(html).toContain('class="classic-dialogue-head"');
-    expect(html).toContain("跳过");
+    expect(html).not.toContain('class="classic-dialogue-head"');
     expect(html).toContain('data-variant="plain"');
     expect(html).toContain('data-fixed-placement="mid-top"');
     expect(html).toContain('data-placement="mid-top"');
@@ -69,5 +68,28 @@ describe("shared classic dialogue player", () => {
     expect(html).not.toContain("data-fixed-placement");
     expect(html).not.toContain("player-frame-placeholder");
     expect(html).toContain('data-testid="player-frame"');
+  });
+
+  it("replaces the dialogue frame with the in-flow placeholder while a guide is active", () => {
+    const html = renderToStaticMarkup(createElement(ClassicDialoguePlayer, {
+      dialogue: {
+        id: "d1",
+        title: "开场",
+        startNodeId: "n1",
+        typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 1200 },
+        nodes: [{ id: "n1", type: "line", text: "引导台词", next: "n2" }, { id: "n2", type: "end" }],
+      },
+      speakers: [],
+      variables: {},
+      onComplete: () => undefined,
+      portraitCandidates: () => [],
+      voiceCandidates: () => [],
+      labels,
+      hideFrame: true,
+      placeholder: createElement("section", { "data-testid": "guide-target" }, "判题区"),
+    }));
+    expect(html).not.toContain('class="classic-dialogue"');
+    expect(html).not.toContain("引导台词");
+    expect(html).toContain('data-testid="guide-target"');
   });
 });

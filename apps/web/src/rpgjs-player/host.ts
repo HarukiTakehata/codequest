@@ -1,4 +1,4 @@
-/** In-memory EventHost: local-only state, UI promises and abort guards. Never touches the draft. */
+/** In-memory EventHost for the shared local player. It never writes course data. */
 import type {
   ChoiceAnswer, Direction, EventHost, MoveRouteStep, Point, Primitive, RunContext, Spawn, WeatherEffect,
 } from "@codequest/event-runtime";
@@ -22,11 +22,45 @@ export interface HostUi {
   changeMap(mapId: string, spawn: Spawn): void;
   move(route: MoveRouteStep[], target: string): void;
   log(op: string, args: Record<string, unknown>): void;
+  challenge(challengeId: string): Promise<boolean>;
 }
+
+export interface HostLabels {
+  equip: string;
+  bgm: string;
+  bgmStop: string;
+  sfx: string;
+  weather: string;
+  camera: string;
+  challengeLocal: string;
+  challengePass: string;
+  challengeFail: string;
+  tokenLocal: string;
+  goalLocal: string;
+}
+
+const DEFAULT_LABELS: HostLabels = {
+  equip: "装备",
+  bgm: "BGM",
+  bgmStop: "BGM: stop",
+  sfx: "SFX",
+  weather: "天气",
+  camera: "镜头",
+  challengeLocal: "挑战",
+  challengePass: "通过（本地预览）",
+  challengeFail: "失败（本地预览）",
+  tokenLocal: "令牌",
+  goalLocal: "目标完成",
+};
 
 export class MemoryEventHost implements EventHost {
   readonly state: HostState;
-  constructor(private readonly ui: HostUi, private readonly ctx: RunContext, variables: Record<string, Primitive>) {
+  constructor(
+    private readonly ui: HostUi,
+    private readonly ctx: RunContext,
+    variables: Record<string, Primitive>,
+    private readonly labels: HostLabels = DEFAULT_LABELS,
+  ) {
     this.state = { variables: { ...variables }, items: {}, skills: [], inputLocked: false, notices: [] };
   }
 
@@ -63,7 +97,7 @@ export class MemoryEventHost implements EventHost {
     });
   }
   getItemQuantity(itemId: string): Promise<unknown> { return this.work(() => this.state.items[itemId] ?? 0); }
-  equipItem(itemId: string): Promise<unknown> { return this.work(() => this.note(`装备 ${itemId}（本地预览）`)); }
+  equipItem(itemId: string): Promise<unknown> { return this.work(() => this.note(`${this.labels.equip} ${itemId}`)); }
   learnSkill(skillId: string): Promise<unknown> {
     return this.work(() => { if (!this.state.skills.includes(skillId)) this.state.skills = [...this.state.skills, skillId]; });
   }
@@ -84,35 +118,42 @@ export class MemoryEventHost implements EventHost {
     return this.work(() => { this.ui.changeMap(mapId, spawn); });
   }
   startBattle(enemyId: string): Promise<unknown> {
-    return this.work(() => this.ui.choice(`战斗 ${enemyId}：本地预览，请选择模拟结果`, [
-      { id: "win", text: "通过（模拟）" }, { id: "lose", text: "失败（模拟）" },
+    return this.work(() => this.ui.choice(`${this.labels.challengeLocal} ${enemyId}`, [
+      { id: "win", text: this.labels.challengePass }, { id: "lose", text: this.labels.challengeFail },
     ], false));
   }
   playBgm(mediaId: string, options?: { volume?: number }): Promise<unknown> {
-    return this.work(() => { this.state.bgm = `${mediaId}${options?.volume === undefined ? "" : ` @${options.volume}`}`; this.note(`BGM: ${this.state.bgm}（不加载音频）`); });
+    return this.work(() => {
+      this.state.bgm = `${mediaId}${options?.volume === undefined ? "" : ` @${options.volume}`}`;
+      this.note(`${this.labels.bgm}: ${this.state.bgm}`);
+    });
   }
-  stopBgm(): Promise<unknown> { return this.work(() => { this.state.bgm = undefined; this.note("BGM: stop"); }); }
-  playSfx(mediaId: string): Promise<unknown> { return this.work(() => this.note(`SFX: ${mediaId}（不加载音频）`)); }
+  stopBgm(): Promise<unknown> { return this.work(() => { this.state.bgm = undefined; this.note(this.labels.bgmStop); }); }
+  playSfx(mediaId: string): Promise<unknown> { return this.work(() => this.note(`${this.labels.sfx}: ${mediaId}`)); }
   setWeather(state: { effect: WeatherEffect }): Promise<unknown> {
-    return this.work(() => { this.state.weather = state.effect; this.note(`天气: ${state.effect}`); });
+    return this.work(() => { this.state.weather = state.effect; this.note(`${this.labels.weather}: ${state.effect}`); });
   }
   lockInput(): Promise<unknown> { return this.work(() => { this.state.inputLocked = true; }); }
   unlockInput(): Promise<unknown> { return this.work(() => { this.state.inputLocked = false; }); }
   panCamera(to: Point, ms: number): Promise<unknown> {
-    return this.work(() => { this.state.camera = `(${to.x},${to.y}) ${ms}ms`; this.note(`镜头: ${this.state.camera}`); });
+    return this.work(() => {
+      this.state.camera = `(${to.x},${to.y}) ${ms}ms`;
+      this.note(`${this.labels.camera}: ${this.state.camera}`);
+    });
   }
   openChallenge(challengeId: string): Promise<unknown> {
-    return this.work(() => {
-      this.note(`挑战 ${challengeId}：本地预览，不连接服务器`);
-      return this.ui.choice(`挑战 ${challengeId}：预览模式请选择模拟结果`, [
-        { id: "pass", text: "通过（占位）" }, { id: "fail", text: "失败（占位）" },
-      ], false);
+    return this.work(async () => {
+      this.note(`${this.labels.challengeLocal} ${challengeId}`);
+      return this.ui.challenge(challengeId);
     });
   }
   verifyToken(challengeId: string, input: string | number): Promise<unknown> {
-    return this.work(() => { this.note(`令牌 ${challengeId}：本地占位校验（不连接服务器）`); return String(input).length > 0; });
+    return this.work(() => {
+      this.note(`${this.labels.tokenLocal} ${challengeId}`);
+      return String(input).length > 0;
+    });
   }
   complete(signal: { goal?: string }): Promise<unknown> {
-    return this.work(() => this.note(`目标完成 ${signal.goal ?? "—"}：预览占位，不写入进度`));
+    return this.work(() => this.note(`${this.labels.goalLocal} ${signal.goal ?? "—"}`));
   }
 }

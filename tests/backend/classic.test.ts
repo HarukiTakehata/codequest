@@ -77,6 +77,7 @@ async function attemptBody(
   f: Fixture, levelId: string, options: {
     wrong?: boolean; revision?: number; attemptId?: string; codeHash?: string;
     introTrace?: Array<{ nodeId: string; optionId: string }>;
+    checks?: Array<{ checkId: string; passed: boolean }>;
   } = {},
 ) {
   const current = await outline(f);
@@ -86,7 +87,24 @@ async function attemptBody(
     levelId, challengeId: challengeIds[levelId]!, codeHash: options.codeHash ?? "a".repeat(64),
     introTrace: options.introTrace ?? (levelId === "l01_hello" ? [{ nodeId: "n2", optionId: "ready" }] : []),
     runs: runsFor(levelId, options.wrong),
+    checks: options.checks ?? [],
   };
+}
+
+function c2wPack(): Record<string, string> {
+  const pack = classicDemoPack();
+  const course = classicJson<Record<string, unknown>>(pack, "classic/course.json");
+  course.c2wMode = true;
+  putClassicJson(pack, "classic/course.json", course);
+  for (const challengeId of Object.values(challengeIds)) {
+    const challenge = classicJson<Record<string, unknown>>(pack, `challenges/${challengeId}.json`);
+    challenge.c2w = {
+      command: ["true"],
+      runtimeChecks: [{ id: "c_port", name: "8080 端口开放", check: { kind: "port-listening", port: 8080, protocol: "tcp" } }],
+    };
+    putClassicJson(pack, `challenges/${challengeId}.json`, challenge);
+  }
+  return pack;
 }
 
 async function submit(
@@ -137,6 +155,18 @@ describe("classic 课程读取与鉴权", () => {
     expect(text).not.toContain('"sealed"');
     expect(text).not.toContain('"token"');
     expect(text).not.toContain('"judge"');
+  });
+
+  it("关卡详情下发课程文档", async () => {
+    const pack = classicDemoPack();
+    const level = classicJson<Record<string, unknown>>(pack, "classic/levels/l01_hello.json");
+    level.teacherContent = "## 课程文档\n\n先阅读再答题。";
+    putClassicJson(pack, "classic/levels/l01_hello.json", level);
+    const f = await fixture(pack);
+    const detail = await f.call("/api/v1/courses/classic-demo/classic/levels/l01_hello", undefined, f.cookie);
+    expect(detail.status).toBe(200);
+    const body = await detail.json() as { level: { teacherContent?: string } };
+    expect(body.level.teacherContent).toBe("## 课程文档\n\n先阅读再答题。");
   });
 
   it("关卡详情返回准确媒体路径，避免客户端尝试不存在的扩展名", async () => {
@@ -238,6 +268,35 @@ describe("classic 课程读取与鉴权", () => {
     }, f.cookie, "PUT");
     expect(write.status).toBe(403);
     expect(await write.json()).toMatchObject({ error: { code: "CLASSIC_PROGRESS_READ_ONLY" } });
+  });
+});
+
+describe("classic c2w 组合判定", () => {
+  it("stdio 用例与 runtimeChecks 必须同时通过", async () => {
+    const f = await fixture(c2wPack());
+    const missing = await attemptBody(f, "l01_hello");
+    const missingResponse = await f.call("/api/v1/courses/classic-demo/classic/levels/l01_hello/attempt", missing, f.cookie);
+    expect(missingResponse.status).toBe(422);
+    expect(await missingResponse.json()).toMatchObject({ error: { code: "CLASSIC_JUDGE_MISMATCH" } });
+
+    const duplicate = await attemptBody(f, "l01_hello", {
+      checks: [{ checkId: "c_port", passed: true }, { checkId: "c_port", passed: true }],
+    });
+    expect((await f.call("/api/v1/courses/classic-demo/classic/levels/l01_hello/attempt", duplicate, f.cookie)).status).toBe(422);
+
+    const failed = await submit(f, "l01_hello", { checks: [{ checkId: "c_port", passed: false }] });
+    expect(failed.response.status).toBe(200);
+    const failedBody = await failed.response.json() as AttemptResponse & { verdict: { checks: Array<{ checkId: string; passed: boolean }> } };
+    expect(failedBody.verdict.passed).toBe(false);
+    expect(failedBody.verdict.completionId).toBeUndefined();
+    expect(failedBody.verdict.checks).toEqual([{ checkId: "c_port", passed: false }]);
+
+    const passed = await submit(f, "l01_hello", { checks: [{ checkId: "c_port", passed: true }] });
+    expect(passed.response.status).toBe(200);
+    const passedBody = await passed.response.json() as AttemptResponse & { verdict: { checks: Array<{ checkId: string; passed: boolean }> } };
+    expect(passedBody.verdict).toMatchObject({ passed: true, score: 100 });
+    expect(passedBody.verdict.completionId).toEqual(expect.any(String));
+    expect(passedBody.verdict.checks).toEqual([{ checkId: "c_port", passed: true }]);
   });
 });
 

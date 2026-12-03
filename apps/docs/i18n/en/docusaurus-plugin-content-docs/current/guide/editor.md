@@ -1,12 +1,12 @@
 ---
 title: Teachers and the editor
 sidebar_position: 4
-description: RPGJS map editor overview and nine task guides.
+description: Course editor overview and nine task guides.
 ---
 
 # Teachers and the editor
 
-`/editor/` is the in-browser RPGJS map editor. It requires no client install, and drafts are saved in the current browser by default. It authors map story courses, not classic level-challenge courses.
+`/editor/` is the in-browser course editor. It supports RPGJS map story courses and classic level-challenge courses, requires no client install, and saves drafts in the current browser by default.
 
 ## Workflow
 

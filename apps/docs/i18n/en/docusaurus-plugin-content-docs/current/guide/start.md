@@ -23,7 +23,7 @@ CodeQuest is a browser-based, story-driven coding space. This guide is public an
 
 ## Documentation map
 
-- [Instance setup](./setup.md), [admin panel](./admin.md), and [map editor](./editor.md).
+- [Instance setup](./setup.md), [admin panel](./admin.md), and [course editor](./editor.md).
 - [Course pack format](./course-format.md) and [classic level challenges](./classic.md).
 - [Learner courses](./learner.md), [Free mode](./free.md), and [Container Shell](./container.md).
 - [Accounts](./accounts.md), [assets](./assets.md), [FAQ](./faq.md), and [boundaries](./limits.md).

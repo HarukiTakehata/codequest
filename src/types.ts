@@ -40,6 +40,8 @@ export interface UserRow {
   username: string;
   email: string | null;
   display_name: string | null;
+  /** 学生所属班级；教师/管理员可为空且不参与课程可见性。 */
+  class_name: string | null;
   role: UserRole;
   status: "active" | "disabled";
   password_hash: string | null;
@@ -64,6 +66,8 @@ export interface CourseRow {
   bytes: number;
   sha256: string;
   enabled: number;
+  /** NULL 表示全部班级可见；JSON 字符串数组表示仅这些班级可见。 */
+  visible_classes: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

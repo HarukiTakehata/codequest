@@ -68,8 +68,9 @@ async function verifyDocsBuild(root) {
   const entryPath = resolve(docsRoot, "index.html");
   const deepPath = resolve(docsRoot, "editor/map/index.html");
   const englishPath = resolve(docsRoot, "en/guide/start/index.html");
-  const [entry, deep, english, redirects, notFound, englishNotFound] = await Promise.all([
-    readFile(entryPath, "utf8"),
+  // Read the entry first so a missing docs tree always reports its root cause.
+  const entry = await readFile(entryPath, "utf8");
+  const [deep, english, redirects, notFound, englishNotFound] = await Promise.all([
     readFile(deepPath, "utf8"),
     readFile(englishPath, "utf8"),
     readFile(resolve(root, "_redirects"), "utf8"),
@@ -141,7 +142,7 @@ async function verifyEditorMedia(root) {
   try {
     if (!(await lstat(samplePath)).isFile()) throw new Error("not a file");
   } catch (error) {
-    throw new Error(`地图编辑器素材文件缺失：${sample.path}（${error instanceof Error ? error.message : String(error)}）`);
+    throw new Error(`课程编辑器素材文件缺失：${sample.path}（${error instanceof Error ? error.message : String(error)}）`);
   }
   return { index: indexPath, assets: index.assets.length, samplePath };
 }

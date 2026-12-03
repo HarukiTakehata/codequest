@@ -28,6 +28,18 @@ const KIND_KEYS: Record<GoalKind, EditorKey> = {
   testcase: "cx.classic.goalKind.testcase",
 };
 
+const FLAG_OPTIONS: Array<{ value: string; key: EditorKey }> = [
+  { value: "", key: "cx.classic.goal.flag.none" },
+  { value: "i", key: "cx.classic.goal.flag.i" },
+  { value: "m", key: "cx.classic.goal.flag.m" },
+  { value: "s", key: "cx.classic.goal.flag.s" },
+  { value: "u", key: "cx.classic.goal.flag.u" },
+  { value: "im", key: "cx.classic.goal.flag.im" },
+  { value: "is", key: "cx.classic.goal.flag.is" },
+  { value: "ms", key: "cx.classic.goal.flag.ms" },
+  { value: "ims", key: "cx.classic.goal.flag.ims" },
+];
+
 function defaultCheck(kind: GoalKind): GoalCheck {
   switch (kind) {
     case "source-regex":
@@ -112,7 +124,7 @@ export function GoalEditor({ challenge, onChange }: Props) {
               </button>
             </div>
 
-            <div className="classic-testcase-fields">
+            <div className="classic-goal-fields">
               <label>
                 <span>{tx("cx.classic.goalCheckKind")}</span>
                 <select
@@ -137,7 +149,7 @@ export function GoalEditor({ challenge, onChange }: Props) {
               </label>
             </div>
 
-            <div className="classic-testcase-fields">
+            <div className="classic-goal-fields">
               {(kind === "source-regex" || kind === "source-not-regex" || kind === "output-regex") && (
                 <>
                   <label>
@@ -151,7 +163,7 @@ export function GoalEditor({ challenge, onChange }: Props) {
                   </label>
                   <label>
                     <span>{tx("cx.classic.goal.flags")}</span>
-                    <input
+                    <select
                       className="field"
                       value={(check as { flags?: string }).flags ?? ""}
                       data-testid={`classic-goal-flags-${goal.id}`}
@@ -161,7 +173,21 @@ export function GoalEditor({ challenge, onChange }: Props) {
                         if (!flags) delete next.flags;
                         patchCheck(index, next as GoalCheck);
                       }}
-                    />
+                    >
+                      {(() => {
+                        const current = (check as { flags?: string }).flags ?? "";
+                        const options = FLAG_OPTIONS.some((option) => option.value === current)
+                          ? FLAG_OPTIONS
+                          : [...FLAG_OPTIONS, { value: current, key: "cx.classic.goal.flags" as EditorKey }];
+                        return options.map((option) => (
+                          <option key={option.value || "__none__"} value={option.value}>
+                            {option.value === current && !FLAG_OPTIONS.some((preset) => preset.value === current)
+                              ? current
+                              : tx(option.key)}
+                          </option>
+                        ));
+                      })()}
+                    </select>
                   </label>
                 </>
               )}

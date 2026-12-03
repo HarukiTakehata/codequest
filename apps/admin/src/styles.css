@@ -804,3 +804,15 @@ label { display: grid; gap: 7px; color: var(--label); font-size: 0.8rem; font-we
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Course class visibility */
+.course-visibility-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.visibility-choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.visibility-choice input { margin-top: 3px; accent-color: var(--primary); }
+.visibility-choice span { display: grid; gap: 3px; }
+.visibility-choice small { color: var(--muted); font-size: 0.7rem; line-height: 1.5; }
+.visibility-class-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.visibility-class-item { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; cursor: pointer; }
+.visibility-class-item input { accent-color: var(--primary); }
+.visibility-custom { display: flex; gap: 8px; }
+.visibility-custom .field { flex: 1; min-width: 0; }

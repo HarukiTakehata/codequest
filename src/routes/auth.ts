@@ -66,7 +66,7 @@ authRoutes.post("/auth/register", async (c) => {
   }
   const now = nowIso();
   const user: UserRow = {
-    id: newId("usr"), username: body.username, email, display_name: normalizeDisplayName(body.display_name),
+    id: newId("usr"), username: body.username, email, display_name: normalizeDisplayName(body.display_name), class_name: null,
     role: "student", status: "active", password_hash: await hashPassword(body.password),
     password_updated_at: now, must_change_password: 0, auth_version: 1,
     last_seen_at: now, created_at: now,

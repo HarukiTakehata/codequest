@@ -31,6 +31,7 @@ interface AdminAccount {
   username: string;
   email: string | null;
   display_name: string | null;
+  class_name: string | null;
   role: UserRole;
   status: "active" | "disabled";
   must_change_password: boolean;
@@ -330,14 +331,14 @@ describe("M6.1 管理 API · 严格 CSV 与预览", () => {
     expect(response.status).toBe(200);
     const preview = await json<{
       filename: string; count: number; generated_count: number; specified_count: number;
-      rows: { username: string; email: string | null; display_name: string; password_mode: string }[];
+      rows: { username: string; email: string | null; display_name: string; class_name: string | null; password_mode: string }[];
       conflicts: string[];
     }>(response);
     expect(preview).toEqual({
       filename: "名单.csv", count: 2, generated_count: 1, specified_count: 1,
       rows: [
-        { username: "alice.user", email: "alice@example.test", display_name: "Team, \"One\"\nSecond", password_mode: "generated" },
-        { username: "bob", email: null, display_name: "bob", password_mode: "specified" },
+        { username: "alice.user", email: "alice@example.test", display_name: "Team, \"One\"\nSecond", class_name: null, password_mode: "generated" },
+        { username: "bob", email: null, display_name: "bob", class_name: null, password_mode: "specified" },
       ],
       conflicts: [],
     });
@@ -345,6 +346,44 @@ describe("M6.1 管理 API · 严格 CSV 与预览", () => {
     expect(count(f, "users")).toBe(1);
     expect(count(f, "issued_batches")).toBe(0);
     expect(count(f, "admin_audit_events")).toBe(0);
+  });
+
+  it("导入并导出学生班级，兼容无密码列的四列表头", async () => {
+    const f = fixture();
+    const admin = await setup(f);
+    const csv = "username,email,display_name,password,class_name\n" +
+      "alice,alice@example.test,Alice,,高一（1）班\n" +
+      "bob,,Bob,specified-password-123,\"高一（2）班\"\n";
+    const previewResponse = await f.call("/api/v1/admin/accounts/batch/preview", { csv }, admin);
+    expect(previewResponse.status).toBe(200);
+    const preview = await json<{ rows: { username: string; class_name: string | null }[] }>(previewResponse);
+    expect(preview.rows).toEqual([
+      { username: "alice", email: "alice@example.test", display_name: "Alice", class_name: "高一（1）班", password_mode: "generated" },
+      { username: "bob", email: null, display_name: "Bob", class_name: "高一（2）班", password_mode: "specified" },
+    ]);
+
+    const issued = await issue(f, admin, csv);
+    const exported = await (await download(f, issued.download_url)).text();
+    expect(exported.replace(/^\uFEFF/, "").startsWith("username,email,display_name,password,class_name\n")).toBe(true);
+    expect(exported).toContain("高一（1）班");
+    const parsed = parseRoster(exported);
+    expect(parsed.map((row) => [row.username, row.class_name])).toEqual([
+      ["alice", "高一（1）班"], ["bob", "高一（2）班"],
+    ]);
+
+    const noPassword = await f.call("/api/v1/admin/accounts/batch/preview", {
+      csv: "username,email,display_name,class_name\ncarol,carol@example.test,Carol,高一（3）班",
+    }, admin);
+    expect(noPassword.status).toBe(200);
+    expect((await json<{ rows: { class_name: string | null }[] }>(noPassword)).rows[0]?.class_name).toBe("高一（3）班");
+
+    for (const invalid of ["名".repeat(65), "班级\u0001名"]) {
+      const response = await f.call("/api/v1/admin/accounts/batch/preview", {
+        csv: `username,email,display_name,password,class_name\nbad,bad@example.test,Bad,,${invalid}`,
+      }, admin);
+      expect(response.status).toBe(400);
+      expect(await json<{ error: { code: string } }>(response)).toMatchObject({ error: { code: "INVALID_CSV" } });
+    }
   });
 
   it("预览报告数据库用户名和邮箱冲突，但不会写库", async () => {
@@ -466,7 +505,7 @@ describe("M6.1 管理 API · 原子发号", () => {
     const bytes = new Uint8Array(await (await download(f, issued.download_url)).arrayBuffer());
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = new TextDecoder().decode(bytes);
-    expect(text).toContain("username,email,display_name,password");
+    expect(text).toContain("username,email,display_name,password,class_name");
     expect(text).toContain("alice,alice@example.test");
     expect(text).toContain("'=SUM(1,2)");
     expect(text).not.toContain(",=SUM(1,2)");
@@ -618,6 +657,56 @@ describe("M6.1 管理 API · 一次性下载与批次", () => {
   });
 });
 
+describe("M6.1 管理 API · 单独创建账号", () => {
+  it("管理员和教师可单独创建账号，返回一次性临时密码并写入审计", async () => {
+    const f = fixture();
+    const admin = await setup(f);
+    const response = await f.call("/api/v1/admin/accounts", {
+      username: "manual.one",
+      email: "manual@example.test",
+      display_name: "Manual One",
+      class_name: " 高一（1）班 ",
+      role: "student",
+    }, admin);
+    expect(response.status).toBe(201);
+    const created = await json<{ account: AdminAccount; temporary_password: string }>(response);
+    expect(created.temporary_password).toMatch(/\S+/);
+    expect(created.account).toMatchObject({
+      username: "manual.one",
+      email: "manual@example.test",
+      display_name: "Manual One",
+      class_name: "高一（1）班",
+      role: "student",
+      status: "active",
+      must_change_password: true,
+      batch_id: null,
+      batch_filename: null,
+    });
+    expect(await f.call("/api/v1/auth/login", {
+      identifier: "manual.one", password: created.temporary_password,
+    })).toMatchObject({ status: 200 });
+
+    expect((await f.call("/api/v1/admin/accounts", {
+      username: "manual.one", display_name: "Duplicate",
+    }, admin)).status).toBe(409);
+
+    const teacher = await createTeacher(f, admin);
+    const teacherCreated = await f.call("/api/v1/admin/accounts", {
+      username: "manual.student",
+      display_name: "Manual Student",
+    }, teacher.cookie);
+    expect(teacherCreated.status).toBe(201);
+    expect((await f.call("/api/v1/admin/accounts", {
+      username: "manual.teacher", display_name: "Manual Teacher", role: "teacher",
+    }, teacher.cookie)).status).toBe(403);
+
+    const auditCount = f.db.sqlite.prepare(
+      "SELECT COUNT(*) AS n FROM admin_audit_events WHERE action = 'account_created'",
+    ).get() as { n: number };
+    expect(auditCount.n).toBe(2);
+  });
+});
+
 describe("M6.1 管理 API · 学生账号", () => {
   it("支持搜索、状态/密码状态筛选与分页，管理员可管理全部角色", async () => {
     const f = fixture();
@@ -677,6 +766,18 @@ describe("M6.1 管理 API · 学生账号", () => {
     );
     expect(byDisplay.accounts.map((account) => account.id)).toEqual([alice.id]);
 
+    const classPatch = await f.call(`/api/v1/admin/accounts/${alice.id}`, { class_name: " 高一（1）班 " }, admin, "PATCH");
+    expect(classPatch.status).toBe(200);
+    expect((await json<{ account: AdminAccount }>(classPatch)).account.class_name).toBe("高一（1）班");
+    const byClass = await json<{ accounts: AdminAccount[] }>(
+      await f.call("/api/v1/admin/accounts?query=高一", undefined, admin),
+    );
+    expect(byClass.accounts.map((account) => account.id)).toEqual([alice.id]);
+    const clearedClass = await f.call(`/api/v1/admin/accounts/${alice.id}`, { class_name: null }, admin, "PATCH");
+    expect(clearedClass.status).toBe(200);
+    expect((await json<{ account: AdminAccount }>(clearedClass)).account.class_name).toBeNull();
+    expect((await f.call(`/api/v1/admin/accounts/${alice.id}`, { class_name: "名".repeat(65) }, admin, "PATCH")).status).toBe(400);
+
     const identityPatch = await f.call(`/api/v1/admin/accounts/${alice.id}`, {
       username: " Alice.Updated ", email: " ALICE.UPDATED@EXAMPLE.TEST ",
     }, admin, "PATCH");
@@ -726,7 +827,7 @@ describe("M6.1 管理 API · 学生账号", () => {
       expect((await f.call(`/api/v1/admin/accounts?${query}`, undefined, admin)).status).toBe(400);
     }
     const audited = f.db.sqlite.prepare("SELECT COUNT(*) AS n FROM admin_audit_events WHERE action = 'account_updated'").get();
-    expect(audited?.n).toBe(5);
+    expect(audited?.n).toBe(7);
   });
 
   it("乱码显示名不会出现在账号列表与登录信息中", async () => {
@@ -1115,11 +1216,12 @@ describe("M6.1 管理 API · 初始化迁移", () => {
   it("0001 保持基线，增量迁移与 schema.sql 是当前快照", () => {
     const root = new URL("../../migrations/", import.meta.url);
     expect(fs.readdirSync(root).filter((name) => name.endsWith(".sql")).sort()).toEqual(expect.arrayContaining([
-      "0001_init.sql", "0002_editor_publish.sql", "0004_password_reset.sql",
+      "0001_init.sql", "0002_editor_publish.sql", "0004_password_reset.sql", "0006_class_visibility.sql",
     ]));
     const baseline = fs.readFileSync(new URL("0001_init.sql", root), "utf8");
     const editorMigration = fs.readFileSync(new URL("0002_editor_publish.sql", root), "utf8");
     const resetMigration = fs.readFileSync(new URL("0004_password_reset.sql", root), "utf8");
+    const classMigration = fs.readFileSync(new URL("0006_class_visibility.sql", root), "utf8");
     const schema = fs.readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8");
     // 0001 是不可变基线，仍保留旧默认；0002 重建 courses 后才切换到 project.json。
     expect(baseline).toContain("entry TEXT NOT NULL DEFAULT 'start.txt'");
@@ -1130,6 +1232,10 @@ describe("M6.1 管理 API · 初始化迁移", () => {
     expect(resetMigration).toContain("CREATE TABLE IF NOT EXISTS password_resets");
     expect(resetMigration).toContain("token_hash TEXT NOT NULL UNIQUE");
     expect(schema).toContain("CREATE TABLE IF NOT EXISTS password_resets");
+    expect(classMigration).toContain("ADD COLUMN class_name TEXT");
+    expect(classMigration).toContain("ADD COLUMN visible_classes TEXT");
+    expect(schema).toContain("class_name TEXT");
+    expect(schema).toContain("visible_classes TEXT");
   });
 
   it("用户角色约束仅允许 student、teacher、admin，拒绝 member", () => {

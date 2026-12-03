@@ -1,11 +1,13 @@
 -- CodeQuest current schema snapshot. Bootstrap history remains in migrations/0001_init.sql;
--- apply migrations in filename order; 0004 adds reset credentials, 0005 adds settings.
+-- apply migrations in filename order; 0004 adds reset credentials, 0005 adds settings,
+-- 0006 adds student class membership and per-class course visibility.
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
   email TEXT UNIQUE,
   display_name TEXT,
+  class_name TEXT,
   role TEXT NOT NULL CHECK (role IN ('student','teacher','admin')),
   status TEXT NOT NULL CHECK (status IN ('active','disabled')),
   password_hash TEXT,
@@ -82,6 +84,7 @@ CREATE TABLE IF NOT EXISTS courses (
   bytes INTEGER NOT NULL,
   sha256 TEXT NOT NULL,
   enabled INTEGER NOT NULL DEFAULT 1,
+  visible_classes TEXT,
   created_by TEXT REFERENCES users(id),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -226,3 +229,4 @@ CREATE INDEX IF NOT EXISTS idx_admin_audit_events_target
 
 CREATE INDEX IF NOT EXISTS idx_users_role_status ON users(role, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_users_role_password_state ON users(role, must_change_password);
+CREATE INDEX IF NOT EXISTS idx_users_role_class ON users(role, class_name);

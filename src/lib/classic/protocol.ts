@@ -13,6 +13,11 @@ export const classicAttemptRunSchema = z.object({
   exitCode: z.number().int().min(0).max(255),
 }).strict();
 
+export const classicAttemptCheckSchema = z.object({
+  checkId: classicIdSchema,
+  passed: z.boolean(),
+}).strict();
+
 export const classicAttemptRequestSchema = z.object({
   attemptId: z.uuid(),
   courseVersion: classicSemverSchema,
@@ -22,6 +27,7 @@ export const classicAttemptRequestSchema = z.object({
   codeHash: z.string().regex(/^[a-f0-9]{64}$/, "codeHash 必须是 SHA-256 十六进制摘要"),
   introTrace: classicDialogueTraceSchema,
   runs: z.array(classicAttemptRunSchema).min(1).max(50),
+  checks: z.array(classicAttemptCheckSchema).max(32).default([]),
 }).strict().refine((value) => value.runs.reduce((sum, run) =>
   sum + encoder.encode(run.stdout).byteLength + encoder.encode(run.stderr).byteLength, 0) <= 4 * maxOutputBytes,
 "一次 attempt 的 stdout/stderr 总计不能超过 4 MiB");
@@ -67,6 +73,7 @@ export type ClassicCaseVerdict = ClassicPublicCaseVerdict | ClassicMinimalCaseVe
 export type ClassicFailureReason = z.infer<typeof classicFailureReasonSchema>;
 export type ClassicAttemptRequest = z.infer<typeof classicAttemptRequestSchema>;
 export type ClassicAttemptRun = z.infer<typeof classicAttemptRunSchema>;
+export type ClassicAttemptCheck = z.infer<typeof classicAttemptCheckSchema>;
 export type ClassicCompletionRequest = z.infer<typeof classicCompletionRequestSchema>;
 export type ClassicNarrativeRequest = z.infer<typeof classicNarrativeRequestSchema>;
 
@@ -75,6 +82,7 @@ export interface ClassicAttemptVerdict {
   passed: boolean;
   score: number;
   results: ClassicCaseVerdict[];
+  checks?: Array<{ checkId: string; passed: boolean }>;
   completionId?: string;
   outroDialogueId?: string;
   createdAt: string;

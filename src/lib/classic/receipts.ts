@@ -11,6 +11,7 @@ export function receiptVerdict(receipt: ClassicAttemptReceipt): ClassicAttemptVe
     passed: receipt.passed,
     score: receipt.score,
     results: receipt.verdict.results,
+    ...(receipt.verdict.checks ? { checks: receipt.verdict.checks } : {}),
     ...(receipt.completionId ? { completionId: receipt.completionId } : {}),
     ...(receipt.outroDialogueId ? { outroDialogueId: receipt.outroDialogueId } : {}),
     createdAt: receipt.createdAt,

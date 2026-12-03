@@ -6,6 +6,7 @@
   "title": "第一行代码：JavaScript 四关挑战",
   "summary": "从输出一行文字，到处理输入、比较数值和编写循环。",
   "langs": ["javascript"],
+  "c2wMode": false,
   "difficulty": "beginner",
   "version": "1.0.0",
   "chapters": [

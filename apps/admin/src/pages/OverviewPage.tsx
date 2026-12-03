@@ -49,7 +49,7 @@ export function OverviewPage({ role, config, configLoading, configError, onReloa
           <section className="metric-grid" aria-label={t("overview.statsLabel")}>
             <MetricCard icon={Users} tone="indigo" locale={locale} label={t("overview.students")} value={data.accounts.total} detail={t("overview.activeCount", { count: formatNumber(data.accounts.active, locale) })} onClick={() => navigate("accounts")} />
             <MetricCard icon={Send} tone="amber" locale={locale} label={t("overview.pendingBatches")} value={data.batches.pending} detail={t("overview.downloadedCount", { count: formatNumber(data.batches.downloaded, locale) })} onClick={() => navigate("batches")} />
-            <MetricCard icon={BookOpen} tone="emerald" locale={locale} label={t("overview.enabledCourses")} value={data.courses.enabled} detail={t("overview.coursesUnavailable")} onClick={() => navigate("courses")} />
+            <MetricCard icon={BookOpen} tone="emerald" locale={locale} label={t("overview.enabledCourses")} value={data.courses.enabled} detail={t("overview.coursesManage")} onClick={() => navigate("courses")} />
             <MetricCard icon={KeyRound} tone="rose" locale={locale} label={t("overview.awaitingPassword")} value={data.accounts.password_change_required} detail={t("overview.passwordFirstLogin")} onClick={() => navigate("accounts")} />
           </section>
 

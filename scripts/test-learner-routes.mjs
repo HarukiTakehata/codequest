@@ -284,7 +284,7 @@ try {
         challenge: { id: "ch_l1", title: "Hello", description: "**目标**：输出 hello。\n\n行内公式 $a^2+b^2=c^2$。\n\n$$\\frac{a}{b}$$", lang: "javascript", mode: "code", template: "console.log('hi')\n", goals: [], requireAllGoals: false, presetFiles: {} },
         testCases: [{ id: "c1", name: "case 1", stdin: "", expected: "hello\n", mode: "eol", visibility: "public" }, { id: "c2", name: "隐藏标题", stdin: "", visibility: "title" }, { id: "h1", stdin: "", visibility: "hidden" }],
         dialogues: {
-          intro: { id: "d1", title: "Intro", startNodeId: "n1", speakers: [{ id: "m", name: "导师", subtitle: "编程引路人", portraitMediaId: "mentor" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "开始吧", voiceMediaId: "intro", guide: { target: "levels", title: "选择关卡" }, next: "n2" }, { id: "n2", type: "end" }] },
+          intro: { id: "d1", title: "Intro", startNodeId: "n1", speakers: [{ id: "m", name: "导师", subtitle: "编程引路人", portraitMediaId: "mentor" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "第一句", voiceMediaId: "intro", next: "n2" }, { id: "n2", type: "line", speakerId: "m", text: "开始吧", guide: { target: "levels", title: "选择关卡" }, next: "n3" }, { id: "n3", type: "end" }] },
           outro: { id: "d2", title: "Outro", startNodeId: "n1", speakers: [{ id: "m", name: "导师" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "完成", next: "n2" }, { id: "n2", type: "end" }] },
         },
         media: { mentor: ["sounds/mentor.png"], intro: ["media/intro.wav"] },
@@ -398,11 +398,6 @@ try {
   assert.equal(new URL(page.url()).pathname, "/courses/classic-demo");
   assert.equal(new URL(page.url()).searchParams.get("level"), "l1");
   await page.getByTestId("tour-replay").waitFor();
-  await page.locator(".driver-popover, .driver-overlay").first().waitFor({ timeout: 3000 }).catch(() => {});
-  const hasTour = await page.locator(".driver-popover").count();
-  if (hasTour > 0) {
-    await page.locator(".driver-tour-noshow, .driver-popover-close-btn").first().click({ timeout: 2000 }).catch(() => {});
-  }
   await page.getByRole("heading", { name: "Intro", exact: true }).waitFor();
   const introFrame = page.getByTestId("classic-dialogue-frame");
   await introFrame.waitFor({ state: "visible" });
@@ -590,14 +585,15 @@ try {
   assert.ok(plainDialogueLayout.top >= 68 && plainDialogueLayout.top <= 100, "无头像对话应位于页头下方");
   assert.equal(plainDialogueLayout.placeholderPlacement, "mid-top", "无头像对话应保留 mid-top 布局占位");
   assert.ok(Math.abs(plainDialogueLayout.placeholderWidth - plainDialogueLayout.frameWidth) <= 1 && Math.abs(plainDialogueLayout.placeholderHeight - plainDialogueLayout.frameHeight) <= 1, "无头像固定对话应保留等尺寸占位");
-  const dialogueMode = page.locator(".classic-dialogue-mode");
-  await dialogueMode.getByRole("button", { name: "自动", exact: true }).click();
-  assert.equal(await dialogueMode.getByRole("button", { name: "自动", exact: true }).getAttribute("aria-pressed"), "true");
+  const dialogueMode = page.getByTestId("classic-dialogue-mode-toggle");
+  await dialogueMode.click();
+  assert.equal(await dialogueMode.getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator(".classic-dialogue-manual-hint").count(), 0, "自动模式应隐藏手动箭头");
   await page.getByRole("button", { name: "跳过", exact: true }).first().click();
   await page.locator(".driver-popover").waitFor({ timeout: 3000 });
   assert.equal(await page.locator(".driver-popover-title").innerText(), "选择关卡");
   assert.match(await page.locator(".driver-popover-description").innerText(), /开始吧/);
+  assert.equal(await page.locator(".classic-dialogue").count(), 0, "带引导的台词应隐藏对话框并由引导替换");
   await page.getByTestId("tour-skip").click();
   await page.locator(".driver-popover").waitFor({ state: "detached" });
   await page.getByTestId("classic-submit").waitFor();
@@ -653,7 +649,7 @@ try {
   const classicOverflowAfterJump = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
   assert.ok(classicOverflowAfterJump.scrollWidth <= classicOverflowAfterJump.clientWidth + 1, "目录跳转后 600px classic 不应横向滚动");
   await page.setViewportSize({ width: 1280, height: 900 });
-  console.log("PASS 经典课程深链接、桌面折叠目录、移动目录抽屉/键盘关闭/关卡跳转、左上角固定头像对话、mid-top 固定无头像对话及占位、对话推进、提交判题、引导跳过/不重复/600px 不自动弹出");
+  console.log("PASS 经典课程深链接、桌面折叠目录、移动目录抽屉/键盘关闭/关卡跳转、左上角固定头像对话、mid-top 固定无头像对话及占位、对话推进、提交判题、引导台词替换对话框并在关闭后继续、600px 无横向滚动");
 
   await page.goto(`${origin}/container`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: /Container Shell/ }).waitFor();

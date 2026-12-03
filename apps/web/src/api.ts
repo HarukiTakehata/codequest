@@ -1,3 +1,5 @@
+import type { InspectorRuntimeCheck } from "@codequest/runtime-shell/src/container-inspector-protocol";
+
 export interface ApiErrorShape { code: string; message: string }
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -41,6 +43,8 @@ export interface CourseInfo {
   id: string; slug: string; title: string; summary: string;
   langs: string[]; difficulty: string; version: number;
   kind?: "rpgjs" | "classic";
+  /** Classic only: replace the learner code editor with the c2w terminal. */
+  c2wMode?: boolean;
 }
 
 export type CoursePack = Record<string, string>;
@@ -145,8 +149,18 @@ export interface ClassicTestCaseView {
 
 export interface ClassicLevelDetail {
   courseVersion: string; revision: number;
-  level: ClassicLevelSummary & { chapterId: string };
-  challenge: { id: string; title: string; description: string; lang: string; mode: string; template: string; templates?: Partial<Record<string, string>>; goals: unknown[]; requireAllGoals: boolean; presetFiles: Record<string, string>; termMode?: string; hint?: string } | null;
+  level: ClassicLevelSummary & { chapterId: string; teacherContent?: string };
+  challenge: {
+    id: string; title: string; description: string; lang: string; mode: "code" | "term"; termMode?: "script" | "explore";
+    template: string; templates?: Partial<Record<string, string>>; goals: unknown[];
+    requireAllGoals: boolean; presetFiles: Record<string, string>;
+    c2w?: {
+      command: string[];
+      cwd?: string;
+      runtimeChecks?: Array<{ id: string; name?: string; check: InspectorRuntimeCheck }>;
+    };
+    hint?: string;
+  } | null;
   testCases: ClassicTestCaseView[];
   dialogues: { intro?: ClassicDialogue; outro?: ClassicDialogue };
   /** Project-level speaker registry shared by all dialogues of the course. */
@@ -161,12 +175,13 @@ export interface ClassicCaseVerdict {
 }
 export interface ClassicAttemptVerdict {
   attemptId: string; passed: boolean; score: number; results: ClassicCaseVerdict[];
+  checks?: Array<{ checkId: string; passed: boolean }>;
   completionId?: string; outroDialogueId?: string; createdAt: string; progress: ClassicOutline["progress"];
 }
 export const classic = {
   outline: (id: string) => request<ClassicOutline>(`/api/v1/courses/${id}/classic`),
   level: (id: string, levelId: string) => request<ClassicLevelDetail>(`/api/v1/courses/${id}/classic/levels/${encodeURIComponent(levelId)}`),
-  attempt: (id: string, levelId: string, body: { attemptId: string; courseVersion: string; baseRevision: number; levelId: string; challengeId: string; codeHash: string; introTrace: Array<{ nodeId: string; optionId: string }>; runs: Array<{ caseId: string; stdout: string; stderr: string; exitCode: number }> }) =>
+  attempt: (id: string, levelId: string, body: { attemptId: string; courseVersion: string; baseRevision: number; levelId: string; challengeId: string; codeHash: string; introTrace: Array<{ nodeId: string; optionId: string }>; runs: Array<{ caseId: string; stdout: string; stderr: string; exitCode: number }>; checks?: Array<{ checkId: string; passed: boolean }> }) =>
     request<{ verdict: ClassicAttemptVerdict }>(`/api/v1/courses/${id}/classic/levels/${encodeURIComponent(levelId)}/attempt`, { method: "POST", body: JSON.stringify(body) }),
   complete: (id: string, levelId: string, body: { completionId: string; baseRevision: number; outroTrace?: Array<{ nodeId: string; optionId: string }> }) =>
     request<{ completion: { completionId: string; levelId: string; completedAt: string }; progress: ClassicOutline["progress"] }>(`/api/v1/courses/${id}/classic/levels/${encodeURIComponent(levelId)}/complete`, { method: "POST", body: JSON.stringify(body) }),

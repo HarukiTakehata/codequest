@@ -144,7 +144,7 @@ export function BatchWizard({ ttlHours, role, onCreated }: BatchWizardProps) {
   };
 
   const downloadTemplate = () => {
-    downloadText("codequest-accounts-template.csv", "username,email,display_name,password\n");
+    downloadText("codequest-accounts-template.csv", "username,email,display_name,password,class_name\n");
     toast(t("batches.wizard.templateDownloaded"), "info");
   };
 
@@ -256,7 +256,7 @@ export function BatchWizard({ ttlHours, role, onCreated }: BatchWizardProps) {
             </select>
           </label>
           {!canChooseRole && <p className="field-hint">{t("batches.wizard.roleHint")}</p>}
-          <div className="csv-format-note"><FileSpreadsheet size={17} /><span>{t("batches.wizard.formatPrefix")}<code>username,email,display_name[,password]</code>{" "}{t("batches.wizard.formatDetails")}</span></div>
+          <div className="csv-format-note"><FileSpreadsheet size={17} /><span>{t("batches.wizard.formatPrefix")}<code>username,email,display_name[,password][,class_name]</code>{" "}{t("batches.wizard.formatDetails")}</span></div>
           <InlineFieldError>{error}</InlineFieldError>
           <div className="wizard-actions"><span>{csv.trim() ? t("batches.wizard.rowsImported", { count: formatNumber(csv.split(/\r?\n/).filter((line) => line.trim()).length, locale) }) : t("batches.wizard.notImported")}</span><Button onClick={() => void check()} loading={busy} disabled={!csv.trim()}>{t("batches.wizard.check")}<ArrowRight size={17} /></Button></div>
         </div>
@@ -280,8 +280,8 @@ export function BatchWizard({ ttlHours, role, onCreated }: BatchWizardProps) {
           )}
           <div className="table-wrap preview-table-wrap">
             <table className="data-table preview-table">
-              <thead><tr><th>#</th><th>{t("accounts.username")}</th><th>{t("accounts.email")}</th><th>{t("accounts.displayName")}</th><th>{t("batches.wizard.initialPassword")}</th></tr></thead>
-              <tbody>{preview.rows.map((row, index) => <tr key={`${row.username}-${index}`}><td>{formatNumber(index + 1, locale)}</td><td className="mono">{row.username}</td><td>{row.email || "—"}</td><td>{row.display_name || "—"}</td><td><Badge tone={row.password_mode === "generated" ? "info" : "warning"}>{t(row.password_mode === "generated" ? "batches.wizard.passwordGenerated" : "batches.wizard.passwordSpecified")}</Badge></td></tr>)}</tbody>
+              <thead><tr><th>#</th><th>{t("accounts.username")}</th><th>{t("accounts.email")}</th><th>{t("accounts.displayName")}</th><th>{t("accounts.className")}</th><th>{t("batches.wizard.initialPassword")}</th></tr></thead>
+              <tbody>{preview.rows.map((row, index) => <tr key={`${row.username}-${index}`}><td>{formatNumber(index + 1, locale)}</td><td className="mono">{row.username}</td><td>{row.email || "—"}</td><td>{row.display_name || "—"}</td><td>{row.class_name || "—"}</td><td><Badge tone={row.password_mode === "generated" ? "info" : "warning"}>{t(row.password_mode === "generated" ? "batches.wizard.passwordGenerated" : "batches.wizard.passwordSpecified")}</Badge></td></tr>)}</tbody>
             </table>
           </div>
           <label className="confirm-checkbox"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} disabled={preview.conflicts.length > 0 || busy} /><span>{t("batches.wizard.confirm", { count: formatNumber(preview.count, locale), role: batchRoleLabel })}</span></label>

@@ -10,6 +10,7 @@ export function buildClassicAttemptBody(args: {
   codeHash: string;
   introTrace: DialogueTraceEntry[];
   runs: Array<{ caseId: string; stdout: string; stderr: string; exitCode: number }>;
+  checks?: Array<{ checkId: string; passed: boolean }>;
 }) {
   return {
     attemptId: args.attemptId,
@@ -20,6 +21,7 @@ export function buildClassicAttemptBody(args: {
     codeHash: args.codeHash,
     introTrace: args.introTrace,
     runs: args.runs,
+    checks: args.checks ?? [],
   };
 }
 

@@ -45,19 +45,19 @@ describe("账号标识规范化", () => {
 
   it("CSV 固定三/四列，支持空邮箱、默认显示名与规范化", () => {
     expect(parseRoster("username,email,display_name\n Alice , ALICE@Example.Test ,\n用户名,,,")).toEqual([
-      { username: "alice", email: "alice@example.test", display_name: "alice", line: 2 },
-      { username: "用户名", email: null, display_name: "用户名", line: 3 },
+      { username: "alice", email: "alice@example.test", display_name: "alice", class_name: null, line: 2 },
+      { username: "用户名", email: null, display_name: "用户名", class_name: null, line: 3 },
     ]);
     expect(parseRoster("bob,,Bob,specified-password-123")[0]).toEqual({
-      username: "bob", email: null, display_name: "Bob", password: "specified-password-123", line: 1,
+      username: "bob", email: null, display_name: "Bob", class_name: null, password: "specified-password-123", line: 1,
     });
     expect(() => parseRoster("email,display_name\nalice@example.test,Alice")).toThrow(/每行/);
-    expect(() => parseRoster("alice,alice@example.test")).toThrow(/三列或四列/);
+    expect(() => parseRoster("alice,alice@example.test")).toThrow(/三至五列/);
   });
 
   it("CSV 导出固定为 username,email,display_name,password，并保留空邮箱", () => {
     const csv = rosterToCsv([{ username: "alice", email: null, display_name: "Alice", password: "Cq!generated" }]);
-    expect(csv.startsWith("\uFEFFusername,email,display_name,password\nalice,,Alice,Cq!generated\n")).toBe(true);
+    expect(csv.startsWith("\uFEFFusername,email,display_name,password,class_name\nalice,,Alice,Cq!generated,\n")).toBe(true);
     expect(parseRoster(csv)[0]).toMatchObject({ username: "alice", email: null, display_name: "Alice" });
   });
 });

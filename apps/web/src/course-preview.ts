@@ -1,4 +1,8 @@
 import type { CoursePack } from "./api";
+import type { EventJson } from "@codequest/event-runtime";
+import { parseCourseContent } from "./rpgjs-player/content";
+import { PLACEHOLDER_TILESET_ID, PLACEHOLDER_TILE_STYLES } from "./rpgjs-player/placeholders";
+import type { RpgjsPlayerCourse, PlayerCell, PlayerLayer, PlayerMap, PlayerObject, PlayerTileset } from "./rpgjs-player/types";
 
 export type PreviewErrorCode =
   | "LEGACY_FORMAT_REMOVED"
@@ -30,9 +34,14 @@ interface ProjectMeta {
   id: string;
   slug: string;
   title: string;
+  summary?: string;
   start: { mapId: string; spawn: { x: number; y: number }; spawnDirection: "up" | "down" | "left" | "right" };
-  maps: Array<{ id: string; name: string; file: string; width: number; height: number }>;
+  maps: Array<{
+    id: string; name: string; file: string; width: number; height: number;
+    entrances?: Array<{ name: string; x: number; y: number }>;
+  }>;
   tilesets: Array<{ id: string; file: string; tileWidth: number; tileHeight: number }>;
+  variables?: Array<{ key: string; default: string | number | boolean | null; description?: string }>;
 }
 
 export interface PreviewTileset {
@@ -48,6 +57,8 @@ export interface PreviewTileset {
   image?: string;
   imageWidth?: number;
   imageHeight?: number;
+  /** Stable tile keys and collision flags carried by the published TSX. */
+  tiles?: Array<{ key: string; x: number; y: number; collision: boolean }>;
 }
 
 export interface PreviewLayer {
@@ -95,6 +106,7 @@ interface ParsedTsx {
   imageSource?: string;
   imageWidth?: number;
   imageHeight?: number;
+  tiles: Array<{ key: string; x: number; y: number; collision: boolean }>;
 }
 
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -155,8 +167,23 @@ function parseProject(pack: CoursePack): ProjectMeta {
       !SAFE_MAP_FILE.test(item.file) || !Number.isInteger(item.width) || !Number.isInteger(item.height) || Number(item.width) <= 0 || Number(item.height) <= 0) {
       throw new CoursePreviewError("PROJECT_INVALID", `project.json maps[${index}] is invalid`, "project.json");
     }
-    return { id: item.id, name: item.name, file: item.file, width: Number(item.width), height: Number(item.height) };
+    const entrances = Array.isArray(item.entrances)
+      ? item.entrances.flatMap((entry) => {
+        if (!isRecord(entry) || typeof entry.name !== "string" || !Number.isInteger(entry.x) || !Number.isInteger(entry.y)) return [];
+        return [{ name: entry.name, x: Number(entry.x), y: Number(entry.y) }];
+      })
+      : undefined;
+    return {
+      id: item.id, name: item.name, file: item.file, width: Number(item.width), height: Number(item.height),
+      ...(entrances?.length ? { entrances } : {}),
+    };
   });
+  const variables = Array.isArray(value.variables)
+    ? value.variables.flatMap((entry) => {
+      if (!isRecord(entry) || typeof entry.key !== "string" || !["string", "number", "boolean"].includes(typeof entry.default) && entry.default !== null) return [];
+      return [{ key: entry.key, default: entry.default as string | number | boolean | null, ...(typeof entry.description === "string" ? { description: entry.description } : {}) }];
+    })
+    : undefined;
   const tilesets = value.tilesets.map((item, index) => {
     if (!isRecord(item) || typeof item.id !== "string" || typeof item.file !== "string" || !SAFE_TILESET_FILE.test(item.file) ||
       !Number.isInteger(item.tileWidth) || !Number.isInteger(item.tileHeight) || Number(item.tileWidth) < 8 || Number(item.tileHeight) < 8) {
@@ -166,8 +193,10 @@ function parseProject(pack: CoursePack): ProjectMeta {
   });
   return {
     id: value.id, slug: value.slug, title: value.title,
+    ...(typeof value.summary === "string" ? { summary: value.summary } : {}),
     start: { mapId: value.start.mapId, spawn: { x: Number(spawn.x), y: Number(spawn.y) }, spawnDirection: direction as ProjectMeta["start"]["spawnDirection"] },
     maps, tilesets,
+    ...(variables?.length ? { variables } : {}),
   };
 }
 
@@ -216,6 +245,17 @@ function parseTmx(text: string, path: string): ParsedTmx {
   return { width, height, tileWidth, tileHeight, references, layers };
 }
 
+function xmlPropertyMap(text: string): Map<string, string> {
+  const properties = new Map<string, string>();
+  for (const match of text.matchAll(/<property\b([^>]*?)(?:\/>|>([\s\S]*?)<\/property>)/g)) {
+    const tag = `<property${match[1]}>`;
+    const name = attributes(tag).name;
+    if (!name) continue;
+    properties.set(decodeXml(name), decodeXml(attributes(tag).value ?? match[2] ?? ""));
+  }
+  return properties;
+}
+
 function parseTsx(text: string, path: string, fallback?: { tileWidth: number; tileHeight: number }): ParsedTsx {
   if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new CoursePreviewError("TILESET_MISSING", "TSX must not contain DTD or entity declarations", path);
   const root = text.match(/<tileset\b[^>]*>/)?.[0];
@@ -233,12 +273,40 @@ function parseTsx(text: string, path: string, fallback?: { tileWidth: number; ti
   if (!tileWidth || !tileHeight || tileWidth < 8 || tileHeight < 8 || tileWidth > 128 || tileHeight > 128 || tileCount < 1 || columns < 1 || margin < 0 || spacing < 0) {
     throw new CoursePreviewError("TILESET_MISSING", "TSX tile metadata is invalid", path);
   }
+  const declared = [...text.matchAll(/<tile\b([^>]*?)(?:\/>|>([\s\S]*?)<\/tile>)/g)].map((match, index) => {
+    const tileTag = `<tile${match[1]}>`;
+    const localId = Number(attributes(tileTag).id);
+    const id = Number.isInteger(localId) && localId >= 0 ? localId : index;
+    const properties = xmlPropertyMap(match[2] ?? "");
+    return {
+      key: properties.get("tileKey") ?? String(id + 1),
+      x: integerProperty(properties, "atlasX") ?? margin + (id % columns) * (tileWidth! + spacing),
+      y: integerProperty(properties, "atlasY") ?? margin + Math.floor(id / columns) * (tileHeight! + spacing),
+      collision: properties.get("collision") === "true",
+    };
+  });
+  const tiles = declared.length >= tileCount
+    ? declared
+    : Array.from({ length: tileCount }, (_, index) => declared[index] ?? {
+      key: String(index + 1),
+      x: margin + (index % columns) * (tileWidth! + spacing),
+      y: margin + Math.floor(index / columns) * (tileHeight! + spacing),
+      collision: false,
+    });
   return {
     tileWidth, tileHeight, tileCount, columns,
     margin, spacing,
     imageSource: imageTag ? attributes(imageTag).source : undefined,
     imageWidth, imageHeight,
+    tiles,
   };
+}
+
+function integerProperty(properties: Map<string, string>, name: string): number | undefined {
+  const value = properties.get(name);
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? parsed : undefined;
 }
 
 function resolvePackageReference(fromFile: string, source: string): string {
@@ -384,7 +452,7 @@ function buildTilesets(pack: CoursePack, project: ProjectMeta, mapFile: string, 
     result.push({
       id: tilesetIdForFile(project, file), file, firstGid, tileCount: parsed.tileCount, columns: parsed.columns,
       tileWidth: parsed.tileWidth, tileHeight: parsed.tileHeight, margin: parsed.margin, spacing: parsed.spacing,
-      image, imageWidth: parsed.imageWidth, imageHeight: parsed.imageHeight,
+      image, imageWidth: parsed.imageWidth, imageHeight: parsed.imageHeight, tiles: parsed.tiles,
     });
   }
   result.sort((a, b) => a.firstGid - b.firstGid);
@@ -432,5 +500,145 @@ export function parseCoursePreview(pack: CoursePack): CoursePreview {
       layers: parsedMap.layers, tilesets: buildTilesets(pack, project, meta.file, parsedMap),
     },
     spawn: { ...project.start.spawn, direction: project.start.spawnDirection },
+  };
+}
+
+function playerTileset(tileset: PreviewTileset): PlayerTileset {
+  const tiles = (tileset.tiles ?? Array.from({ length: tileset.tileCount }, (_, index) => ({
+    key: String(index + 1),
+    x: tileset.margin + (index % tileset.columns) * (tileset.tileWidth + tileset.spacing),
+    y: tileset.margin + Math.floor(index / tileset.columns) * (tileset.tileHeight + tileset.spacing),
+    collision: false,
+  }))).map((tile) => ({
+    key: tile.key,
+    x: tile.x,
+    y: tile.y,
+    width: tileset.tileWidth,
+    height: tileset.tileHeight,
+    ...(tile.collision ? { collision: true } : {}),
+    ...(tileset.id === PLACEHOLDER_TILESET_ID ? PLACEHOLDER_TILE_STYLES[tile.key] ?? {} : {}),
+  }));
+  return {
+    id: tileset.id,
+    name: tileset.id,
+    tileWidth: tileset.tileWidth,
+    tileHeight: tileset.tileHeight,
+    columns: tileset.columns,
+    ...(tileset.image ? { image: tileset.image } : {}),
+    tiles,
+  };
+}
+
+function gidToCell(gid: number, tilesets: PreviewTileset[], mapFile: string): PlayerCell {
+  const value = gid & GID_MASK;
+  if (value === 0) return null;
+  const tileset = tilesets.find((item) => value >= item.firstGid && value < item.firstGid + item.tileCount);
+  if (!tileset) throw new CoursePreviewError("MAP_INVALID", `Tile GID ${value} has no tileset`, mapFile);
+  const local = value - tileset.firstGid;
+  return { tilesetId: tileset.id, tileKey: tileset.tiles?.[local]?.key ?? String(local + 1) };
+}
+
+function parseObjects(text: string, tileWidth: number, tileHeight: number): PlayerObject[] {
+  const section = /<objectgroup\b[^>]*name\s*=\s*["']events["'][^>]*>([\s\S]*?)<\/objectgroup>/.exec(text)?.[1] ?? "";
+  return [...section.matchAll(/<object\b([^>]*)>/g)].map((match, index) => {
+    const objectTag = `<object${match[1]}>`;
+    const objectAttributes = attributes(objectTag);
+    const eventId = objectAttributes.eventId ?? objectAttributes.name ?? `event-${index + 1}`;
+    const x = Math.round(Number(objectAttributes.x ?? 0) / tileWidth);
+    const y = Math.round(Number(objectAttributes.y ?? 0) / tileHeight);
+    const zone = objectAttributes.width !== undefined && objectAttributes.height !== undefined;
+    return {
+      id: `obj-${index + 1}`,
+      eventId,
+      kind: zone ? "zone" as const : "point" as const,
+      x: Number.isFinite(x) ? x : 0,
+      y: Number.isFinite(y) ? y : 0,
+      ...(zone ? {
+        width: Math.max(1, Math.round(Number(objectAttributes.width) / tileWidth)),
+        height: Math.max(1, Math.round(Number(objectAttributes.height) / tileHeight)),
+      } : {}),
+    };
+  });
+}
+
+function parseEvents(pack: CoursePack): EventJson[] {
+  const events: EventJson[] = [];
+  for (const [path, text] of Object.entries(pack)) {
+    if (!path.startsWith("events/") || !path.endsWith(".json")) continue;
+    try {
+      const value: unknown = JSON.parse(text);
+      if (isRecord(value) && typeof value.id === "string" && isRecord(value.trigger) && Array.isArray(value.blocks)) {
+        events.push(value as unknown as EventJson);
+      }
+    } catch {
+      // A damaged event file should not hide an otherwise playable map.
+    }
+  }
+  return events;
+}
+
+/**
+ * Full learner model for every map in a published RPGJS pack. The editor iframe
+ * builds the same shape from its draft, so both surfaces render one UI.
+ */
+export function parseRpgjsCourse(pack: CoursePack): RpgjsPlayerCourse {
+  if (!isRecord(pack)) throw new CoursePreviewError("PROJECT_INVALID", "Course pack must be an object");
+  const project = parseProject(pack);
+  const tilesets: Record<string, PlayerTileset> = {};
+  const maps: Record<string, PlayerMap> = {};
+  for (const meta of project.maps) {
+    const mapText = pack[meta.file];
+    if (mapText === undefined) throw new CoursePreviewError("MAP_MISSING", `Map file is missing: ${meta.file}`, meta.file);
+    const parsedMap = parseTmx(mapText, meta.file);
+    if (parsedMap.width !== meta.width || parsedMap.height !== meta.height) {
+      throw new CoursePreviewError("MAP_INVALID", "TMX dimensions do not match project.json", meta.file);
+    }
+    const previewTilesets = buildTilesets(pack, project, meta.file, parsedMap);
+    for (const tileset of previewTilesets) {
+      if (!tilesets[tileset.id]) tilesets[tileset.id] = playerTileset(tileset);
+    }
+    const layers: PlayerLayer[] = parsedMap.layers.map((layer) => ({
+      id: layer.name,
+      name: layer.name,
+      kind: layer.collision ? "collision" : "tiles",
+      visible: layer.visible,
+      opacity: 1,
+      data: layer.collision
+        ? layer.cells.map((cell) => (cell ? 1 : 0))
+        : layer.cells.map((cell) => gidToCell(cell, previewTilesets, meta.file)),
+    }));
+    maps[meta.id] = {
+      id: meta.id,
+      name: meta.name,
+      width: parsedMap.width,
+      height: parsedMap.height,
+      tileWidth: parsedMap.tileWidth,
+      tileHeight: parsedMap.tileHeight,
+      layers,
+      objects: parseObjects(mapText, parsedMap.tileWidth, parsedMap.tileHeight),
+      ...(meta.entrances ? { entrances: meta.entrances } : {}),
+    };
+  }
+  const start = maps[project.start.mapId];
+  if (!start) throw new CoursePreviewError("START_MAP_MISSING", `Entry map does not exist: ${project.start.mapId}`, "project.json");
+  if (project.start.spawn.x >= start.width || project.start.spawn.y >= start.height ||
+    start.layers.some((layer) => layer.kind === "collision" && layer.data[project.start.spawn.y * start.width + project.start.spawn.x] === 1)) {
+    throw new CoursePreviewError("SPAWN_BLOCKED", "Spawn is outside the map or blocked", "project.json");
+  }
+  const content = parseCourseContent(pack);
+  return {
+    project: {
+      id: project.id,
+      slug: project.slug,
+      title: project.title,
+      ...(project.summary === undefined ? {} : { summary: project.summary }),
+      start: { mapId: project.start.mapId, spawn: project.start.spawn, spawnDirection: project.start.spawnDirection },
+      ...(project.variables ? { variables: project.variables } : {}),
+    },
+    maps,
+    tilesets,
+    events: parseEvents(pack),
+    challenges: content.challenges,
+    judges: content.judges,
   };
 }

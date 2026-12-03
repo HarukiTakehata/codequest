@@ -19,6 +19,9 @@ const bochsCargoSetup = [
   "RUN rustup target add wasm32-unknown-unknown wasm32-wasi",
 ].join("\n");
 source = source.replace("FROM rust:1.74.1-bookworm AS bochs-dev-common", bochsCargoSetup);
+// c2w 默认 Dockerfile 有一个未固定 tag 的 `FROM ubuntu`；离线/国内环境会尝试
+// 拉取 ubuntu:latest 并超时。固定到本地缓存的 22.04，保持构建可复现。
+source = source.replace(/^FROM ubuntu(\s+AS\s+.+)?$/gm, (_line, suffix = "") => `FROM ubuntu:22.04${suffix}`);
 const stageEnv = `ENV DEBIAN_FRONTEND=noninteractive \\
     GIT_CONFIG_COUNT=1 \\
     GIT_CONFIG_KEY_0=url.https://gh-proxy.org/https://github.com/.insteadOf \\

@@ -14,6 +14,7 @@ classic 是独立课程类型：以章节和关卡推进，以“完成题目”
 - 新用户通常只解锁第一关；只有服务端确认判题通过并完成出场对话后，下一关才解锁。
 - 已完成关卡可重练，不重复发放首次奖励，也不会锁回后续关卡。
 - 锁定关卡会说明原因；直接打开锁定深链接不会绕过解锁规则。
+- 关卡可配置 `teacherContent` Markdown 课程文档，显示在关卡说明与判题/对话区之间；编辑器在「关卡」选项卡底部编辑。
 
 ## 对话
 
@@ -43,7 +44,7 @@ $$
 
 :::note 首版范围
 
-classic 首版复用 JavaScript、Python、Java、C/C++ 与 Shell 运行时，测试用例只支持 OI stdio；不支持 `term/explore`。编辑器可直接创作 classic 课程：每关自动绑定独立挑战，教师在关卡内编辑全公开/半公开/非公开测试用例，不再需要绑定 judge 文件。
+classic 复用 JavaScript、Python、Java、C/C++ 与 Shell 运行时，测试用例使用 OI stdio 判定；Shell 脚本题使用 `mode: "term", termMode: "script"`，`term/explore` 不支持。需要交互式真实终端时在课程信息中开启 `c2wMode`，学员端代码编辑器会替换为 container2wasm 终端；最终判定由 stdin/stdout 测试用例与 Container Net Inspector 运行时检查共同组成，例如同时要求「控制台出现 `200 OK`」和「8080 端口开放」。挑战通过 `c2w.command` 指定每个测试用例执行的 argv，通过 `c2w.runtimeChecks` 声明文件、端口或进程条件；两者全部通过才过关。编辑器可直接创作 classic 课程：每关自动绑定独立挑战，教师在关卡内编辑全公开/半公开/非公开测试用例，不再需要绑定 judge 文件。
 
 :::
 

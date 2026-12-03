@@ -42,7 +42,7 @@ media/*、sounds/*
 
 - `levelOrder` is authoritative and must exactly match the level files.
 - Dialogue graphs must be acyclic, fully reachable, and terminate at `end`.
-- The first classic release accepts OI stdio test cases for `mode: "code"` or `mode: "term", termMode: "script"`.
+- Classic accepts OI stdio test cases for `mode: "code"` and shell `mode: "term", termMode: "script"`. Enable the course-level `c2wMode` when an interactive real terminal is needed.
 - Test-case `visibility` supports `public`, `title`, and `hidden`: public shows input/output and results, semi-public shows only title and pass status, private shows only the pass rate.
 - Classic packs cannot contain `maps/`, `tilesets/`, `events/`, `database/`, `judges/`, or `sealed/judges/`.
 

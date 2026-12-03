@@ -28,7 +28,7 @@ export function classicOutline(pack: ValidatedClassicPack, progress: ClassicProg
     course: {
       id: pack.course.id, slug: pack.course.slug, title: pack.course.title,
       summary: pack.course.summary, langs: pack.course.langs, difficulty: pack.course.difficulty,
-      version: pack.course.version, kind: "classic" as const,
+      version: pack.course.version, kind: "classic" as const, c2wMode: pack.course.c2wMode,
     },
     chapters: pack.course.chapters.map((chapter) => {
       const chapterLevels = levels.filter((level) => level.chapterId === chapter.id);
@@ -71,6 +71,7 @@ export function classicLevelDetail(
     level: {
       id: level.id, chapterId: level.chapterId, title: level.title,
       summary: level.summary, objective: level.objective,
+      teacherContent: level.teacherContent,
       estimatedMinutes: level.estimatedMinutes, rewardPoints: level.rewards.points ?? 0,
       status: state.status,
       attemptCount: "attemptCount" in state ? state.attemptCount : 0,

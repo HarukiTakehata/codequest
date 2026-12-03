@@ -11,6 +11,8 @@ interface Options {
   isCompleted?: (levelId: string) => boolean;
   onComplete: (trace: DialogueTraceEntry[]) => void;
   keyboard?: boolean;
+  /** Freeze auto-advance and keyboard shortcuts while an external guide is shown. */
+  paused?: boolean;
 }
 
 function safeTarget(
@@ -28,7 +30,7 @@ function safeTarget(
 }
 
 export function useClassicDialoguePlayback({
-  dialogue, initialVariables, isCompleted, onComplete, keyboard = false,
+  dialogue, initialVariables, isCompleted, onComplete, keyboard = false, paused = false,
 }: Options) {
   const completed = useCallback((levelId: string) => isCompleted?.(levelId) ?? false, [isCompleted]);
   const [nodeId, setNodeId] = useState(() => safeTarget(dialogue, dialogue.startNodeId, initialVariables, [], completed).nodeId);
@@ -189,17 +191,17 @@ export function useClassicDialoguePlayback({
   }, [completed, dialogue.id, dialogue.startNodeId, initialVariables]);
 
   useEffect(() => {
-    if (mode !== "auto" || phase !== "ready" || node?.type !== "line") return;
+    if (paused || mode !== "auto" || phase !== "ready" || node?.type !== "line") return;
     const timer = window.setTimeout(advance, Math.max(0, dialogue.typewriter.autoAdvanceMs || 1200));
     return () => window.clearTimeout(timer);
-  }, [advance, dialogue.typewriter.autoAdvanceMs, mode, node?.type, phase]);
+  }, [advance, dialogue.typewriter.autoAdvanceMs, mode, node?.type, paused, phase]);
 
   useEffect(() => {
     if (node?.type === "end" && phase === "ready") finish(trace);
   }, [finish, node?.type, phase, trace]);
 
   useEffect(() => {
-    if (!keyboard) return;
+    if (!keyboard || paused) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, button, [contenteditable='true']")) return;
@@ -216,7 +218,7 @@ export function useClassicDialoguePlayback({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [advance, choose, keyboard, node?.type, options, skip]);
+  }, [advance, choose, keyboard, node?.type, options, paused, skip]);
 
   return {
     node, nodeId, variables, trace, shown, typing, phase, mode, setMode, done,

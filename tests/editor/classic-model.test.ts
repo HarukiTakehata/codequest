@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   addDialogue, addLevel, createStarterClassic, moveLevel, patchNode, referencedIds,
-  removeDialogue, removeLevel, removeNode, removeSpeaker, renameNode, setLevelChallenge,
-  updateDialogue, updateLevel, updateSpeaker,
+  removeDialogue, removeLevel, removeNode, removeSpeaker, renameNode, setC2wMode, setLevelChallenge,
+  updateCourse, updateDialogue, updateLevel, updateSpeaker,
 } from "../../apps/editor/src/classic/model";
+import { formatArgv, parseArgv } from "../../apps/editor/src/classic/argv";
+import { serializeClassic } from "../../apps/editor/src/classic/serialize";
 import { validateClassicDocument } from "../../apps/editor/src/classic/validate";
 
 function withLevel() {
@@ -21,6 +23,45 @@ describe("classic level editor model", () => {
     });
     expect(doc.dialogues.d01_intro?.nodes[0]).toMatchObject({ type: "line", speakerId: "mentor" });
     expect(validateClassicDocument(doc)).toEqual([]);
+  });
+
+  it("toggles the course-level c2w switch and serializes it into course.json", () => {
+    let doc = createStarterClassic();
+    const challenge = JSON.parse(doc.files["challenges/ch_first.json"]!);
+    doc.files["challenges/ch_first.json"] = JSON.stringify({
+      ...challenge,
+      c2w: { command: ["sh", "-c", "sh /workspace/answer.sh"] },
+    });
+    doc = updateCourse(doc, { c2wMode: true });
+    expect(doc.course.c2wMode).toBe(true);
+    expect(validateClassicDocument(doc)).toEqual([]);
+    expect(JSON.parse(serializeClassic(doc)["classic/course.json"]!).c2wMode).toBe(true);
+  });
+
+  it("creates shell challenges with term/script mode", () => {
+    let doc = createStarterClassic();
+    const starter = JSON.parse(doc.files["challenges/ch_first.json"]!);
+    doc.files["challenges/ch_first.json"] = JSON.stringify({ ...starter, lang: "shell", mode: "term", termMode: "script" });
+    doc = updateCourse(doc, { langs: ["shell"] });
+    doc = addLevel(doc);
+    const challenge = JSON.parse(doc.files["challenges/ch_l01.json"]!);
+    expect(challenge.lang).toBe("shell");
+    expect(challenge.mode).toBe("term");
+    expect(challenge.termMode).toBe("script");
+    expect(validateClassicDocument(doc)).toEqual([]);
+  });
+
+  it("seeds c2w commands for every challenge and round-trips shell-like argv text", () => {
+    const doc = setC2wMode(addLevel(createStarterClassic()), true);
+    expect(doc.course.c2wMode).toBe(true);
+    expect(validateClassicDocument(doc)).toEqual([]);
+    for (const level of Object.values(doc.levels)) {
+      if (!level.challenge) continue;
+      const challenge = JSON.parse(doc.files[`challenges/${level.challenge.challengeId}.json`]!);
+      expect(challenge.c2w.command.length).toBeGreaterThan(0);
+    }
+    const argv = ["sh", "-c", "printf '200 OK\\n'"];
+    expect(parseArgv(formatArgv(argv))).toEqual(argv);
   });
 
   it("adds, updates, reorders and removes levels while keeping levelOrder in sync", () => {

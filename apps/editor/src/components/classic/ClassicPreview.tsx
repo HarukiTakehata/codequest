@@ -7,13 +7,10 @@ import {
 import { useEditorI18n } from "../../i18n/editorStrings";
 import type { ClassicDocument } from "../../classic/model";
 import { serializeClassic } from "../../classic/serialize";
-import { ClassicTeacherContent } from "./ClassicTeacherContent";
 
 interface Props {
   doc: ClassicDocument;
   levelId?: string | null;
-  teacherContent: string;
-  onTeacherContentChange: (value: string) => void;
   onSelectLevel?: (levelId: string) => void;
   previewDialogueId?: string | null;
   previewDialogueRun?: number;
@@ -40,8 +37,7 @@ function learnerPreviewUrl(): string {
 }
 
 export function ClassicPreview({
-  doc, levelId, teacherContent, onTeacherContentChange, onSelectLevel,
-  previewDialogueId, previewDialogueRun,
+  doc, levelId, onSelectLevel, previewDialogueId, previewDialogueRun,
 }: Props) {
   const { tx } = useEditorI18n();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -117,10 +113,6 @@ export function ClassicPreview({
           </div>
         )}
       </div>
-      <details className="classic-player-preview-notes" data-testid="classic-preview-notes">
-        <summary>{tx("cx.classic.teacherContent")}</summary>
-        <ClassicTeacherContent value={teacherContent} onChange={onTeacherContentChange} />
-      </details>
     </div>
   );
 }

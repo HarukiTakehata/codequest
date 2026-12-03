@@ -57,11 +57,11 @@ SMTP 解析按字段执行 env 优先、D1 兜底，再校验主机、发件人�
 
 ## 批量发号
 
-CSV 列为 `username,email,display_name[,password]`；首行可选。用户名必填且唯一，邮箱列可留空，显示名留空时使用用户名，空密码列表示系统生成。单次 1–500 个账号，用户名与邮箱均不区分大小写。指定密码至少 10 个字符且不能以 `=`、`+`、`-`、`@` 开头，避免电子表格公式注入。
+CSV 列为 `username,email,display_name[,password][,class_name]`；首行可选。用户名必填且唯一，邮箱列可留空，显示名留空时使用用户名，空密码列表示系统生成，`class_name` 为可选班级（最长 64 字符，仅学生使用）。也接受表头 `username,email,display_name,class_name` 的四列形式（无密码列）。单次 1–500 个账号，用户名与邮箱均不区分大小写。指定密码至少 10 个字符且不能以 `=`、`+`、`-`、`@` 开头，避免电子表格公式注入。
 
 | 方法 | 路径 | 请求 | 响应 |
 |---|---|---|---|
-| POST | `/accounts/batch/preview` | `{ csv, filename?, role?: "student" \| "teacher" }` | `{ filename, count, generated_count, specified_count, rows: { username, email: string|null, display_name, password_mode }[], conflicts: string[] }` |
+| POST | `/accounts/batch/preview` | `{ csv, filename?, role?: "student" \| "teacher" }` | `{ filename, count, generated_count, specified_count, rows: { username, email: string|null, display_name, class_name: string\|null, password_mode }[], conflicts: string[] }` |
 | POST | `/accounts/batch` | `{ csv, filename?, role?: "student" \| "teacher" }` | 201：`{ batch: IssuedBatch, download_url: string }` |
 | GET | `/accounts/batches?limit=&offset=` | — | `{ batches: IssuedBatch[], total, limit, offset }` |
 | DELETE | `/accounts/batches/:id` | — | `{ ok: true }`；仅撤销 pending 批次 |
@@ -74,10 +74,10 @@ CSV 列为 `username,email,display_name[,password]`；首行可选。用户名�
 | 方法 | 路径 | 请求 | 响应 |
 |---|---|---|---|
 | GET | `/accounts?query=&status=&role=&password_state=&limit=&offset=` | `role: student\|teacher\|admin` | `{ accounts: AdminAccount[], total, limit, offset }` |
-| PATCH | `/accounts/:id` | `{ username?: string, email?: string \| null, display_name?: string, status?: "active" \| "disabled", role?: "student" \| "teacher" \| "admin" }` | `{ account: AdminAccount }` |
+| PATCH | `/accounts/:id` | `{ username?: string, email?: string \| null, display_name?: string, class_name?: string \| null, status?: "active" \| "disabled", role?: "student" \| "teacher" \| "admin" }` | `{ account: AdminAccount }` |
 | POST | `/accounts/:id/password-reset` | — | `{ temporary_password: string, must_change_password: true }`；目标为当前管理员时返回 403 `CANNOT_RESET_OWN_PASSWORD` |
 
-`AdminAccount`：`{ id, username, email: string|null, display_name, role: "student"|"teacher"|"admin", status, must_change_password, created_at, last_seen_at: string|null, password_updated_at: string|null, batch_id: string|null, batch_filename: string|null }`。用户名必填且唯一，邮箱可空；非空邮箱唯一。教师只能查询和管理学生；管理员可查询和管理全部角色，包括管理员本人，但重置本人密码仍返回 403 `CANNOT_RESET_OWN_PASSWORD`。仅管理员可修改角色，角色变更会撤销目标账号会话；降级或停用最后一个活跃管理员返回 409 `LAST_ACTIVE_ADMIN`。重置其他账号密码会撤销目标账号全部会话，且不改变启停状态；管理员本人应使用个人资料中的 `/api/v1/auth/password` 自助改密。
+`AdminAccount`：`{ id, username, email: string|null, display_name, class_name: string|null, role: "student"|"teacher"|"admin", status, must_change_password, created_at, last_seen_at: string|null, password_updated_at: string|null, batch_id: string|null, batch_filename: string|null }`。用户名必填且唯一，邮箱可空；非空邮箱唯一。`class_name` 最长 64 字符，空字符串会规范化为 `null`；教师也可编辑学生班级。教师只能查询和管理学生；管理员可查询和管理全部角色，包括管理员本人，但重置本人密码仍返回 403 `CANNOT_RESET_OWN_PASSWORD`。仅管理员可修改角色，角色变更会撤销目标账号会话；降级或停用最后一个活跃管理员返回 409 `LAST_ACTIVE_ADMIN`。重置其他账号密码会撤销目标账号全部会话，且不改变启停状态；管理员本人应使用个人资料中的 `/api/v1/auth/password` 自助改密。
 
 ## 当前用户资料
 
@@ -86,11 +86,11 @@ CSV 列为 `username,email,display_name[,password]`；首行可选。用户名�
 | GET | `/api/v1/me` | — | `{ user: PublicUser }` |
 | PATCH | `/api/v1/me` | `{ display_name?: string \| null }` | `{ user: PublicUser }` |
 
-`PublicUser`：`{ id, username, email: string|null, display_name: string|null, role, status, must_change_password, created_at, last_seen_at }`。用户只能修改自己的 `display_name`；用户名与邮箱由管理端维护。空字符串、纯空白或仅含 `?` / `？` / 替换字符的显示名统一保存为 `null`，界面回退到用户名。临时密码会话可读取 `/api/v1/me`，但不能修改资料。
+`PublicUser`：`{ id, username, email: string|null, display_name: string|null, class_name: string|null, role, status, must_change_password, created_at, last_seen_at }`。用户只能修改自己的 `display_name`；用户名、邮箱与班级由管理端维护。空字符串、纯空白或仅含 `?` / `？` / 替换字符的显示名统一保存为 `null`，界面回退到用户名。临时密码会话可读取 `/api/v1/me`，但不能修改资料。
 
 ## 课程
 
-学习端课程接口已抽象为通用 provider，当前版本固定无课：`GET /api/v1/courses` 返回 `{ courses: [] }`，课程详情、整包与单文件接口返回 404。管理端课程 API 与课程包存储仍保留给后续课程实现；管理面板 UI 暂不展示上传/上下架入口。
+学习端课程接口由通用 provider 与已发布课程合并；学生只收到 `enabled=1` 且按班级可见的课程，详情、整包、单文件与 classic 接口对不可见课程统一返回 404。管理端课程 API 与课程包存储保留给课程发布使用。
 
 > v0.9 目标是将本节 `Record<string,string>` 文本包 API 迁移为 RPGJS artifact/manifest + R2 媒体上传；以下字段描述当前实现，不是最终课程格式。
 
@@ -98,9 +98,10 @@ CSV 列为 `username,email,display_name[,password]`；首行可选。用户名�
 |---|---|---|---|
 | GET | `/courses` | — | `{ courses: AdminCourse[] }` |
 | POST | `/courses` | `{ pack: Record<string, string> }` | 201：`{ course: AdminCourse }` |
-| PATCH | `/courses/:id` | `{ enabled: boolean }` | `{ course: AdminCourse }` |
+| PATCH | `/courses/:id` | `{ enabled?: boolean, visible_classes?: string[] \| null }` | `{ course: AdminCourse }` |
+| GET | `/classes` | — | `{ classes: string[] }`；仅管理员，返回学生班级与课程已引用班级的并集 |
 
-`AdminCourse` 在学习端课程字段基础上增加 `enabled: boolean, created_at, updated_at`。上传沿用服务端课程包 schema 校验；同 slug 上传会创建新版本并启用课程。配置 R2 时课程正文写入尝试唯一的版本化对象，D1 只保存元数据，`pack_json` 为 `NULL`；R2 写失败不修改 D1，D1 写失败会清理本次 R2 对象，课程元数据与审计同批提交。读取 R2 时校验字节数和 SHA-256，损坏、不可用或对象缺失返回 503；未配置 R2 时只使用 D1 `pack_json`，不再回读历史 R2/D1 双写数据。编码后超过 1.5 MB 仍返回 413，作为当前上传 API 的统一限制。
+`AdminCourse` 在学习端课程字段基础上增加 `enabled: boolean, visible_classes: string[] | null, created_at, updated_at`。`visible_classes` 为 `null` 表示全部班级可见；数组表示仅这些班级的学生可见（空数组表示对全部学生隐藏）。教师可继续上下架课程，但只有管理员能修改 `visible_classes`。学生端课程目录会过滤不可见课程，课程详情/包/文件与 classic 接口对不可见课程统一返回 404。上传沿用服务端课程包 schema 校验；同 slug 上传会创建新版本并启用课程。配置 R2 时课程正文写入尝试唯一的版本化对象，D1 只保存元数据，`pack_json` 为 `NULL`；R2 写失败不修改 D1，D1 写失败会清理本次 R2 对象，课程元数据与审计同批提交。读取 R2 时校验字节数和 SHA-256，损坏、不可用或对象缺失返回 503；未配置 R2 时只使用 D1 `pack_json`，不再回读历史 R2/D1 双写数据。编码后超过 1.5 MB 仍返回 413，作为当前上传 API 的统一限制。
 
 ## 初始化入口
 

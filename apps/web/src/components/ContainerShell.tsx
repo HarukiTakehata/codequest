@@ -11,14 +11,20 @@ import { terminalTheme } from "../terminal-theme";
 import { TerminalFrame } from "./TerminalFrame";
 import "@xterm/xterm/css/xterm.css";
 
-interface Props { onBack: () => void }
+interface Props {
+  onBack: () => void;
+  /** 环境清单加载 settle 后通知进入过渡层；不等待容器运行时下载。 */
+  onContentReady?: () => void;
+}
 
 /** 独立 Container Shell：直接运行 c2w 转换的最小镜像，xterm.js 作为字节级终端。 */
-export function ContainerShell({ onBack }: Props) {
+export function ContainerShell({ onBack, onContentReady }: Props) {
   const { t } = useI18n();
   const { theme } = useTheme();
   const tRef = useRef(t);
   tRef.current = t;
+  const onContentReadyRef = useRef(onContentReady);
+  onContentReadyRef.current = onContentReady;
   const host = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -42,6 +48,10 @@ export function ContainerShell({ onBack }: Props) {
       .catch(() => undefined)
       .finally(() => setManifestReady(true));
   }, []);
+
+  useEffect(() => {
+    if (manifestReady) onContentReadyRef.current?.();
+  }, [manifestReady]);
 
   const start = async (selectedId: ContainerEnvironment["id"] = environmentId) => {
     const term = termRef.current;

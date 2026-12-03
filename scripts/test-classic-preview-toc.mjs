@@ -115,13 +115,17 @@ try {
   assert.equal(await page.getByTestId("classic-dialogue-graph").count(), 0, "switching menus should unmount the previous panel");
   await page.getByTestId("classic-tab-levels").click();
   await page.getByTestId("classic-level-form").waitFor({ state: "visible" });
-  await page.getByTestId("classic-tab-issues").click();
-  await page.getByTestId("classic-issues-panel").waitFor({ state: "visible" });
+  assert.equal(await page.locator(".classic-flow-tabs [data-testid='classic-tab-issues']").count(), 0,
+    "validation should no longer be a flow-pane tab");
+  assert.equal(await page.locator(".header-count + [data-testid='validate']").count(), 1,
+    "validate button should follow the header error/warning count");
+  await page.getByTestId("validate").click();
+  await page.locator(".issues-panel").waitFor({ state: "visible" });
   await page.getByTestId("classic-tab-dialogues").click();
   await page.getByTestId("classic-dialogue-graph").waitFor({ state: "visible" });
   await page.getByTestId("classic-tab-dialogues").focus();
   await page.keyboard.press("ArrowRight");
-  assert.equal(await page.getByTestId("classic-tab-issues").getAttribute("aria-selected"), "true", "arrow keys should switch flow-pane menus");
+  assert.equal(await page.getByTestId("classic-tab-course").getAttribute("aria-selected"), "true", "arrow keys should switch flow-pane menus");
   await page.keyboard.press("ArrowLeft");
   await page.getByTestId("classic-dialogue-graph").waitFor({ state: "visible" });
   await page.getByTestId("classic-node-text-n1").fill("你好，冒险者");
@@ -249,12 +253,12 @@ try {
   await page.getByTestId("classic-dialogue-graph").waitFor({ state: "visible" });
 
   // Finish the event-flow preview, then run the authored template inside the real judge panel.
-  const skipButton = player.locator(".classic-dialogue-actions").getByRole("button", { name: "跳过" });
+  const skipButton = player.getByTestId("classic-dialogue-skip");
   await skipButton.waitFor({ state: "visible" });
   await page.waitForFunction(() => {
     const doc = document.querySelector('[data-testid="classic-preview-frame"]')?.contentDocument;
     return doc?.querySelector('.classic-dialogue-frame')?.getAttribute('data-phase') === 'ready'
-      && !doc?.querySelector('.classic-dialogue-actions button:last-child')?.disabled;
+      && !doc?.querySelector('[data-testid="classic-dialogue-skip"]')?.disabled;
   });
   await skipButton.click();
   await frame.waitFor({ state: "detached" });

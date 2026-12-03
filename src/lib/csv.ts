@@ -1,11 +1,12 @@
 import { HttpError } from "./http-error";
 import { normalizeEmail, normalizeUsername } from "./identity";
-import { normalizeDisplayName } from "./user";
+import { classNameError, normalizeClassName, normalizeDisplayName } from "./user";
 
 export interface RosterRow {
   username: string;
   email: string | null;
   display_name: string;
+  class_name: string | null;
   password?: string;
   /** 原始 CSV 中的起始物理行号，用于把校验错误定位回上传文件。 */
   line: number;
@@ -102,16 +103,39 @@ function isHeader(cells: string[]): boolean {
   return cells[0]?.trim().toLowerCase() === "username";
 }
 
-/** CSV 名单：username,email,display_name[,初始密码]；首行可为表头，最多 500 行。 */
+interface RosterLayout {
+  password: number | null;
+  className: number | null;
+}
+
+/**
+ * CSV 名单：username,email,display_name[,password][,class_name]；首行可为表头，最多 500 行。
+ * 第四列缺省视为密码，第五列视为班级；表头也接受无密码列的 username,email,display_name,class_name。
+ */
 export function parseRoster(text: string): RosterRow[] {
   const records = parseRecords(text);
   let emptyLine = 1;
+  let layout: RosterLayout = { password: 3, className: 4 };
+  // 表头为三列时仍兼容历史四列（第四列密码）；但五列必须显式声明表头。
+  let maxCells = 5;
   if (records.length && isHeader(records[0]!.cells)) {
-    emptyLine = records[0]!.line;
-    const header = records[0]!.cells.map((cell) => cell.trim().toLowerCase());
-    if (!((header.length === 3 && header[1] === "email" && header[2] === "display_name") ||
-      (header.length === 4 && header[1] === "email" && header[2] === "display_name" && header[3] === "password"))) {
-      invalid(records[0]!.line, "表头必须为 username,email,display_name[,password]");
+    const headerRecord = records[0]!;
+    emptyLine = headerRecord.line;
+    const header = headerRecord.cells.map((cell) => cell.trim().toLowerCase());
+    if (header.length < 3 || header.length > 5 || header[0] !== "username" ||
+      header[1] !== "email" || header[2] !== "display_name") {
+      invalid(headerRecord.line, "表头必须为 username,email,display_name[,password][,class_name]");
+    }
+    maxCells = Math.max(4, header.length);
+    if (header.length === 3) layout = { password: null, className: null };
+    else if (header[3] === "class_name" || header[3] === "class") {
+      if (header.length !== 4) invalid(headerRecord.line, "class_name 只能作为表头的第四列");
+      layout = { password: null, className: 3 };
+    } else {
+      if (header[3] !== "password") invalid(headerRecord.line, "表头第四列必须为 password 或 class_name");
+      if (header.length === 4) layout = { password: 3, className: null };
+      else if (header[4] === "class_name" || header[4] === "class") layout = { password: 3, className: 4 };
+      else invalid(headerRecord.line, "表头第五列必须为 class_name");
     }
     records.shift();
   }
@@ -119,8 +143,8 @@ export function parseRoster(text: string): RosterRow[] {
   const rows: RosterRow[] = [];
   for (const record of records) {
     if (rows.length >= MAX_ROWS) invalid(record.line, "单次最多 500 个账号");
-    if (record.cells.length !== 3 && record.cells.length !== 4) {
-      invalid(record.line, "每行必须包含 username,email,display_name[,password] 三列或四列");
+    if (record.cells.length < 3 || record.cells.length > maxCells) {
+      invalid(record.line, "每行必须包含 username,email,display_name[,password][,class_name] 三至五列");
     }
     let username: string;
     let email: string | null;
@@ -132,20 +156,31 @@ export function parseRoster(text: string): RosterRow[] {
     }
     // 无法编码的名单可能把姓名写成 `?????`，此时回退到用户名而不是保留乱码。
     const displayName = normalizeDisplayName(record.cells[2]) ?? username;
-    const password = (record.cells[3] ?? "").trim() || undefined;
-    rows.push({ username, email, display_name: displayName, ...(password ? { password } : {}), line: record.line });
+    const className = layout.className === null ? null : normalizeClassName(record.cells[layout.className]);
+    if (className !== null) {
+      const error = classNameError(className);
+      if (error) invalid(record.line, error);
+    }
+    const password = layout.password === null ? undefined : (record.cells[layout.password] ?? "").trim() || undefined;
+    rows.push({
+      username, email, display_name: displayName, class_name: className,
+      ...(password ? { password } : {}), line: record.line,
+    });
   }
   if (!rows.length) invalid(records.at(-1)?.line ?? emptyLine, "CSV 中没有账号");
   return rows;
 }
 
-export function rosterToCsv(rows: { username: string; email: string | null; display_name: string; password: string }[]): string {
+export function rosterToCsv(rows: {
+  username: string; email: string | null; display_name: string; class_name?: string | null; password: string;
+}[]): string {
   const escape = (value: string, textCell = false) => {
-    // 显示名可能来自外部名单；公式前缀加文本标记，避免 Excel/LibreOffice 执行。
+    // 显示名/班级可能来自外部名单；公式前缀加文本标记，避免 Excel/LibreOffice 执行。
     const safe = textCell && /^[=+\-@]/.test(value) ? `'${value}` : value;
     return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   // BOM 让中文显示名在常见电子表格软件中按 UTF-8 解码。
-  return "\uFEFF" + ["username,email,display_name,password", ...rows.map((r) =>
-    [r.username, r.email ?? "", r.display_name, r.password].map((value, index) => escape(value, index === 2)).join(","))].join("\n") + "\n";
+  return "\uFEFF" + ["username,email,display_name,password,class_name", ...rows.map((r) =>
+    [r.username, r.email ?? "", r.display_name, r.password, r.class_name ?? ""]
+      .map((value, index) => escape(value, index === 2 || index === 4)).join(","))].join("\n") + "\n";
 }

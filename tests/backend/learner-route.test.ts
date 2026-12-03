@@ -29,7 +29,7 @@ function call(path: string, fetcher?: Fetcher, headers?: Record<string, string>)
 describe("学习端显式页面路由", () => {
   it("已知页面与课程深链接统一返回学习端 index，并使用 no-cache", async () => {
     const fetcher = assets({ "/index.html": learnerHtml, "/admin/index.html": adminHtml });
-    for (const path of ["/setup", "/login", "/password", "/courses", "/courses/", "/courses/demo", "/free", "/container"]) {
+    for (const path of ["/setup", "/login", "/password", "/courses", "/courses/", "/courses/demo", "/free", "/container", "/preview/classic", "/preview/rpgjs"]) {
       const response = await call(path, fetcher);
       const html = await response.text();
       expect(response.status, path).toBe(200);

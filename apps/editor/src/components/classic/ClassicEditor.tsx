@@ -1,18 +1,15 @@
 import { useEffect, useMemo, type KeyboardEvent } from "react";
 import { useEditorI18n } from "../../i18n/editorStrings";
 import type { ClassicDocument, ClassicUi } from "../../classic/model";
-import type { ValidationIssue } from "../../model/types";
 import { CoursePanel } from "./CoursePanel";
 import { ClassicExplorer } from "./ClassicExplorer";
 import { ClassicFlow } from "./ClassicFlow";
-import { ClassicIssuesPanel } from "./ClassicIssuesPanel";
 import { ClassicPreview } from "./ClassicPreview";
 import { LevelPanel } from "./LevelPanel";
 
 interface ClassicEditorProps {
   doc: ClassicDocument;
   ui: ClassicUi;
-  issues: ValidationIssue[];
   onDoc: (next: ClassicDocument) => void;
   onUi: (patch: Partial<ClassicUi>) => void;
 }
@@ -21,10 +18,9 @@ const FLOW_TABS = [
   { id: "course", label: "cx.classic.tab.course" },
   { id: "levels", label: "cx.classic.tab.levels" },
   { id: "dialogues", label: "cx.classic.tab.dialogues" },
-  { id: "issues", label: "cx.classic.tab.issues" },
 ] as const;
 
-export function ClassicEditor({ doc, ui, issues, onDoc, onUi }: ClassicEditorProps) {
+export function ClassicEditor({ doc, ui, onDoc, onUi }: ClassicEditorProps) {
   const { tx } = useEditorI18n();
   const dialogueId = ui.dialogueId ?? Object.keys(doc.dialogues)[0] ?? null;
   const dialogue = dialogueId ? doc.dialogues[dialogueId] : undefined;
@@ -33,6 +29,14 @@ export function ClassicEditor({ doc, ui, issues, onDoc, onUi }: ClassicEditorPro
   useEffect(() => {
     if (!ui.dialogueId && dialogueId) onUi({ dialogueId });
   }, [dialogueId, onUi, ui.dialogueId]);
+
+  useEffect(() => {
+    if (!ui.levelId && levelId) onUi({ levelId });
+  }, [levelId, onUi, ui.levelId]);
+
+  useEffect(() => {
+    if (ui.tab === "issues") onUi({ tab: "course" });
+  }, [onUi, ui.tab]);
 
   useEffect(() => {
     if (!dialogue) return;
@@ -62,12 +66,10 @@ export function ClassicEditor({ doc, ui, issues, onDoc, onUi }: ClassicEditorPro
         <aside className="classic-explorer-pane" aria-label={tx("cx.classic.explorer")}>
           <ClassicExplorer doc={doc} ui={ui} onDoc={onDoc} onUi={onUi} />
         </aside>
-        <section className="classic-preview-pane" aria-label={tx("cx.classic.teacherContent")}>
+        <section className="classic-preview-pane" aria-label={tx("cx.classic.previewStudentView")}>
           <ClassicPreview
             doc={doc}
             levelId={levelId}
-            teacherContent={ui.teacherContent ?? ""}
-            onTeacherContentChange={(teacherContent) => onUi({ teacherContent })}
             onSelectLevel={(id) => onUi({ levelId: id })}
             previewDialogueId={ui.previewDialogueId}
             previewDialogueRun={ui.previewDialogueRun}
@@ -83,9 +85,8 @@ export function ClassicEditor({ doc, ui, issues, onDoc, onUi }: ClassicEditorPro
           </div>
           <div className="classic-flow-panel" role="tabpanel" aria-labelledby={`classic-tab-${ui.tab}`} data-testid={`classic-panel-${ui.tab}`}>
             {ui.tab === "course" && <CoursePanel doc={doc} onChange={onDoc} />}
-            {ui.tab === "levels" && <LevelPanel doc={doc} selectedId={ui.levelId} onSelect={(levelId) => onUi({ levelId })} onChange={onDoc} />}
+            {ui.tab === "levels" && <LevelPanel doc={doc} selectedId={levelId} onSelect={(levelId) => onUi({ levelId })} onChange={onDoc} />}
             {ui.tab === "dialogues" && <ClassicFlow doc={doc} dialogue={dialogue} selectedNode={selectedNode} previewDialogueRun={ui.previewDialogueRun} onDoc={onDoc} onUi={onUi} />}
-            {ui.tab === "issues" && <ClassicIssuesPanel issues={issues} />}
           </div>
         </section>
       </div>

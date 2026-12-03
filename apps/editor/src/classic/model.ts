@@ -1,7 +1,7 @@
 /** Pure model for classic (non-RPGJS) courses. No DOM/React APIs. */
 import {
   classicChallengeSchema,
-  type ClassicChallengeRef, type ClassicCondition, type ClassicCourseJson, type ClassicDialogueJson,
+  type ClassicChallengeJson, type ClassicChallengeRef, type ClassicCondition, type ClassicCourseJson, type ClassicDialogueJson,
   type ClassicDialogueNode, type ClassicLang, type ClassicLevelJson, type ClassicPrimitive,
   type ClassicSpeaker, type ClassicTestCaseJson, type ClassicVariableWrite,
 } from "../../../../src/lib/classic/format";
@@ -22,8 +22,6 @@ export interface ClassicUi {
   levelId: string | null;
   dialogueId: string | null;
   nodeId: string | null;
-  /** Editor-only Markdown notes persisted with the local classic draft. */
-  teacherContent?: string;
   /** Explicit event-flow preview selection; falls back to the level intro when absent. */
   previewDialogueId?: string | null;
   previewDialogueRun?: number;
@@ -100,7 +98,7 @@ export function createStarterClassic(options: StarterClassicOptions = {}): Class
   const course: ClassicCourseJson = {
     schemaVersion: 1, courseKind: "classic", id, slug: options.slug?.trim() || id,
     title: options.title?.trim() || "经典按关课程", summary: "从第一行代码开始的按关挑战。",
-    langs: ["javascript"], difficulty: "beginner", version: "1.0.0",
+    langs: ["javascript"], difficulty: "beginner", version: "1.0.0", c2wMode: false,
     speakers: [{ id: "mentor", name: "导师" }],
     chapters: [{ id: "ch_main", title: "第一章节" }], levelOrder: [level.id], variables: {},
     createdAt: time, updatedAt: time,
@@ -119,6 +117,28 @@ function touch(doc: ClassicDocument, patch: Partial<ClassicCourseJson>): Classic
 
 export function updateCourse(doc: ClassicDocument, patch: Partial<ClassicCourseJson>): ClassicDocument {
   return touch(doc, patch);
+}
+
+const DEFAULT_C2W_COMMAND = ["sh", "-c", "sh /workspace/answer.sh"];
+
+/** Enabling c2wMode seeds a runnable command for every level-owned challenge. */
+export function setC2wMode(doc: ClassicDocument, enabled: boolean): ClassicDocument {
+  let next = updateCourse(doc, { c2wMode: enabled });
+  if (!enabled) return next;
+  const files = { ...next.files };
+  for (const level of Object.values(next.levels)) {
+    if (!level.challenge) continue;
+    const path = `challenges/${level.challenge.challengeId}.json`;
+    const raw = files[path];
+    if (!raw) continue;
+    try {
+      const challenge = JSON.parse(raw) as ClassicChallengeJson;
+      if (challenge.c2w) continue;
+      files[path] = JSON.stringify({ ...challenge, c2w: { command: DEFAULT_C2W_COMMAND } }, null, 2);
+    } catch { /* invalid challenges surface in the issue panel */ }
+  }
+  next = { ...next, files };
+  return next;
 }
 
 export function addChapter(doc: ClassicDocument): ClassicDocument {
@@ -228,7 +248,9 @@ function boundChallengeIdForLevel(doc: ClassicDocument, levelId: string): string
 function boundChallengeFile(level: ClassicLevelJson, challengeId: string, lang: ClassicLang): string {
   return JSON.stringify({
     id: challengeId, title: level.title || challengeId, description: level.objective,
-    lang, mode: "code", template: defaultTemplateForLanguage(lang),
+    lang, mode: lang === "shell" ? "term" : "code",
+    ...(lang === "shell" ? { termMode: "script" } : {}),
+    template: defaultTemplateForLanguage(lang),
     goals: [], requireAllGoals: false, testCases: defaultTestCases(),
   }, null, 2);
 }

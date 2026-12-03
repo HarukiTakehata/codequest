@@ -14,6 +14,7 @@ Classic is a distinct course type organized around chapters and levels. It does 
 - New learners usually start with only the first level unlocked. The next level unlocks only after server-side judging and outro completion.
 - Completed levels can be practiced again without repeating first-completion rewards or relocking later levels.
 - Locked deep links explain why access is denied and cannot bypass the rules.
+- A level can define `teacherContent` Markdown course notes, shown between the level brief and the dialogue/judge area; edit it at the bottom of the Levels tab.
 
 ## Dialogue
 
@@ -43,7 +44,7 @@ $$
 
 :::note First-release scope
 
-Classic reuses JavaScript, Python, Java, C/C++, and Shell runtimes, and test cases use OI stdio only; `term/explore` is not supported. The editor can author classic courses directly: each level owns one challenge, and teachers edit fully public, semi-public, and private test cases in the level panel without binding a judge file.
+Classic reuses the JavaScript, Python, Java, C/C++, and Shell runtimes, and test cases use OI stdio judging; Shell script challenges use `mode: "term", termMode: "script"`, while `term/explore` is not supported. When a real terminal is needed, enable the course-level `c2wMode`; the learner code editor is then replaced by a container2wasm terminal. Terminal mode keeps stdin/stdout test-case judging and combines it with Container Net Inspector runtime checks; for example, a challenge may require both \"the console prints 200 OK\" and \"port 8080 is listening\". A challenge specifies the argv executed for each test case in `c2w.command` and declares file/port/process conditions in `c2w.runtimeChecks`; both sides must pass. The editor can author classic courses directly: each level owns one challenge, and teachers edit fully public, semi-public, and private test cases in the level panel without binding a judge file.
 
 :::
 
