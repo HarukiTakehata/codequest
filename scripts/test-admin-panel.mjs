@@ -107,7 +107,7 @@ const state = {
     difficulty: "beginner", entry: "classic/course.json", version: 1, bytes: 120, sha256: "a".repeat(64),
     enabled: true, visible_classes: null, created_at: "2026-11-27T08:00:00.000Z", updated_at: "2026-11-27T08:00:00.000Z",
   }],
-  previewRequests: [], createRequests: [], accountPatches: [], passwordChanges: [], courseUploads: [],
+  previewRequests: [], createRequests: [], accountPatches: [], passwordChanges: [], courseUploads: [], bulkClassRequests: [], accountListQueries: [],
   settings: {
     instance_name: instanceName, registration_enabled: false, maintenance_mode: false,
     download_link_ttl_hours: 24, editor_url: "/editor/", learner_url: "https://learn.example.test",
@@ -262,11 +262,12 @@ try {
         else {
           const lines = input.csv.trim().split(/\r?\n/).filter((line) => line && !line.startsWith("username,"));
           const rows = lines.map((line) => {
-            const [username, email, displayName, password] = line.split(",");
+            const [username, email, displayName, password, className] = line.split(",");
             return {
               username,
               email: email || null,
               display_name: displayName || username,
+              class_name: className || null,
               password_mode: password ? "specified" : "generated",
             };
           });
@@ -306,6 +307,9 @@ try {
       else {
         const query = (url.searchParams.get("query") ?? "").toLowerCase();
         const requestedRole = url.searchParams.get("role");
+        const requestedLimit = Number(url.searchParams.get("limit") ?? 20);
+        const requestedOffset = Number(url.searchParams.get("offset") ?? 0);
+        state.accountListQueries.push({ query, role: requestedRole, limit: requestedLimit, offset: requestedOffset });
         if (currentUser().role === "teacher" && requestedRole && requestedRole !== "student") result = forbidden();
         else {
           const role = currentUser().role === "teacher" ? "student" : requestedRole;
@@ -315,7 +319,29 @@ try {
             ? state.accounts.filter((account) => account.role === "student")
             : state.accounts;
           const accounts = scopedAccounts.filter((a) => (!role || a.role === role) && (!query || `${a.username} ${a.email ?? ""} ${a.display_name ?? ""}`.toLowerCase().includes(query)) && (!status || a.status === status) && (!passwordState || (passwordState === "required" ? a.must_change_password : !a.must_change_password)));
-          result = json({ accounts, total: accounts.length, limit: 20, offset: 0 });
+          result = json({
+            accounts: accounts.slice(requestedOffset, requestedOffset + requestedLimit),
+            total: accounts.length,
+            limit: requestedLimit,
+            offset: requestedOffset,
+          });
+        }
+      }
+    } else if (path === "/api/v1/admin/accounts/bulk" && method === "PATCH") {
+      if (!authenticated) result = unauthorized();
+      else if (!isStaff()) result = forbidden();
+      else {
+        const input = body();
+        const ids = [...new Set(input.ids ?? [])];
+        const selected = state.accounts.filter((account) => ids.includes(account.id));
+        if (selected.length !== ids.length || selected.some((account) => account.role !== "student" || !canManageAccount(account))) {
+          result = json({ error: { code: "BULK_CLASS_SELECTION_INVALID", message: "只能批量修改学生账号", request_id: "e2e" } }, 400);
+        } else {
+          const className = input.class_name || null;
+          for (const account of selected) account.class_name = className;
+          state.bulkClassRequests.push({ ids, class_name: className });
+          audit("account_class_bulk_updated", "user", null, { ids, class_name: className, count: selected.length });
+          result = json({ updated: selected.length, class_name: className });
         }
       }
     } else if (/^\/api\/v1\/admin\/accounts\/[^/]+\/password-reset$/.test(path) && method === "POST") {
@@ -654,6 +680,19 @@ try {
 
   await page.getByText("批量发号", { exact: true }).first().click();
   const csvInput = page.locator("textarea").first();
+  // 中文 Windows Excel 默认导出 GBK；上传后应按 GB18030 回退解码，班级不能变乱码。
+  const gbkCsv = Buffer.concat([
+    Buffer.from("username,email,display_name,password,class_name\ncarol,carol@example.test,Carol,,", "utf8"),
+    Buffer.from([0xb8, 0xdf, 0xd2, 0xbb, 0xa3, 0xa8, 0x31, 0xa3, 0xa9, 0xb0, 0xe0]),
+    Buffer.from("\n", "utf8"),
+  ]);
+  await page.locator('input[type="file"]').setInputFiles({ name: "students-gbk.csv", mimeType: "text/csv", buffer: gbkCsv });
+  await page.waitForFunction(() => document.querySelector("#batch-csv")?.value.includes("高一（1）班"));
+  await page.getByRole("button", { name: /检查名单/ }).click();
+  await page.getByText("高一（1）班", { exact: true }).first().waitFor();
+  assert.match(state.previewRequests.at(-1)?.csv ?? "", /高一（1）班/);
+  await page.getByRole("button", { name: /返回修改/ }).click();
+  await csvInput.waitFor();
   await csvInput.fill("username,email,display_name,password\nalice,alice@example.test,Alice,\nbob,,Bob,\n");
   await page.getByRole("button", { name: /检查名单/ }).click();
   await page.getByText(/有效账号/).first().waitFor();
@@ -723,6 +762,41 @@ try {
   await page.getByRole("button", { name: "搜索", exact: true }).click();
   await page.getByText("4 位账号", { exact: true }).waitFor();
   console.log("PASS 通用账号列表、管理员搜索与自重置 403 防线");
+
+  const pageSize = page.locator("#account-page-size");
+  const pageSizeResponse = page.waitForResponse((response) => response.url().includes("/api/v1/admin/accounts?") && response.url().includes("limit=50"));
+  await pageSize.selectOption("50");
+  await pageSizeResponse;
+  assert.equal(state.accountListQueries.at(-1)?.limit, 50);
+  await page.getByPlaceholder(/搜索用户名、邮箱或显示名称/).fill("alice");
+  const searchWithPageSize = page.waitForResponse((response) => response.url().includes("/api/v1/admin/accounts?") && response.url().includes("query=alice") && response.url().includes("limit=50"));
+  await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await searchWithPageSize;
+  await page.getByText("1 位账号", { exact: true }).waitFor();
+  assert.deepEqual(
+    { query: state.accountListQueries.at(-1)?.query, limit: state.accountListQueries.at(-1)?.limit },
+    { query: "alice", limit: 50 },
+  );
+  await page.getByPlaceholder(/搜索用户名、邮箱或显示名称/).fill("");
+  await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await page.getByText("4 位账号", { exact: true }).waitFor();
+  const resetPageSize = page.waitForResponse((response) => response.url().includes("/api/v1/admin/accounts?") && response.url().includes("limit=20"));
+  await pageSize.selectOption("20");
+  await resetPageSize;
+  console.log("PASS 账号每页数量与搜索条件可组合使用");
+
+  await page.getByTestId("accounts-select-all").check();
+  await page.getByTestId("accounts-bulk-bar").waitFor();
+  assert.match(await page.getByTestId("accounts-bulk-bar").innerText(), /已选择 2 名学生/);
+  await page.getByTestId("accounts-bulk-class").click();
+  const bulkDialog = page.getByRole("dialog");
+  await bulkDialog.locator("#bulk-class-name").fill("高一（9）班");
+  await bulkDialog.getByRole("button", { name: "保存班级", exact: true }).click();
+  await page.getByText(/已更新 2 名学生的班级/).waitFor();
+  assert.deepEqual(state.bulkClassRequests.at(-1), { ids: ["usr_alice", "usr_bob"], class_name: "高一（9）班" });
+  await page.getByRole("row").filter({ hasText: "alice@example.test" }).getByText("高一（9）班", { exact: true }).waitFor();
+  assert.equal(await page.getByTestId("accounts-bulk-bar").count(), 0, "批量更新后应清除选择");
+  console.log("PASS 账号复选框、全选学生与批量更改班级");
 
   const bobRow = page.getByRole("row").filter({ hasText: "bob" });
   await bobRow.waitFor();

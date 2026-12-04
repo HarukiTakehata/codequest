@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { Music2 } from "lucide-react";
 import { ClassicDialogueFrame } from "./ClassicDialogueFrame";
 import { useClassicDialoguePlayback } from "./useClassicDialoguePlayback";
@@ -84,17 +84,17 @@ export function ClassicDialoguePlayer({
     [voiceCandidates, voiceKey],
   );
   const [voiceIdx, setVoiceIdx] = useState(0);
-  const voiceRef = useRef<HTMLAudioElement | null>(null);
   useEffect(() => { setVoiceIdx(0); }, [node?.id, voiceKey]);
+  // 语音属于当前 line 节点，而不是对话框本身：driver.js 引导只替换可见对话框，
+  // 不应打断该节点的旁白。节点切换时由 cleanup 暂停上一句。
   useEffect(() => {
     const url = voices[voiceIdx];
-    if (hideFrame || !url) { voiceRef.current?.pause(); return; }
+    if (!url) return;
     const audio = new Audio(url);
-    voiceRef.current = audio;
     audio.onerror = () => setVoiceIdx((index) => index + 1);
     void audio.play().catch(() => setVoiceIdx((index) => index + 1));
     return () => { audio.pause(); audio.src = ""; audio.onerror = null; };
-  }, [hideFrame, voices, voiceIdx]);
+  }, [node?.id, voices, voiceIdx]);
 
   useLayoutEffect(() => { onNodeChange?.(node); }, [node, onNodeChange]);
 
@@ -121,7 +121,7 @@ export function ClassicDialoguePlayer({
   if (node?.type === "end") return null;
 
   return (
-    <section className="classic-dialogue" aria-label={labels.dialogue} data-tour="classic-dialogue">
+    <section className="classic-dialogue" aria-label={labels.dialogue}>
       <ClassicDialogueFrame
         name={speakerInfo?.name}
         subtitle={speakerInfo?.subtitle}

@@ -25,6 +25,8 @@ export interface ClassicPreviewDocumentMessage {
   levelId?: string;
   /** Event-flow preview override. */
   dialogueId?: string;
+  /** Start playback from this node instead of the dialogue's startNodeId. */
+  nodeId?: string;
   dialogueRun?: number;
 }
 
@@ -47,5 +49,6 @@ export function isClassicPreviewMessage(value: unknown): value is ClassicPreview
   if (record.type === CLASSIC_PREVIEW_NAVIGATE) return typeof record.levelId === "string";
   if (record.type !== CLASSIC_PREVIEW_DOCUMENT) return false;
   if (!record.files || typeof record.files !== "object" || Array.isArray(record.files)) return false;
+  if (record.nodeId !== undefined && typeof record.nodeId !== "string") return false;
   return Object.values(record.files as Record<string, unknown>).every((item) => typeof item === "string");
 }

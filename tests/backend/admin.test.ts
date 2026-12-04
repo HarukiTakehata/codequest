@@ -1081,6 +1081,83 @@ describe("M6.1 管理 API · 学生账号", () => {
   });
 });
 
+describe("M6.1 管理 API · 批量更改班级", () => {
+  it("批量设置/清空学生班级，拒绝非学生、未知账号与非法班级", async () => {
+    const f = fixture();
+    const admin = await setup(f);
+    await issue(f, admin, [
+      "alice,alice@example.test,Alice,alice-password-123",
+      "bob,bob@example.test,Bob,bob-password-123",
+      "carol,carol@example.test,Carol,carol-password-123",
+    ].join("\n"));
+    const teacher = await createTeacher(f, admin);
+    const teacherStudent = await f.call("/api/v1/admin/accounts", {
+      username: "teacher.student", display_name: "Teacher Student", class_name: "旧班级",
+    }, teacher.cookie);
+    expect(teacherStudent.status).toBe(201);
+
+    const all = (await json<{ accounts: AdminAccount[] }>(
+      await f.call("/api/v1/admin/accounts?limit=100", undefined, admin),
+    )).accounts;
+    const alice = all.find((account) => account.username === "alice")!;
+    const bob = all.find((account) => account.username === "bob")!;
+    const carol = all.find((account) => account.username === "carol")!;
+    const teacherAccount = all.find((account) => account.username === "teacher")!;
+    const adminAccount = all.find((account) => account.username === "admin")!;
+    const teacherStudentAccount = all.find((account) => account.username === "teacher.student")!;
+
+    const updated = await f.call("/api/v1/admin/accounts/bulk", {
+      ids: [alice.id, bob.id, bob.id],
+      class_name: " 高一（1）班 ",
+    }, admin, "PATCH");
+    expect(updated.status).toBe(200);
+    expect(await json(updated)).toEqual({ updated: 2, class_name: "高一（1）班" });
+    expect(f.db.sqlite.prepare("SELECT class_name FROM users WHERE id IN (?, ?) ORDER BY username")
+      .all(alice.id, bob.id)).toEqual([{ class_name: "高一（1）班" }, { class_name: "高一（1）班" }]);
+
+    const cleared = await f.call("/api/v1/admin/accounts/bulk", {
+      ids: [carol.id], class_name: "   ",
+    }, admin, "PATCH");
+    expect(cleared.status).toBe(200);
+    expect(await json(cleared)).toEqual({ updated: 1, class_name: null });
+    expect(f.db.sqlite.prepare("SELECT class_name FROM users WHERE id = ?").get(carol.id)).toEqual({ class_name: null });
+
+    const audit = f.db.sqlite.prepare(`
+      SELECT action, target_type, target_id, metadata_json FROM admin_audit_events
+      WHERE action = 'account_class_bulk_updated' ORDER BY rowid
+    `).all() as Array<{ action: string; target_type: string; target_id: string | null; metadata_json: string }>;
+    expect(audit).toHaveLength(2);
+    expect(audit[0]).toMatchObject({ action: "account_class_bulk_updated", target_type: "user", target_id: null });
+    expect(JSON.parse(audit[0]!.metadata_json)).toMatchObject({
+      ids: [alice.id, bob.id], class_name: "高一（1）班", count: 2,
+    });
+
+    for (const ids of [[teacherAccount.id], [adminAccount.id], ["usr_missing"]]) {
+      const invalid = await f.call("/api/v1/admin/accounts/bulk", { ids, class_name: "高一（2）班" }, admin, "PATCH");
+      expect(invalid.status, ids.join(",")).toBe(400);
+      expect((await json<{ error: { code: string } }>(invalid)).error.code).toBe("BULK_CLASS_SELECTION_INVALID");
+    }
+    expect((await f.call("/api/v1/admin/accounts/bulk", { ids: [], class_name: null }, admin, "PATCH")).status).toBe(400);
+    expect((await f.call("/api/v1/admin/accounts/bulk", {
+      ids: [alice.id], class_name: "名".repeat(65),
+    }, admin, "PATCH")).status).toBe(400);
+    expect((await f.call("/api/v1/admin/accounts/bulk", {
+      ids: [alice.id], class_name: "班级\u0001名",
+    }, admin, "PATCH")).status).toBe(400);
+
+    const teacherUpdated = await f.call("/api/v1/admin/accounts/bulk", {
+      ids: [teacherStudentAccount.id], class_name: "高一（3）班",
+    }, teacher.cookie, "PATCH");
+    expect(teacherUpdated.status).toBe(200);
+    expect(await json(teacherUpdated)).toEqual({ updated: 1, class_name: "高一（3）班" });
+    expect((await f.call("/api/v1/admin/accounts/bulk", {
+      ids: [adminAccount.id], class_name: "高一（4）班",
+    }, teacher.cookie, "PATCH")).status).toBe(400);
+    expect(f.db.sqlite.prepare("SELECT class_name FROM users WHERE id = ?").get(teacherStudentAccount.id))
+      .toEqual({ class_name: "高一（3）班" });
+  });
+});
+
 describe("M6.1 管理 API · 审计与课程", () => {
   it("审计列表可分页并包含操作者，概览不返回凭据或 CSV", async () => {
     const f = fixture();

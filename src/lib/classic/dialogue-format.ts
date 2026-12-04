@@ -17,7 +17,11 @@ export const classicChoiceOptionSchema = z.object({
   next: classicIdSchema,
 }).strict();
 
-export const classicGuideTargetSchema = z.enum(["levels", "level", "dialogue", "judge"]);
+/** Editable driver.js anchor list. Keep tour selectors and editor labels in sync. */
+export const CLASSIC_GUIDE_TARGETS = [
+  "levels", "level", "overview", "document", "problem", "editor", "actions", "goals", "testcases", "judge", "result",
+] as const;
+export const classicGuideTargetSchema = z.enum(CLASSIC_GUIDE_TARGETS);
 export const classicGuideStepSchema = z.object({
   target: classicGuideTargetSchema,
   title: z.string().max(120).optional(),

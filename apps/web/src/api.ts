@@ -1,4 +1,5 @@
 import type { InspectorRuntimeCheck } from "@codequest/runtime-shell/src/container-inspector-protocol";
+import type { ClassicGuideTarget } from "../../../src/lib/classic/format";
 
 export interface ApiErrorShape { code: string; message: string }
 export class ApiError extends Error {
@@ -125,7 +126,7 @@ export interface ClassicOutline {
 export interface ClassicDialogueNode {
   id: string; type: "line" | "choice" | "branch" | "set" | "end";
   speakerId?: string; text?: string; voiceMediaId?: string; next?: string; prompt?: string;
-  guide?: { target: "levels" | "level" | "dialogue" | "judge"; title?: string };
+  guide?: { target: ClassicGuideTarget; title?: string };
   options?: Array<{ id: string; text: string; conditions?: unknown[]; next: string }>;
   cases?: Array<{ condition: unknown; next: string }>; elseNext?: string; writes?: Array<{ key: string; op: string; value: unknown }>;
 }

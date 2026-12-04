@@ -80,7 +80,7 @@ export function ClassicFlow({ doc, dialogue, selectedNode, previewDialogueRun, o
     <div className="classic-flow">
       <div className="classic-flow-toolbar">
         <button type="button" className="button button-primary button-small" data-testid="classic-play-dialogue"
-          onClick={() => onUi({ previewDialogueId: dialogue.id, previewDialogueRun: (previewDialogueRun ?? 0) + 1 })}>
+          onClick={() => onUi({ previewDialogueId: dialogue.id, previewDialogueNodeId: null, previewDialogueRun: (previewDialogueRun ?? 0) + 1 })}>
           <Play size={13} aria-hidden="true" />{tx("cx.classic.playDialogue")}
         </button>
         <button type="button" className="button button-outline button-small" onClick={() => setShowMeta((v) => !v)}>
@@ -143,15 +143,30 @@ export function ClassicFlow({ doc, dialogue, selectedNode, previewDialogueRun, o
                 </div>
                 {nodeIssues.length > 0 && <p className="classic-flow-node-issue">{nodeIssues[0]}</p>}
               </button>
-              <button type="button" className="button button-ghost button-small classic-flow-node-delete"
-                aria-label={tx("cx.classic.removeNodeNamed", { id: node.id })}
-                title={removeNodeTitle(node)}
-                disabled={!canRemoveNode(node)}
-                data-testid={`classic-remove-node-${node.id}`}
-                onClick={() => setPendingDeleteNodeId(node.id)}>
-                <Trash2 size={13} aria-hidden="true" />
-                <span>{tx("cx.classic.removeNode")}</span>
-              </button>
+              <div className="classic-flow-node-actions">
+                <button type="button" className="button button-ghost button-small classic-flow-node-run"
+                  aria-label={tx("cx.classic.playFromNodeNamed", { id: node.id })}
+                  title={tx("cx.classic.playFromNodeNamed", { id: node.id })}
+                  data-testid={`classic-play-node-${node.id}`}
+                  onClick={() => onUi({
+                    nodeId: node.id,
+                    previewDialogueId: dialogue.id,
+                    previewDialogueNodeId: node.id,
+                    previewDialogueRun: (previewDialogueRun ?? 0) + 1,
+                  })}>
+                  <Play size={13} aria-hidden="true" />
+                  <span>{tx("cx.classic.playNode")}</span>
+                </button>
+                <button type="button" className="button button-ghost button-small classic-flow-node-delete"
+                  aria-label={tx("cx.classic.removeNodeNamed", { id: node.id })}
+                  title={removeNodeTitle(node)}
+                  disabled={!canRemoveNode(node)}
+                  data-testid={`classic-remove-node-${node.id}`}
+                  onClick={() => setPendingDeleteNodeId(node.id)}>
+                  <Trash2 size={13} aria-hidden="true" />
+                  <span>{tx("cx.classic.removeNode")}</span>
+                </button>
+              </div>
             </div>
             {index < dialogue.nodes.length - 1 && <div className="classic-flow-connector" aria-hidden="true" />}
           </div>;

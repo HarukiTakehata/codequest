@@ -39,7 +39,6 @@ describe("shared classic dialogue player", () => {
   it("renders a fixed top-left portrait frame without an in-player toolbar", () => {
     const html = renderPlayer("mentor");
     expect(html).toContain('class="classic-dialogue"');
-    expect(html).toContain('data-tour="classic-dialogue"');
     expect(html).not.toContain('class="classic-dialogue-head"');
     expect(html).not.toContain('class="classic-dialogue-actions"');
     expect(html).toContain('data-variant="portrait"');
@@ -68,6 +67,17 @@ describe("shared classic dialogue player", () => {
     expect(html).not.toContain("data-fixed-placement");
     expect(html).not.toContain("player-frame-placeholder");
     expect(html).toContain('data-testid="player-frame"');
+  });
+
+  it("keeps line narration independent from the hidden guide frame", () => {
+    const source = readFileSync(new URL("../../packages/classic-dialogue-ui/src/ClassicDialoguePlayer.tsx", import.meta.url), "utf8");
+    const start = source.indexOf("const url = voices[voiceIdx];");
+    const end = source.indexOf("}, [node?.id, voices, voiceIdx]);", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const voiceEffect = source.slice(start, end);
+    expect(voiceEffect).not.toContain("hideFrame");
+    expect(voiceEffect).toContain("audio.play()");
   });
 
   it("replaces the dialogue frame with the in-flow placeholder while a guide is active", () => {

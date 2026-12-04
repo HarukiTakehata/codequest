@@ -695,14 +695,14 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   const judgeSection = activeChallenge ? (
     <section className="classic-judge card" data-tour="classic-judge">
       <div className="classic-judge-head"><h3>{t("classic.judgeArea")}</h3>{!c2wMode && editorReadOnly && <span className="muted">{t("classic.mobileReadOnly")}</span>}</div>
-      <div className="classic-problem">
+      <div className="classic-problem" data-tour="classic-problem">
         <h4>{t("classic.problem")}</h4>
         <MarkdownContent source={activeChallenge.description} className="classic-problem-markdown" data-testid="classic-problem-markdown" />
         {activeChallenge.hint && <MarkdownContent source={activeChallenge.hint} className="classic-problem-hint muted" />}
       </div>
       {c2wMode ? (
         <>
-          <div className="classic-editor-wrap classic-terminal-wrap" data-testid="classic-c2w-terminal">
+          <div className="classic-editor-wrap classic-terminal-wrap" data-testid="classic-c2w-terminal" data-tour="classic-editor">
             <ClassicTerminal
               key={`${course.id}:${levelId}`}
               presetFiles={activeChallenge.presetFiles ?? {}}
@@ -739,21 +739,25 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
               ))}
             </div>
           )}
-          <div className="classic-editor-wrap">
+          <div className="classic-editor-wrap" data-tour="classic-editor">
             <LazyCodeEditor value={visibleCode} onChange={setCode} language={effectiveLang as any} readOnly={editorReadOnly} />
             {editorReadOnly && <div className="classic-editor-overlay">{t("classic.editOnDesktop")}</div>}
           </div>
         </>
       )}
-      <div className="classic-actions">
+      <div className="classic-actions" data-tour="classic-actions">
         <button type="button" className="button button-outline" data-testid="classic-run"
           disabled={running || submitting || !runtimeReady || (c2wMode && !c2wReady)} onClick={() => void runLocal()}><Play size={16} />{running ? t("classic.running") : t("classic.run")}</button>
         <button type="button" className="button button-primary" data-testid="classic-submit"
           disabled={!canSubmit} onClick={() => void submit()}><Send size={16} />{submitting ? t("classic.submitting") : t("classic.submit")}</button>
       </div>
       {notice && <p className="form-message form-error" role="status">{notice}</p>}
-      <GoalPanel goals={goals} allDone={goalsAllDone} required={!!activeChallenge.requireAllGoals} />
-      <ClassicTestCaseCards testCases={testCases} results={judge?.results} />
+      <div data-tour="classic-goals">
+        <GoalPanel goals={goals} allDone={goalsAllDone} required={!!activeChallenge.requireAllGoals} />
+      </div>
+      <div data-tour="classic-testcases">
+        <ClassicTestCaseCards testCases={testCases} results={judge?.results} />
+      </div>
       {c2wMode && runtimeCheckResults.length > 0 && (
         <div className="classic-runtime-checks" data-testid="classic-c2w-checks">
           <h4>{t("classic.runtimeChecks")}</h4>
@@ -767,7 +771,8 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
           </ul>
         </div>
       )}
-      <JudgePanel
+      <div data-tour="classic-judge-result">
+        <JudgePanel
         lastRun={{ stdout: output, stderr: "", exitCode: 0 }}
         result={judge ? {
           passed: judge.passed,
@@ -787,7 +792,8 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
             reason: r.reason ?? (r.passed ? "ok" : "output"),
           })),
         } as any : null}
-      />
+        />
+      </div>
     </section>
   ) : null;
 
@@ -826,14 +832,14 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
           {!detailLoading && detailError && <section className="empty-state" data-testid="classic-level-error"><h2>{t("classic.levelLocked")}</h2><p>{detailError}</p></section>}
           {!detailLoading && detail && (
             <>
-              <section className="classic-level-head">
+              <section className="classic-level-head" data-tour="classic-level-head">
                 <p className="eyebrow">{c2wMode && activeChallenge ? t("classic.c2wMode") : activeChallenge ? LANG_LABEL[effectiveLang] ?? effectiveLang : t("classic.narrativeBadge")}</p>
                 <h2>{detail.level.title}</h2>
                 <MarkdownContent source={activeChallenge?.description ?? detail.level.objective} className="classic-level-description" />
               </section>
 
               {detail.level.teacherContent?.trim() && (
-                <section className="classic-document" data-testid="classic-document">
+                <section className="classic-document" data-testid="classic-document" data-tour="classic-document">
                   <h3>{t("classic.documentTitle")}</h3>
                   <MarkdownContent source={detail.level.teacherContent} className="classic-document-content" />
                 </section>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseRoster, rosterToCsv } from "../../src/lib/csv";
 import { normalizeEmail, normalizeUsername } from "../../src/lib/identity";
-import { normalizeDisplayName } from "../../src/lib/user";
+import { normalizeClassName, normalizeDisplayName } from "../../src/lib/user";
 
 describe("账号标识规范化", () => {
   it("用户名 trim+lowercase，支持 Unicode 字母/数字及 ._-", () => {
@@ -40,6 +40,22 @@ describe("账号标识规范化", () => {
   it("CSV 中乱码显示名回退到用户名", () => {
     expect(parseRoster("username,email,display_name\nj2600702,,?????\n")[0]).toMatchObject({
       username: "j2600702", display_name: "j2600702",
+    });
+  });
+
+  it("班级名中的占位符与乱码视为未设置", () => {
+    expect(normalizeClassName(undefined)).toBeNull();
+    expect(normalizeClassName(null)).toBeNull();
+    expect(normalizeClassName("   ")).toBeNull();
+    expect(normalizeClassName("?????")).toBeNull();
+    expect(normalizeClassName("？？？")).toBeNull();
+    expect(normalizeClassName("\uFFFD\uFFFD")).toBeNull();
+    expect(normalizeClassName(" 高一（1）班 ")).toBe("高一（1）班");
+  });
+
+  it("CSV 中乱码班级不会作为班级名写入", () => {
+    expect(parseRoster("username,email,display_name,class_name\nalice,,Alice,?????\n")[0]).toMatchObject({
+      username: "alice", class_name: null,
     });
   });
 

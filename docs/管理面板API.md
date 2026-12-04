@@ -59,6 +59,8 @@ SMTP 解析按字段执行 env 优先、D1 兜底，再校验主机、发件人�
 
 CSV 列为 `username,email,display_name[,password][,class_name]`；首行可选。用户名必填且唯一，邮箱列可留空，显示名留空时使用用户名，空密码列表示系统生成，`class_name` 为可选班级（最长 64 字符，仅学生使用）。也接受表头 `username,email,display_name,class_name` 的四列形式（无密码列）。单次 1–500 个账号，用户名与邮箱均不区分大小写。指定密码至少 10 个字符且不能以 `=`、`+`、`-`、`@` 开头，避免电子表格公式注入。
 
+上传文件优先按 UTF-8 解码，非法 UTF-8 时回退 GB18030（兼容中文 Windows Excel 的 GBK CSV），也支持带 BOM 的 UTF-16；粘贴内容按浏览器实际 Unicode 文本提交。班级名为空、纯空白或仅含 `?` / `？` / 替换字符时按未设置处理，避免把无法恢复的乱码写入账号。
+
 | 方法 | 路径 | 请求 | 响应 |
 |---|---|---|---|
 | POST | `/accounts/batch/preview` | `{ csv, filename?, role?: "student" \| "teacher" }` | `{ filename, count, generated_count, specified_count, rows: { username, email: string|null, display_name, class_name: string\|null, password_mode }[], conflicts: string[] }` |
@@ -75,9 +77,10 @@ CSV 列为 `username,email,display_name[,password][,class_name]`；首行可选�
 |---|---|---|---|
 | GET | `/accounts?query=&status=&role=&password_state=&limit=&offset=` | `role: student\|teacher\|admin` | `{ accounts: AdminAccount[], total, limit, offset }` |
 | PATCH | `/accounts/:id` | `{ username?: string, email?: string \| null, display_name?: string, class_name?: string \| null, status?: "active" \| "disabled", role?: "student" \| "teacher" \| "admin" }` | `{ account: AdminAccount }` |
+| PATCH | `/accounts/bulk` | `{ ids: string[], class_name: string \| null }` | `{ updated: number, class_name: string \| null }`；一次 1–100 个学生；非学生、不存在或越权账号返回 400 `BULK_CLASS_SELECTION_INVALID` |
 | POST | `/accounts/:id/password-reset` | — | `{ temporary_password: string, must_change_password: true }`；目标为当前管理员时返回 403 `CANNOT_RESET_OWN_PASSWORD` |
 
-`AdminAccount`：`{ id, username, email: string|null, display_name, class_name: string|null, role: "student"|"teacher"|"admin", status, must_change_password, created_at, last_seen_at: string|null, password_updated_at: string|null, batch_id: string|null, batch_filename: string|null }`。用户名必填且唯一，邮箱可空；非空邮箱唯一。`class_name` 最长 64 字符，空字符串会规范化为 `null`；教师也可编辑学生班级。教师只能查询和管理学生；管理员可查询和管理全部角色，包括管理员本人，但重置本人密码仍返回 403 `CANNOT_RESET_OWN_PASSWORD`。仅管理员可修改角色，角色变更会撤销目标账号会话；降级或停用最后一个活跃管理员返回 409 `LAST_ACTIVE_ADMIN`。重置其他账号密码会撤销目标账号全部会话，且不改变启停状态；管理员本人应使用个人资料中的 `/api/v1/auth/password` 自助改密。
+`AdminAccount`：`{ id, username, email: string|null, display_name, class_name: string|null, role: "student"|"teacher"|"admin", status, must_change_password, created_at, last_seen_at: string|null, password_updated_at: string|null, batch_id: string|null, batch_filename: string|null }`。用户名必填且唯一，邮箱可空；非空邮箱唯一。`class_name` 最长 64 字符，空字符串会规范化为 `null`；教师也可编辑学生班级。教师只能查询和管理学生；管理员可查询和管理全部角色，包括管理员本人，但重置本人密码仍返回 403 `CANNOT_RESET_OWN_PASSWORD`。仅管理员可修改角色，角色变更会撤销目标账号会话；降级或停用最后一个活跃管理员返回 409 `LAST_ACTIVE_ADMIN`。重置其他账号密码会撤销目标账号全部会话，且不改变启停状态；管理员本人应使用个人资料中的 `/api/v1/auth/password` 自助改密。`PATCH /accounts/bulk` 只接受学生账号 id；`class_name` 必须存在，传 `null` 或空白字符串表示清空班级；重复 id 会自动去重，更新与审计在同一 D1 batch 中提交。
 
 ## 当前用户资料
 

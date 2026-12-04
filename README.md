@@ -95,6 +95,7 @@ C2W_BROWSER=/path/to/chromium npm run test:runtime-route
 - [管理面板](docs/管理面板.md) 与 [管理面板 API](docs/管理面板API.md)。
 - [Container Shell](docs/Container-Shell.md)。
 - [自由模式](docs/自由模式.md)。
+- [AI 交互接口调研](docs/AI交互接口设计.md)：driver.js 代码级引导、Monaco 高亮与编辑器读写接口现状（提案，未实现）。
 - 公开使用文档在 `apps/docs/docs`，构建后随站点发布到 `/docs/`。
 
 RPGJS 设计文档、历史状态与选型记录已移 `dev` 或压缩进 `.opencode/skills/`；main 不再维护这些历史文档。

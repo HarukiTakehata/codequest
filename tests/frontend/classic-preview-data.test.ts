@@ -21,6 +21,8 @@ describe("classic editor preview handshake", () => {
   it("accepts only versioned, data-only preview messages", () => {
     expect(isClassicPreviewMessage({ type: CLASSIC_PREVIEW_READY, v: 1 })).toBe(true);
     expect(isClassicPreviewMessage({ type: CLASSIC_PREVIEW_DOCUMENT, v: 1, files: { "classic/course.json": "{}" } })).toBe(true);
+    expect(isClassicPreviewMessage({ type: CLASSIC_PREVIEW_DOCUMENT, v: 1, files: { "classic/course.json": "{}" }, nodeId: "n1" })).toBe(true);
+    expect(isClassicPreviewMessage({ type: CLASSIC_PREVIEW_DOCUMENT, v: 1, files: { "classic/course.json": "{}" }, nodeId: 1 })).toBe(false);
     expect(isClassicPreviewMessage({ type: CLASSIC_PREVIEW_DOCUMENT, v: 1, files: { "classic/course.json": 1 } })).toBe(false);
     expect(isClassicPreviewMessage({ type: CLASSIC_PREVIEW_DOCUMENT, v: 2, files: {} })).toBe(false);
     expect(isClassicPreviewMessage(null)).toBe(false);

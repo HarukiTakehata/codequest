@@ -451,6 +451,13 @@ label { display: grid; gap: 7px; color: var(--label); font-size: 0.8rem; font-we
 .data-table td strong { color: var(--ink); font-weight: 720; }
 .data-table td small { display: block; margin-top: 3px; color: var(--faint); font-size: 0.67rem; }
 .primary-cell, .account-cell, .course-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.account-member { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.account-select, .account-select-spacer { width: 16px; height: 16px; flex: 0 0 16px; margin: 0; }
+.account-select { cursor: pointer; accent-color: var(--primary); }
+.account-select:disabled { cursor: not-allowed; }
+.accounts-table tbody tr.is-selected td { background: var(--primary-soft); }
+.bulk-bar { margin: 12px 20px 0; padding: 10px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--primary); border-radius: 10px; background: var(--primary-soft); }
+.bulk-bar strong { color: var(--ink); font-size: 0.76rem; }
 .primary-cell > span:last-child, .account-cell > span:last-child, .course-cell > span:last-child { min-width: 0; display: grid; gap: 3px; }
 .account-cell strong, .course-cell strong, .primary-cell strong { overflow: hidden; max-width: 250px; text-overflow: ellipsis; white-space: nowrap; }
 .account-cell small, .course-cell small { overflow: hidden; max-width: 270px; text-overflow: ellipsis; white-space: nowrap; }

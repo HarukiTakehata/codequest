@@ -44,6 +44,8 @@ const errorMessageKeys: Record<string, MessageKey> = {
   NOT_FOUND: "admin.errors.notFound",
   ACCOUNT_NOT_FOUND: "admin.errors.accountNotFound",
   INVALID_CSV: "admin.errors.invalidCsv",
+  BULK_CLASS_SELECTION_INVALID: "admin.errors.bulkClassSelectionInvalid",
+  BULK_CLASS_CONFLICT: "admin.errors.bulkClassConflict",
   USERNAME_TAKEN: "admin.errors.usernameTaken",
   EMAIL_TAKEN: "admin.errors.emailTaken",
   LAST_ACTIVE_ADMIN: "admin.errors.lastActiveAdmin",
@@ -347,6 +349,13 @@ export const api = {
     account: AdminAccount;
     temporary_password: string;
   }>(`${admin}/accounts`, { method: "POST", body: JSON.stringify(body) }),
+  bulkUpdateAccountClass: (ids: string[], className: string | null) => request<{
+    updated: number;
+    class_name: string | null;
+  }>(`${admin}/accounts/bulk`, {
+    method: "PATCH",
+    body: JSON.stringify({ ids, class_name: className }),
+  }),
   updateAccount: (id: string, patch: {
     username?: string;
     email?: string | null;

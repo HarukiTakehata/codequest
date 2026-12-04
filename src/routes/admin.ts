@@ -147,7 +147,7 @@ function adminAccount(row: AdminAccountRow) {
     username: row.username,
     email: row.email,
     display_name: normalizeDisplayName(row.display_name),
-    class_name: row.class_name ?? null,
+    class_name: normalizeClassName(row.class_name),
     role: row.role,
     status: row.status,
     must_change_password: row.must_change_password === 1,
@@ -312,6 +312,10 @@ const accountPatchSchema = z.object({
   body.display_name !== undefined || body.class_name !== undefined ||
   body.role !== undefined || body.status !== undefined,
 "至少提供一个要修改的字段");
+const bulkClassSchema = z.object({
+  ids: z.array(z.string().trim().min(1).max(64)).min(1).max(100),
+  class_name: classNameSchema.nullable(),
+}).strict();
 const coursePatchSchema = z.object({
   enabled: z.boolean().optional(),
   visible_classes: z.array(classNameSchema).max(500).nullable().optional(),
@@ -661,6 +665,48 @@ adminRoutes.get("/accounts", async (c) => {
     ORDER BY u.created_at DESC, u.id DESC LIMIT ?${values.length + 1} OFFSET ?${values.length + 2}
   `).bind(...listValues).all<AdminAccountRow>();
   return c.json({ accounts: rows.results.map(adminAccount), total: total?.n ?? 0, limit, offset });
+});
+
+/** 批量设置/清空学生班级；教师仍只能操作学生，管理员也不能通过此接口改教师/管理员。 */
+adminRoutes.patch("/accounts/bulk", async (c) => {
+  const body = await parseBody(c, bulkClassSchema);
+  const user = c.get("user");
+  const ids = [...new Set(body.ids)];
+  const className = normalizeClassName(body.class_name);
+  if (className) {
+    const error = classNameError(className);
+    if (error) throw new HttpError(400, "INVALID_ARGUMENT", error);
+  }
+  const db = c.get("db");
+  const scope = accountScopeSql(user);
+  const placeholders = ids.map((_, index) => `?${index + 1}`).join(",");
+  const found = await db.prepare(`
+    SELECT id FROM users WHERE id IN (${placeholders}) AND role = 'student' AND ${scope}
+  `).bind(...ids).all<{ id: string }>();
+  if (found.results.length !== ids.length) {
+    throw new HttpError(400, "BULK_CLASS_SELECTION_INVALID", "只能批量修改有权管理的现有学生账号");
+  }
+  const now = nowIso();
+  const statements: DbStatement[] = [];
+  for (const chunk of chunks(ids, D1_BINDING_LIMIT - 1)) {
+    const idPlaceholders = chunk.map((_, index) => `?${index + 2}`).join(",");
+    statements.push(db.prepare(`
+      UPDATE users SET class_name = ?1
+      WHERE role = 'student' AND ${scope} AND id IN (${idPlaceholders})
+    `).bind(className, ...chunk));
+  }
+  statements.push(auditStatement(db, user, "account_class_bulk_updated", "user", null, {
+    ids,
+    class_name: className,
+    count: ids.length,
+  }, now));
+  const results = await db.batch(statements);
+  const updated = results.slice(0, -1).reduce((sum, result) => sum + result.changes, 0);
+  if (updated !== ids.length) {
+    throw new HttpError(409, "BULK_CLASS_CONFLICT", "账号列表已变化，请刷新后重试");
+  }
+  c.header("Cache-Control", "no-store");
+  return c.json({ updated, class_name: className });
 });
 
 adminRoutes.patch("/accounts/:id", async (c) => {

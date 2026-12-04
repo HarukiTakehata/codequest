@@ -25,6 +25,8 @@ export interface ClassicUi {
   nodeId: string | null;
   /** Explicit event-flow preview selection; falls back to the level intro when absent. */
   previewDialogueId?: string | null;
+  /** Optional node override for "jump to and play from this node". */
+  previewDialogueNodeId?: string | null;
   previewDialogueRun?: number;
 }
 

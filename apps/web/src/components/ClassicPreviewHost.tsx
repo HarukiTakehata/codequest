@@ -25,7 +25,7 @@ export function ClassicPreviewHost() {
   const [empty, setEmpty] = useState(false);
   const [levelId, setLevelId] = useState<string | undefined>();
   const [version, setVersion] = useState(0);
-  const [dialogueOverride, setDialogueOverride] = useState<{ id: string; run: number } | null>(null);
+  const [dialogueOverride, setDialogueOverride] = useState<{ id: string; run: number; nodeId?: string } | null>(null);
   const parentOrigin = useRef<string>("");
   const embedded = useRef(typeof window !== "undefined" && window.parent !== window);
 
@@ -67,7 +67,7 @@ export function ClassicPreviewHost() {
         return parsed.data!.outline.progress.currentLevelId ?? parsed.data!.outline.levels[0]?.id;
       });
       const requestedDialogue = message.dialogueId && parsed.data.dialogues[message.dialogueId]
-        ? { id: message.dialogueId, run: message.dialogueRun ?? 0 }
+        ? { id: message.dialogueId, run: message.dialogueRun ?? 0, nodeId: message.nodeId }
         : null;
       setDialogueOverride(requestedDialogue);
     };
@@ -89,13 +89,19 @@ export function ClassicPreviewHost() {
   const preview = useMemo<ClassicPreviewSession | undefined>(() => {
     if (!data) return undefined;
     const dialogue = dialogueOverride ? data.dialogues[dialogueOverride.id] : undefined;
+    // Event-flow "run from this node" only changes the preview start pointer;
+    // an unknown or removed node falls back to the dialogue's own start node.
+    const startNodeId = dialogueOverride?.nodeId && dialogue?.nodes.some((node) => node.id === dialogueOverride.nodeId)
+      ? dialogueOverride.nodeId
+      : undefined;
+    const previewDialogue = dialogue && startNodeId ? { ...dialogue, startNodeId } : dialogue;
     return {
       version,
       outline: data.outline,
       levels: data.levels,
       mediaUrls: data.mediaUrls,
-      dialogueOverride: dialogue && dialogueOverride
-        ? { dialogue, run: dialogueOverride.run }
+      dialogueOverride: previewDialogue && dialogueOverride
+        ? { dialogue: previewDialogue, run: dialogueOverride.run }
         : null,
     };
   }, [data, dialogueOverride, version]);

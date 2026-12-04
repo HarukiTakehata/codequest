@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Ban,
   Check,
@@ -34,7 +34,7 @@ import {
   SearchEmptyState,
 } from "../components/ui";
 
-const limit = 20;
+const pageSizeOptions = [10, 20, 50, 100] as const;
 const roleMessageKeys: Record<ManagedAccountRole, "role.student" | "role.teacher" | "role.admin"> = {
   student: "role.student",
   teacher: "role.teacher",
@@ -63,10 +63,11 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
   const effectiveRole = isAdmin ? roleFilter : "student";
   const [status, setStatus] = useState<"" | "active" | "disabled">("");
   const [passwordState, setPasswordState] = useState<"" | "required" | "ready">("");
+  const [pageSize, setPageSize] = useState<number>(20);
   const [offset, setOffset] = useState(0);
   const accounts = useAsyncData(
-    () => api.accounts({ query, role: effectiveRole || undefined, status: status || undefined, passwordState: passwordState || undefined, limit, offset }),
-    [query, effectiveRole, status, passwordState, offset],
+    () => api.accounts({ query, role: effectiveRole || undefined, status: status || undefined, passwordState: passwordState || undefined, limit: pageSize, offset }),
+    [query, effectiveRole, status, passwordState, pageSize, offset],
   );
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -94,6 +95,11 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
   const [temporary, setTemporary] = useState<{ account: AdminAccount; password: string } | null>(null);
   const [temporaryKind, setTemporaryKind] = useState<"reset" | "created">("reset");
   const [copyState, setCopyState] = useState<"copied" | "failed" | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkClass, setBulkClass] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkError, setBulkError] = useState<unknown>(null);
 
   const replaceAccount = (updated: AdminAccount) => {
     accounts.updateData((current) => current ? {
@@ -219,6 +225,11 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
     }
   };
 
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setBulkOpen(false);
+  }, [query, effectiveRole, status, passwordState, pageSize, offset]);
+
   const resetFilters = () => {
     setQueryInput("");
     setQuery("");
@@ -230,7 +241,58 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
 
   const hasFilters = Boolean(query || roleFilter || status || passwordState);
   const rows = (accounts.data?.accounts ?? []).filter((account) => isAdmin || account.role === "student");
+  const selectableRows = rows.filter((account) => account.role === "student");
+  const selectedRows = selectableRows.filter((account) => selectedIds.has(account.id));
+  const allSelected = selectableRows.length > 0 && selectableRows.every((account) => selectedIds.has(account.id));
+  const classSuggestions = [...new Set(rows.map((account) => account.class_name).filter((value): value is string => Boolean(value)))]
+    .sort((left, right) => left.localeCompare(right, "zh"));
   const disabling = statusTarget?.status === "active";
+
+  const toggleRow = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (allSelected) selectableRows.forEach((account) => next.delete(account.id));
+      else selectableRows.forEach((account) => next.add(account.id));
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  const openBulkClass = () => {
+    if (!selectedRows.length) return;
+    const sharedClasses = new Set(selectedRows.map((account) => account.class_name).filter((value): value is string => Boolean(value)));
+    setBulkClass(sharedClasses.size === 1 ? [...sharedClasses][0]! : "");
+    setBulkError(null);
+    setBulkOpen(true);
+  };
+
+  const bulkChangeClass = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selectedRows.length || bulkBusy) return;
+    setBulkBusy(true);
+    setBulkError(null);
+    try {
+      const result = await api.bulkUpdateAccountClass(selectedRows.map((account) => account.id), bulkClass.trim() || null);
+      setBulkOpen(false);
+      clearSelection();
+      toast(t("accounts.bulkClassUpdated", { count: formatNumber(result.updated, locale) }));
+      accounts.reload();
+    } catch (reason) {
+      setBulkError(reason);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   return (
     <div className="page-stack">
@@ -274,9 +336,25 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
               <option value="">{t("accounts.allPasswordStates")}</option><option value="required">{t("accounts.password.required")}</option><option value="ready">{t("accounts.password.ready")}</option>
             </select>
           </label>
+          <label htmlFor="account-page-size">{t("accounts.pageSize")}
+            <select id="account-page-size" className="field" value={pageSize}
+              onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); }}>
+              {pageSizeOptions.map((size) => <option key={size} value={size}>{t("accounts.pageSizeOption", { count: size })}</option>)}
+            </select>
+          </label>
           <Button type="submit" variant="outline" disabled={accounts.loading}><Search size={16} />{t("accounts.searchSubmit")}</Button>
           {hasFilters && <Button variant="ghost" onClick={resetFilters}>{t("accounts.clear")}</Button>}
         </form>
+
+        {selectedRows.length > 0 && (
+          <div className="bulk-bar" data-testid="accounts-bulk-bar" role="region" aria-label={t("accounts.bulkActions")}>
+            <strong>{t("accounts.selectedCount", { count: formatNumber(selectedRows.length, locale) })}</strong>
+            <Button type="button" variant="outline" size="small" onClick={openBulkClass} data-testid="accounts-bulk-class">
+              <Users size={15} />{t("accounts.bulkClassAction")}
+            </Button>
+            <Button type="button" variant="ghost" size="small" onClick={clearSelection}>{t("accounts.clearSelection")}</Button>
+          </div>
+        )}
 
         {accounts.loading ? <LoadingState label={t("accounts.loading")} /> : accounts.error ? <ErrorState error={accounts.error} onRetry={accounts.reload} /> : (
           <>
@@ -286,10 +364,25 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
               <div className="table-wrap">
                 <table className="data-table accounts-table">
                   <caption className="sr-only">{t("accounts.heading")}</caption>
-                  <thead><tr><th>{t("accounts.member")}</th><th>{t("accounts.role")}</th><th>{t("accounts.className")}</th><th>{t("accounts.status")}</th><th>{t("accounts.passwordState")}</th><th>{t("accounts.lastSeen")}</th><th>{t("accounts.sourceBatch")}</th><th className="align-right">{t("accounts.actions")}</th></tr></thead>
+                  <thead><tr><th>
+                    <span className="account-member">
+                      <input type="checkbox" className="account-select" checked={allSelected}
+                        ref={(element) => { if (element) element.indeterminate = selectedRows.length > 0 && !allSelected; }}
+                        onChange={toggleAll} disabled={selectableRows.length === 0}
+                        aria-label={t("accounts.selectAllStudents")} data-testid="accounts-select-all" />
+                      <span>{t("accounts.member")}</span>
+                    </span>
+                  </th><th>{t("accounts.role")}</th><th>{t("accounts.className")}</th><th>{t("accounts.status")}</th><th>{t("accounts.passwordState")}</th><th>{t("accounts.lastSeen")}</th><th>{t("accounts.sourceBatch")}</th><th className="align-right">{t("accounts.actions")}</th></tr></thead>
                   <tbody>{rows.map((account) => (
-                    <tr key={account.id} data-label={t("accounts.member")}>
-                      <td><div className="account-cell"><span className={`avatar ${account.status === "disabled" ? "avatar-muted" : ""}`}>{initials(account.display_name, account.username, account.email)}</span><span><strong>{accountName(account)}</strong><small className="mono">{account.username}</small><small>{account.email || t("accounts.noEmail")}</small></span></div></td>
+                    <tr key={account.id} data-label={t("accounts.member")} className={selectedIds.has(account.id) ? "is-selected" : undefined}>
+                      <td><div className="account-member">
+                        {account.role === "student" ? (
+                          <input type="checkbox" className="account-select" checked={selectedIds.has(account.id)}
+                            onChange={() => toggleRow(account.id)} aria-label={t("accounts.selectStudent", { name: accountName(account) })}
+                            data-testid={`account-select-${account.id}`} />
+                        ) : <span className="account-select-spacer" aria-hidden="true" />}
+                        <div className="account-cell"><span className={`avatar ${account.status === "disabled" ? "avatar-muted" : ""}`}>{initials(account.display_name, account.username, account.email)}</span><span><strong>{accountName(account)}</strong><small className="mono">{account.username}</small><small>{account.email || t("accounts.noEmail")}</small></span></div>
+                      </div></td>
                       <td data-label={t("accounts.role")}><Badge tone={account.role === "admin" ? "danger" : account.role === "teacher" ? "warning" : "info"}>{t(roleMessageKeys[account.role])}</Badge></td>
                       <td data-label={t("accounts.className")}>{account.role === "student" && account.class_name ? account.class_name : "—"}</td>
                       <td data-label={t("accounts.status")}><Badge tone={account.status === "active" ? "success" : "danger"}>{t(account.status === "active" ? "accounts.status.active" : "accounts.status.disabled")}</Badge></td>
@@ -313,7 +406,7 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
                 </table>
               </div>
             )}
-            <Pagination total={accounts.data?.total ?? 0} limit={limit} offset={offset} onChange={setOffset} label={t("accounts.pagination")} />
+            <Pagination total={accounts.data?.total ?? 0} limit={pageSize} offset={offset} onChange={setOffset} label={t("accounts.pagination")} />
           </>
         )}
       </section>
@@ -387,6 +480,26 @@ export function AccountsPage({ role, currentUserId, onChangeOwnPassword }: {
           )}
           <p className="field-hint">{t(isAdmin ? "accounts.roleHint.admin" : "accounts.roleHint.teacher")}</p>
           <InlineFieldError>{editError}</InlineFieldError>
+        </form>
+      </Modal>
+
+      <Modal
+        open={bulkOpen}
+        onClose={() => { if (!bulkBusy) setBulkOpen(false); }}
+        title={t("accounts.bulkClassTitle")}
+        description={t("accounts.bulkClassDescription", { count: formatNumber(selectedRows.length, locale) })}
+        footer={<><Button variant="ghost" onClick={() => setBulkOpen(false)} disabled={bulkBusy}>{t("common.cancel")}</Button><Button type="submit" form="bulk-class-form" loading={bulkBusy} disabled={selectedRows.length === 0}><Users size={16} />{t("accounts.bulkClassSubmit")}</Button></>}
+      >
+        <form id="bulk-class-form" className="form-stack" onSubmit={bulkChangeClass}>
+          <label htmlFor="bulk-class-name">{t("accounts.bulkClassLabel")} <span className="optional">{t("accounts.optional")}</span>
+            <input id="bulk-class-name" className="field" value={bulkClass} onChange={(event) => setBulkClass(event.target.value)}
+              maxLength={64} list="bulk-class-options" disabled={bulkBusy} placeholder={t("accounts.classNamePlaceholder")} data-autofocus />
+          </label>
+          <datalist id="bulk-class-options">
+            {classSuggestions.map((value) => <option key={value} value={value} />)}
+          </datalist>
+          <p className="field-hint">{t("accounts.bulkClassHint")}</p>
+          <InlineFieldError>{bulkError}</InlineFieldError>
         </form>
       </Modal>
 

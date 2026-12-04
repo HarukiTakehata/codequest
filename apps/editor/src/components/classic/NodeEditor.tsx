@@ -1,8 +1,22 @@
-import type { ClassicDialogueNode } from "../../../../../src/lib/classic/format";
-import { useEditorI18n } from "../../i18n/editorStrings";
+import { CLASSIC_GUIDE_TARGETS, type ClassicDialogueNode, type ClassicGuideTarget } from "../../../../../src/lib/classic/format";
+import { useEditorI18n, type EditorKey } from "../../i18n/editorStrings";
 import { defaultCondition, nextId, type ClassicDocument } from "../../classic/model";
 import { ConditionList, WritesEditor } from "./ConditionEditor";
 import { Field } from "./Fields";
+
+const GUIDE_LABEL_KEYS: Record<ClassicGuideTarget, EditorKey> = {
+  levels: "cx.classic.guide.levels",
+  level: "cx.classic.guide.level",
+  overview: "cx.classic.guide.overview",
+  document: "cx.classic.guide.document",
+  problem: "cx.classic.guide.problem",
+  editor: "cx.classic.guide.editor",
+  actions: "cx.classic.guide.actions",
+  goals: "cx.classic.guide.goals",
+  testcases: "cx.classic.guide.testcases",
+  judge: "cx.classic.guide.judge",
+  result: "cx.classic.guide.result",
+};
 
 interface NodeEditorProps {
   doc: ClassicDocument;
@@ -34,12 +48,10 @@ export function NodeEditor({ doc, node, onPatch, onRename }: NodeEditorProps) {
         {speakerField}
         <Field label={tx("cx.classic.text")} value={node.text} multiline testId={`classic-node-text-${node.id}`} onChange={(text) => onPatch({ text })} />
         <Field label={tx("cx.classic.guideTarget")} value={node.guide?.target ?? ""} testId={`classic-node-guide-${node.id}`}
+          hint={tx("cx.classic.guideTargetHint")}
           options={[
             { value: "", label: tx("cx.classic.guide.none") },
-            { value: "levels", label: tx("cx.classic.guide.levels") },
-            { value: "level", label: tx("cx.classic.guide.level") },
-            { value: "dialogue", label: tx("cx.classic.guide.dialogue") },
-            { value: "judge", label: tx("cx.classic.guide.judge") },
+            ...CLASSIC_GUIDE_TARGETS.map((target) => ({ value: target, label: tx(GUIDE_LABEL_KEYS[target]) })),
           ]}
           onChange={(target) => onPatch({ guide: target ? { target, title: node.guide?.title } : undefined })} />
         {node.guide && <Field label={tx("cx.classic.guideTitle")} value={node.guide.title ?? ""} testId={`classic-node-guide-title-${node.id}`}

@@ -18,6 +18,7 @@ import {
 import { useI18n, type MessageKey } from "@codequest/i18n";
 import { api, errorMessage, LocalizedError, type AccountRole, type AdminUser, type IssuedBatch } from "../api";
 import { copyText, downloadText } from "../lib/browser";
+import { decodeCsvBytes } from "../lib/csv-encoding";
 import { batchStatusLabel, formatDate, formatNumber } from "../lib/format";
 import { useToast } from "./Toast";
 import { Badge, Button, InlineFieldError } from "./ui";
@@ -86,7 +87,7 @@ export function BatchWizard({ ttlHours, role, onCreated }: BatchWizardProps) {
       return;
     }
     try {
-      const text = await file.text();
+      const text = decodeCsvBytes(await file.arrayBuffer());
       setCsv(text);
       setFilename(file.name);
       setPreview(null);

@@ -1019,7 +1019,9 @@ legend { padding: 0 4px; color: var(--muted); font-size: 0.68rem; font-weight: 7
 .classic-flow-node-card:hover { border-color: var(--primary-border-hover); }
 .classic-flow-node-select { display: block; width: 100%; padding: 10px 10px 6px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .classic-flow-node-select:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-.classic-flow-node-delete { display: flex; align-items: center; gap: 4px; margin: 0 8px 8px auto; color: var(--danger); }
+.classic-flow-node-actions { display: flex; align-items: center; gap: 4px; padding: 0 8px 8px; }
+.classic-flow-node-run { display: flex; align-items: center; gap: 4px; color: var(--primary-dark); }
+.classic-flow-node-delete { display: flex; align-items: center; gap: 4px; margin-left: auto; color: var(--danger); }
 .classic-flow-node.is-selected .classic-flow-node-card { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
 .classic-flow-node.has-issue .classic-flow-node-card { border-color: var(--danger-border); }
 .classic-flow-node-head { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; }

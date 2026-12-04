@@ -271,6 +271,13 @@ try {
   await page.getByTestId("classic-add-node-line").click();
   await page.getByTestId("classic-node-select-n01").waitFor({ state: "visible" });
   await page.getByTestId("classic-node-text-n01").fill("新增的中间台词");
+  const player = page.frameLocator('[data-testid="classic-preview-frame"]');
+  await page.waitForFunction(() => document.querySelector('[data-testid="classic-student-preview"]')?.getAttribute("data-status") === "ready");
+  await page.getByTestId("classic-play-node-n01").click();
+  await player.locator(".classic-dialogue-text").filter({ hasText: "新增的中间台词" }).waitFor();
+  await page.getByTestId("classic-play-dialogue").click();
+  await player.locator(".classic-dialogue-text").filter({ hasText: "你好，classic E2E" }).waitFor();
+  console.log("PASS classic 事件流点击节点从该节点执行，工具栏播放回到起始节点");
   await page.getByTestId("classic-remove-node-n01").click();
   await page.getByTestId("classic-delete-node-dialog").waitFor({ state: "visible" });
   await page.getByTestId("classic-delete-node-confirm").click();
@@ -284,17 +291,53 @@ try {
   // 真实 classic 播放器 iframe：播放当前对话，文本随编辑实时更新。
   await page.getByTestId("classic-play-dialogue").click();
   await page.waitForFunction(() => document.querySelector('[data-testid="classic-student-preview"]')?.getAttribute("data-status") === "ready");
-  const player = page.frameLocator('[data-testid="classic-preview-frame"]');
   await player.getByRole("heading", { name: "E2E 经典课程", exact: true }).waitFor();
   await player.locator(".classic-dialogue-text").filter({ hasText: "你好，classic E2E" }).waitFor();
   await page.getByTestId("classic-node-text-n1").fill("你好，classic E2E 更新");
   await player.locator(".classic-dialogue-text").filter({ hasText: "你好，classic E2E 更新" }).waitFor();
   await page.getByTestId("classic-node-text-n1").fill("你好，classic E2E");
   await player.locator(".classic-dialogue-text").filter({ hasText: "你好，classic E2E" }).waitFor();
-  await page.getByTestId("classic-node-guide-n1").selectOption("judge");
-  await page.getByTestId("classic-node-guide-title-n1").fill("开始挑战");
-  assert.match(await page.getByTestId("classic-dialogue-graph").innerText(), /GUIDE · judge/);
-  console.log("PASS classic 真实播放器 iframe：postMessage 实时更新预览台词，节点引导写入对话图");
+  const guideTargetOptions = page.getByTestId("classic-node-guide-n1");
+  assert.equal(await guideTargetOptions.locator('option[value="dialogue"]').count(), 0, "对话播放器引导目标应已移除");
+  assert.equal(await guideTargetOptions.locator('option[value="problem"]').count(), 1, "应提供细化的题目描述目标");
+  await guideTargetOptions.selectOption("problem");
+  await page.getByTestId("classic-node-guide-title-n1").fill("先读题");
+  assert.match(await page.getByTestId("classic-dialogue-graph").innerText(), /GUIDE · problem/);
+  await page.getByTestId("classic-play-dialogue").click();
+  await player.locator(".driver-popover").waitFor();
+  assert.equal(await player.locator(".driver-popover-title").innerText(), "先读题");
+  assert.match(await player.locator(".driver-popover-description").innerText(), /你好，classic E2E/);
+  assert.match((await player.locator(".driver-active-element").getAttribute("class")) ?? "", /classic-problem/);
+  // 活动引导标题连续编辑会持续重发预览文档，driver.js 不应因此失效。
+  const activeGuideTitle = page.getByTestId("classic-node-guide-title-n1");
+  await activeGuideTitle.fill("");
+  await activeGuideTitle.pressSequentially("先读题更新", { delay: 150 });
+  await page.waitForTimeout(250);
+  await player.locator(".driver-popover").waitFor();
+  // 引导激活期间新增一个带引导的节点，预览链必须继续工作而不是整页失效。
+  await page.getByTestId("classic-add-node-line").click();
+  await page.getByTestId("classic-node-select-n01").waitFor();
+  await page.getByTestId("classic-node-text-n01").fill("第二条引导");
+  await page.getByTestId("classic-node-guide-n01").selectOption("actions");
+  await page.getByTestId("classic-node-guide-title-n01").fill("看操作区");
+  await player.locator(".driver-popover-progress-text").filter({ hasText: "1 of 2" }).waitFor();
+  await player.locator(".driver-popover-next-btn").click();
+  await player.locator(".driver-popover-title").filter({ hasText: "看操作区" }).waitFor();
+  assert.equal((await player.locator(".driver-popover-progress-text").innerText()).trim(), "2 of 2");
+  await player.locator(".driver-popover-next-btn").click();
+  await player.locator(".driver-popover").waitFor({ state: "detached" });
+  // 新节点带引导时，从该节点“执行”也必须能正常驱动 driver.js。
+  await page.getByTestId("classic-add-node-line").click();
+  await page.getByTestId("classic-node-select-n02").waitFor();
+  await page.getByTestId("classic-node-text-n02").fill("从节点执行引导");
+  await page.getByTestId("classic-node-guide-n02").selectOption("goals");
+  await page.getByTestId("classic-node-guide-title-n02").fill("看目标");
+  await page.getByTestId("classic-play-node-n02").click();
+  await player.locator(".driver-popover-title").filter({ hasText: "看目标" }).waitFor();
+  assert.equal((await player.locator(".driver-popover-progress-text").innerText()).trim(), "3 of 3");
+  await player.locator(".driver-popover-next-btn").click();
+  await player.locator(".driver-popover").waitFor({ state: "detached" });
+  console.log("PASS classic 真实播放器 iframe：postMessage 实时更新预览台词，新增引导节点不破坏 driver.js 链");
 
   // 校验通过后自动保存，刷新后恢复课程/关卡/对话/UI 状态。
   await page.getByTestId("validate").click();
@@ -312,6 +355,7 @@ try {
   await page.getByTestId("classic-level-l_intro").waitFor({ state: "visible" });
   await page.getByTestId("classic-level-l01").waitFor({ state: "visible" });
   assert.equal(await page.getByTestId("classic-panel-dialogues").count(), 1, "dialogues tab should be restored");
+  await page.getByTestId("classic-node-select-n1").click();
   assert.equal(await page.getByTestId("classic-node-text-n1").inputValue(), "你好，classic E2E");
   await page.getByTestId("classic-tab-course").click();
   assert.equal(await page.getByTestId("classic-course-title").inputValue(), "E2E 经典课程");
@@ -331,7 +375,7 @@ try {
   assert.deepEqual(exportedCourse.chapters.map((chapter) => chapter.title), ["第一章节", "进阶章节"]);
   const exportedDialogue = JSON.parse(exported.files["classic/dialogues/d01_intro.json"]);
   assert.equal(exportedDialogue.nodes[0].text, "你好，classic E2E");
-  assert.equal(exportedDialogue.nodes[0].guide?.target, "judge");
+  assert.equal(exportedDialogue.nodes[0].guide?.target, "problem");
 
   const imported = structuredClone(exported);
   imported.files["classic/course.json"] = JSON.stringify({

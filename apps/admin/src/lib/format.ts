@@ -112,6 +112,7 @@ const auditActionMessageKeys: Record<string, MessageKey> = {
   "account_password_reset": "admin.audit.action.passwordReset",
   "password_reset": "admin.audit.action.passwordReset",
   "account_updated": "admin.audit.action.accountUpdated",
+  "account_class_bulk_updated": "admin.audit.action.accountClassBulkUpdated",
   "course.created": "admin.audit.action.courseCreated",
   "course.updated": "admin.audit.action.courseUpdated",
   "course.enabled": "admin.audit.action.courseEnabled",

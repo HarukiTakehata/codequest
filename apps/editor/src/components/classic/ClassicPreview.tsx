@@ -13,6 +13,7 @@ interface Props {
   levelId?: string | null;
   onSelectLevel?: (levelId: string) => void;
   previewDialogueId?: string | null;
+  previewDialogueNodeId?: string | null;
   previewDialogueRun?: number;
 }
 
@@ -37,7 +38,7 @@ function learnerPreviewUrl(): string {
 }
 
 export function ClassicPreview({
-  doc, levelId, onSelectLevel, previewDialogueId, previewDialogueRun,
+  doc, levelId, onSelectLevel, previewDialogueId, previewDialogueNodeId, previewDialogueRun,
 }: Props) {
   const { tx } = useEditorI18n();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -59,9 +60,10 @@ export function ClassicPreview({
       files,
       levelId: levelId ?? undefined,
       dialogueId: previewDialogueId ?? undefined,
+      nodeId: previewDialogueNodeId ?? undefined,
       dialogueRun: previewDialogueRun ?? 0,
     }, targetOrigin);
-  }, [files, levelId, previewDialogueId, previewDialogueRun, targetOrigin]);
+  }, [files, levelId, previewDialogueId, previewDialogueNodeId, previewDialogueRun, targetOrigin]);
 
   useEffect(() => {
     const timer = window.setTimeout(sendDocument, 120);

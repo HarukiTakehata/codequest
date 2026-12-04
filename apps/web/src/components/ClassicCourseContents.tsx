@@ -56,7 +56,7 @@ export function ClassicCourseContents({ outline, levelId, open, onClose, onLevel
                       data-testid={`classic-level-${level.id}`}
                       data-level-id={level.id}
                       data-status={level.status}
-                      data-tour={level.order === 1 ? "classic-level-card" : undefined}
+                      data-tour={level.id === levelId ? "classic-level-card" : undefined}
                       className={`classic-level-card${selected ? " is-selected" : ""}${locked ? " is-locked" : ""}`}
                       aria-current={selected ? "page" : undefined}
                       aria-disabled={locked || undefined}

@@ -191,18 +191,22 @@ describe("classic 课程格式校验", () => {
     expect(codes(invalid)).toContain("CHALLENGE_INVALID");
   });
 
-  it("接受对话节点上的可编辑引导步骤并拒绝未知目标", () => {
-    const valid = classicDemoPack();
-    editJson(valid, "classic/dialogues/d01_intro.json", (dialogue) => {
-      ((dialogue.nodes as Array<Record<string, unknown>>)[0]!).guide = { target: "levels", title: "选择关卡" };
-    });
-    expect(validateClassicPack(valid).ok).toBe(true);
+  it("接受对话节点上的细化引导目标，拒绝已移除和未知目标", () => {
+    for (const target of ["levels", "level", "overview", "document", "problem", "editor", "actions", "goals", "testcases", "judge", "result"]) {
+      const valid = classicDemoPack();
+      editJson(valid, "classic/dialogues/d01_intro.json", (dialogue) => {
+        ((dialogue.nodes as Array<Record<string, unknown>>)[0]!).guide = { target, title: "引导" };
+      });
+      expect(validateClassicPack(valid).ok, target).toBe(true);
+    }
 
-    const invalid = classicDemoPack();
-    editJson(invalid, "classic/dialogues/d01_intro.json", (dialogue) => {
-      ((dialogue.nodes as Array<Record<string, unknown>>)[0]!).guide = { target: "unknown" };
-    });
-    expect(codes(invalid)).toContain("CLASSIC_SCHEMA_INVALID");
+    for (const target of ["dialogue", "unknown"]) {
+      const invalid = classicDemoPack();
+      editJson(invalid, "classic/dialogues/d01_intro.json", (dialogue) => {
+        ((dialogue.nodes as Array<Record<string, unknown>>)[0]!).guide = { target };
+      });
+      expect(codes(invalid), target).toContain("CLASSIC_SCHEMA_INVALID");
+    }
   });
 
   it("接受 shell term/script，拒绝 explore 并保留测试用例约束", () => {

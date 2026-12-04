@@ -72,6 +72,7 @@ export function ClassicEditor({ doc, ui, onDoc, onUi }: ClassicEditorProps) {
             levelId={levelId}
             onSelectLevel={(id) => onUi({ levelId: id })}
             previewDialogueId={ui.previewDialogueId}
+            previewDialogueNodeId={ui.previewDialogueNodeId}
             previewDialogueRun={ui.previewDialogueRun}
           />
         </section>

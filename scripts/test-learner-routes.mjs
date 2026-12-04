@@ -75,10 +75,23 @@ try {
   browser = await chromium.launch({
     executablePath: process.env.C2W_BROWSER ?? process.env.CHROMIUM_PATH ?? chromium.executablePath(),
     headless: true,
-    args: ["--no-sandbox", "--disable-gpu"],
+    args: ["--no-sandbox", "--disable-gpu", "--autoplay-policy=no-user-gesture-required"],
   });
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await context.addInitScript(() => localStorage.setItem("codequest-locale", "zh"));
+  await context.addInitScript(() => {
+    window.__classicMediaEvents = [];
+    const play = HTMLMediaElement.prototype.play;
+    const pause = HTMLMediaElement.prototype.pause;
+    HTMLMediaElement.prototype.play = function (...args) {
+      window.__classicMediaEvents.push({ type: "play", src: this.src });
+      return play.apply(this, args);
+    };
+    HTMLMediaElement.prototype.pause = function (...args) {
+      if (this.src) window.__classicMediaEvents.push({ type: "pause", src: this.src });
+      return pause.apply(this, args);
+    };
+  });
   const page = await context.newPage();
   const browserErrors = [];
   const classicMediaRequests = [];
@@ -281,16 +294,18 @@ try {
         challenge: { id: "ch_l1", title: "Hello", description: "**目标**：输出 hello。\n\n行内公式 $a^2+b^2=c^2$。\n\n$$\\frac{a}{b}$$", lang: "javascript", mode: "code", template: "console.log('hi')\n", goals: [], requireAllGoals: false, presetFiles: {} },
         testCases: [{ id: "c1", name: "case 1", stdin: "", expected: "hello\n", mode: "eol", visibility: "public" }, { id: "c2", name: "隐藏标题", stdin: "", visibility: "title" }, { id: "h1", stdin: "", visibility: "hidden" }],
         dialogues: {
-          intro: { id: "d1", title: "Intro", startNodeId: "n1", speakers: [{ id: "m", name: "导师", subtitle: "编程引路人", portraitMediaId: "mentor" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "第一句", voiceMediaId: "intro", next: "n2" }, { id: "n2", type: "line", speakerId: "m", text: "开始吧", guide: { target: "levels", title: "选择关卡" }, next: "n3" }, { id: "n3", type: "end" }] },
+          intro: { id: "d1", title: "Intro", startNodeId: "n1", speakers: [{ id: "m", name: "导师", subtitle: "编程引路人", portraitMediaId: "mentor" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 60000 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "第一句", voiceMediaId: "intro", next: "n2" }, { id: "n2", type: "line", speakerId: "m", text: "开始吧", voiceMediaId: "guide", guide: { target: "levels", title: "选择关卡" }, next: "n3" }, { id: "n3", type: "line", speakerId: "m", text: "引导后的下一句", voiceMediaId: "after", guide: { target: "problem", title: "阅读题目" }, next: "n4" }, { id: "n4", type: "line", speakerId: "m", text: "引导链结束", next: "n5" }, { id: "n5", type: "end" }] },
           outro: { id: "d2", title: "Outro", startNodeId: "n1", speakers: [{ id: "m", name: "导师" }], typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 }, nodes: [{ id: "n1", type: "line", speakerId: "m", text: "完成", next: "n2" }, { id: "n2", type: "end" }] },
         },
-        media: { mentor: ["sounds/mentor.png"], intro: ["media/intro.wav"] },
+        media: { mentor: ["sounds/mentor.png"], intro: ["media/intro.wav"], guide: ["sounds/guide.wav"], after: ["sounds/after.wav"] },
         speakers: [{ id: "m", name: "导师", subtitle: "编程引路人", portraitMediaId: "mentor" }],
         variables: { greeted: classicState.completed },
       }) : unauthorized();
     } else if (path === "/api/v1/courses/classic-demo/files/sounds/mentor.png") {
       result = { status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z4WQAAAAASUVORK5CYII=", "base64") };
     } else if (path === "/api/v1/courses/classic-demo/files/media/intro.wav") {
+      result = { status: 200, contentType: "audio/wav", body: Buffer.from("UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=", "base64") };
+    } else if (path === "/api/v1/courses/classic-demo/files/sounds/guide.wav" || path === "/api/v1/courses/classic-demo/files/sounds/after.wav") {
       result = { status: 200, contentType: "audio/wav", body: Buffer.from("UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=", "base64") };
     } else if (path === "/api/v1/courses/classic-demo/classic/levels/l2") {
       result = !state.authenticated ? unauthorized() : classicState.completed ? json({
@@ -364,6 +379,8 @@ try {
   const expectedClassicMedia = [
     "/api/v1/courses/classic-demo/files/sounds/mentor.png",
     "/api/v1/courses/classic-demo/files/media/intro.wav",
+    "/api/v1/courses/classic-demo/files/sounds/guide.wav",
+    "/api/v1/courses/classic-demo/files/sounds/after.wav",
   ];
   const portraitResponse = page.waitForResponse((response) => new URL(response.url()).pathname === expectedClassicMedia[0]);
   await page.goto(`${origin}/courses/classic-demo?level=l1`, { waitUntil: "domcontentloaded" });
@@ -567,8 +584,23 @@ try {
   assert.equal(await page.locator(".driver-popover-title").innerText(), "选择关卡");
   assert.match(await page.locator(".driver-popover-description").innerText(), /开始吧/);
   assert.equal(await page.locator(".classic-dialogue").count(), 0, "带引导的台词应隐藏对话框并由引导替换");
-  await page.getByTestId("tour-skip").click();
+  assert.equal((await page.locator(".driver-popover-progress-text").innerText()).trim(), "1 of 2", "第一条引导应显示链进度");
+  await page.waitForFunction(() => window.__classicMediaEvents.some((event) => event.type === "play" && event.src.includes("guide.wav")));
+  const guideVoiceEvents = await page.evaluate(() => window.__classicMediaEvents.filter((event) => event.src.includes("guide.wav")));
+  assert.equal(guideVoiceEvents.at(-1)?.type, "play", "引导节点的语音不应被隐藏对话框暂停");
+  await page.locator(".driver-popover-next-btn").click();
+  await page.locator(".driver-popover-title").filter({ hasText: "阅读题目" }).waitFor();
+  assert.equal((await page.locator(".driver-popover-progress-text").innerText()).trim(), "2 of 2", "第二条引导应继续链进度");
+  assert.match(await page.locator(".driver-popover-description").innerText(), /引导后的下一句/);
+  assert.match((await page.locator(".driver-active-element").getAttribute("class")) ?? "", /classic-problem/);
+  await page.waitForFunction(() => window.__classicMediaEvents.some((event) => event.type === "play" && event.src.includes("after.wav")));
+  await page.locator(".driver-popover-next-btn").click();
   await page.locator(".driver-popover").waitFor({ state: "detached" });
+  const afterGuideLine = page.locator(".classic-dialogue-text").filter({ hasText: "引导链结束" });
+  await afterGuideLine.waitFor({ state: "visible" });
+  await page.waitForTimeout(1000);
+  assert.equal(await afterGuideLine.count(), 1, "引导关闭后应恢复对话并停留在下一句，而不是继续跳过");
+  await page.getByTestId("classic-dialogue-skip").dispatchEvent("click");
   await page.getByTestId("classic-submit").waitFor();
   const problemMarkdown = page.getByTestId("classic-problem-markdown");
   await problemMarkdown.locator(".katex").first().waitFor();
