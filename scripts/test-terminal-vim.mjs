@@ -16,7 +16,7 @@ if (!existsSync(browserBin)) throw new Error(`浏览器不存在：${browserArg}
 
 const root = resolve("apps/web/dist");
 if (!existsSync(resolve(root, "index.html"))) throw new Error("请先运行 npm run build:web");
-const runtime = resolve("runtime/cq-dev-shell.wasm.gz");
+const runtime = resolve("runtime/cq-dev-shell.wasm.zst");
 const timeoutMs = Number(process.env.C2W_TERMINAL_TEST_TIMEOUT_MS ?? 120_000);
 const port = Number(process.env.C2W_TERMINAL_TEST_PORT ?? 8945);
 const headers = {
@@ -38,7 +38,7 @@ const contentTypes = {
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
   if (pathname === "/runtime/cq-dev-shell.wasm") {
-    // 与 R2 路由一致：传输 gzip 字节但不声明 Content-Encoding，由 Worker 解压。
+    // 与 R2 路由一致：传输 zstd 字节但不声明 Content-Encoding，由 Worker 解压。
     res.writeHead(200, { ...headers, "Content-Type": "application/wasm", "Content-Length": statSync(runtime).size });
     createReadStream(runtime).pipe(res);
     return;

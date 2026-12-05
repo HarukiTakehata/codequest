@@ -57,7 +57,7 @@ Container Shell 浏览器验收需要已生成的运行时工件、本地 R2 上
 ```bash
 npm run container:list
 npm run container:test
-npm run container:c2w -- all --no-build   # 转换为 runtime/cq-dev-<lang>.wasm.gz
+npm run container:c2w -- all --no-build   # 转换为 runtime/cq-dev-<lang>.wasm.zst
 npm run runtime:upload                    # 校验清单后上传本地 R2
 
 npm run build:web
@@ -68,6 +68,8 @@ C2W_BROWSER=/path/to/chromium npm run test:container-selector
 # 另一个终端保持 npm run dev 运行：
 C2W_BROWSER=/path/to/chromium npm run test:runtime-route
 ```
+
+c2w 工件使用 `zstd -T0 --ultra -22 --long=26` 从 raw `.wasm` 文件压缩，构建机需安装 `zstd` CLI。
 
 全量 `npm run build` 会构建学习端、管理面板、classic 编辑器、Docusaurus 并执行 `verify:build`，由发布门禁统一执行。第三方工件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 

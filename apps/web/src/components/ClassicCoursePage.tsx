@@ -11,6 +11,7 @@ import { runCode, disposeRuntime } from "../runners";
 import { prepareRuntime, resetRuntimePreparation, type RuntimePreparationState } from "../runtime-session";
 import { useI18n } from "../i18n/I18nProvider";
 import { LazyCodeEditor } from "./LazyCodeEditor";
+import { BootStatus } from "./BootStatus";
 import { ContainerStartupProgress, type ContainerStartupProgressState } from "./ContainerStartupProgress";
 import { GoalPanel } from "./GoalPanel";
 import { JudgePanel } from "./JudgePanel";
@@ -167,7 +168,9 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<ClassicLevelDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailSettled, setDetailSettled] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [editorMounted, setEditorMounted] = useState(false);
   const [code, setCode] = useState("");
   const [activeLang, setActiveLang] = useState("");
   const codeByLangRef = useRef<Record<string, string>>({});
@@ -276,9 +279,16 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   }, [course.id, levelId, onLevelChange, preview]);
 
   useEffect(() => { void refreshOutline(); }, [refreshOutline]);
+  // 遮罩只关心页面是否完整：目录与关卡详情 settle 后，非 c2w 课程还要等 Monaco
+  // 实例创建完成再移除；运行时 wasm 下载独立进行，不参与判定。
   useEffect(() => {
-    if (!loading) onContentReadyRef.current?.();
-  }, [loading]);
+    if (loading) return;
+    if (error || !outline) { onContentReadyRef.current?.(); return; }
+    if (!detailSettled) return;
+    const needsEditor = !outline.course.c2wMode && Boolean(detail?.challenge);
+    if (needsEditor && !editorMounted) return;
+    onContentReadyRef.current?.();
+  }, [loading, error, outline, detailSettled, detail, editorMounted]);
   useEffect(() => { if (!outline) return; if (levelId && outline.levels.some((l) => l.id === levelId)) return; const fallback = outline.progress.currentLevelId ?? outline.levels.find((l) => l.status !== "locked")?.id; if (fallback !== levelId) onLevelChange(fallback); }, [levelId, onLevelChange, outline]);
 
   useEffect(() => {
@@ -288,7 +298,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
   useEffect(() => {
     if (!outline || !levelId) { detailLevelRef.current = null; setDetail(null); return; }
     const summary = outline.levels.find((l) => l.id === levelId);
-    if (!summary || summary.status === "locked") { detailLevelRef.current = null; setDetail(null); setDetailError(summary ? t(summary.unlockReason === "condition" ? "classic.lockCondition" : "classic.lockPrevious") : t("classic.levelLocked")); return; }
+    if (!summary || summary.status === "locked") { detailLevelRef.current = null; setDetail(null); setDetailSettled(true); setDetailError(summary ? t(summary.unlockReason === "condition" ? "classic.lockCondition" : "classic.lockPrevious") : t("classic.levelLocked")); return; }
     const preserveDialogueState = detailLevelRef.current === levelId;
     if (!preserveDialogueState) {
       detailLevelRef.current = null;
@@ -296,6 +306,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
       setIntroTrace([]);
     }
     let cancelled = false;
+    setDetailSettled(false);
     setDetailLoading(true); setDetailError(null); setNotice(null);
     if (!preserveDialogueState) { setJudge(null); setOutput(""); setLastRun(null); setPendingCompletion(null); }
     const nextAttempt = loadAttemptId(course.id, levelId);
@@ -324,11 +335,13 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
         setDetailError(t("classic.levelLocked"));
         setDetail(null);
         setDetailLoading(false);
+        setDetailSettled(true);
         return () => { cancelled = true; };
       }
       apply(next);
       detailLevelRef.current = levelId;
       setDetailLoading(false);
+      setDetailSettled(true);
       return () => { cancelled = true; };
     }
     void classic.level(course.id, levelId).then(apply).catch((e) => {
@@ -336,7 +349,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
       if (e instanceof ApiError && e.code === "LEVEL_LOCKED") setDetailError(t("classic.levelLocked"));
       else setDetailError(e instanceof Error ? e.message : String(e));
       setDetail(null);
-    }).finally(() => { if (!cancelled) { detailLevelRef.current = levelId; setDetailLoading(false); } });
+    }).finally(() => { if (!cancelled) { detailLevelRef.current = levelId; setDetailLoading(false); setDetailSettled(true); } });
     return () => { cancelled = true; };
   }, [course.id, levelId, outline, preview, t]);
 
@@ -646,7 +659,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
     return () => clearTimeout(timer);
   }, [code, detail?.challenge, judge?.results, lastRun]);
 
-  if (loading) return <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("classic.loading")}</p></div>;
+  if (loading) return <BootStatus label={t("classic.loading")} />;
   if (error || !outline) return <div className="page-container"><section className="empty-state"><h1>{t("classic.loadFailed")}</h1><p>{error}</p><button type="button" className="button button-primary" onClick={onBack}>{t("stage.back")}</button></section></div>;
 
   const goalsAllDone = goals.length === 0 || goals.every((goal) => goal.done);
@@ -740,7 +753,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
             </div>
           )}
           <div className="classic-editor-wrap" data-tour="classic-editor">
-            <LazyCodeEditor value={visibleCode} onChange={setCode} language={effectiveLang as any} readOnly={editorReadOnly} />
+            <LazyCodeEditor value={visibleCode} onChange={setCode} language={effectiveLang as any} readOnly={editorReadOnly} onReady={() => setEditorMounted(true)} />
             {editorReadOnly && <div className="classic-editor-overlay">{t("classic.editOnDesktop")}</div>}
           </div>
         </>
@@ -828,7 +841,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
 
         <main className="classic-main">
           {!levelId && <section className="empty-state"><p>{t("classic.selectLevel")}</p></section>}
-          {detailLoading && <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("classic.loading")}</p></div>}
+          {detailLoading && <BootStatus label={t("classic.loading")} inline />}
           {!detailLoading && detailError && <section className="empty-state" data-testid="classic-level-error"><h2>{t("classic.levelLocked")}</h2><p>{detailError}</p></section>}
           {!detailLoading && detail && (
             <>

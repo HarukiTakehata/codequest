@@ -8,10 +8,15 @@ interface DeleteCourseDialogProps {
   confirmLabel: string;
   onCancel: () => void;
   onConfirm: () => void;
+  testId?: string;
+  confirmTestId?: string;
 }
 
-/** Used for destructive course deletion; the caller decides what gets removed. */
-export function DeleteCourseDialog({ heading, message, confirmLabel, onCancel, onConfirm }: DeleteCourseDialogProps) {
+/** Shared destructive-action confirmation; the caller decides what gets removed. */
+export function DeleteCourseDialog({
+  heading, message, confirmLabel, onCancel, onConfirm,
+  testId = "delete-course-dialog", confirmTestId = "delete-course-confirm",
+}: DeleteCourseDialogProps) {
   const { tx } = useEditorI18n();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -28,7 +33,7 @@ export function DeleteCourseDialog({ heading, message, confirmLabel, onCancel, o
     <div className="modal-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
       <section
         className="modal" role="dialog" aria-modal="true" aria-labelledby="delete-course-title"
-        aria-describedby="delete-course-body" data-testid="delete-course-dialog"
+        aria-describedby="delete-course-body" data-testid={testId}
         onKeyDown={(event) => { if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation(); }}
       >
         <div className="section-heading">
@@ -39,7 +44,7 @@ export function DeleteCourseDialog({ heading, message, confirmLabel, onCancel, o
           <button ref={cancelRef} type="button" className="button button-outline" onClick={onCancel} data-testid="delete-course-cancel">
             {tx("cx.wizard.cancel")}
           </button>
-          <button type="button" className="button button-danger" onClick={onConfirm} data-testid="delete-course-confirm">
+          <button type="button" className="button button-danger" onClick={onConfirm} data-testid={confirmTestId}>
             {confirmLabel}
           </button>
         </div>

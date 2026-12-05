@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@codequest/i18n";
 import { describeEditorError, editorApi, type CourseSummary } from "./api";
 import { CourseBrowser, type LocalDraftSummary } from "./components/CourseBrowser";
+import { DeleteCourseDialog } from "./components/DeleteCourseDialog";
 import { StatusBar, type ClassicLogEntry } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
 import { ClassicEditor } from "./components/classic/ClassicEditor";
@@ -37,6 +38,7 @@ export default function App() {
   const [draftId, setDraftId] = useState(() => initial?.draftId ?? classicDraftIdFor("classic-course"));
   const [saveState, setSaveState] = useState<ClassicSaveState>(() => (initial ? "saved" : "unsaved"));
   const [publishOpen, setPublishOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const [coursesOpen, setCoursesOpen] = useState(false);
   const [issuesOpen, setIssuesOpen] = useState(false);
   const [logCollapsed, setLogCollapsed] = useState(false);
@@ -297,7 +299,7 @@ export default function App() {
         onCourses={() => setCoursesOpen(true)}
         onPublish={() => setPublishOpen(true)}
         onNewCourse={newClassicCourse}
-        onReset={resetCourse}
+        onReset={() => setResetOpen(true)}
         onRetrySave={retrySave}
         onImport={(file) => void importClassic(file)}
         onExport={exportClassic}
@@ -327,6 +329,15 @@ export default function App() {
         onDeleteLocal={(draft) => deleteLocalDraft(draft)}
         onDeleteRemote={(course) => deleteCourse(course)}
         onNew={newClassicCourse}
+      />}
+      {resetOpen && <DeleteCourseDialog
+        heading={tx("cx.top.resetTitle")}
+        message={tx("cx.top.resetMessage")}
+        confirmLabel={tx("cx.top.reset")}
+        testId="reset-course-dialog"
+        confirmTestId="reset-course-confirm"
+        onCancel={() => setResetOpen(false)}
+        onConfirm={() => { setResetOpen(false); resetCourse(); }}
       />}
       {publishOpen && <ClassicPublishDialog
         doc={doc}

@@ -12,7 +12,7 @@ interface ByteRange {
 export const runtimeRoutes = new Hono<Env>();
 
 function headersFor(size: number, etag?: string | null, range?: ByteRange, total?: number) {
-  // body 是 gzip 原始字节；不设置 Content-Encoding，防止浏览器自动解压后破坏 SHA 与缓存表示。
+  // body 是 zstd 原始字节；不设置 Content-Encoding，防止浏览器自动解压后破坏 SHA 与缓存表示。
   const headers = new Headers({
     "Content-Type": "application/wasm",
     "Content-Length": String(range?.length ?? size),
@@ -83,5 +83,5 @@ async function serveRuntimeAsset(c: Context<Env>, key: string) {
 
 /** 按语言提供 container2wasm 开发环境工件；支持 Range，供客户端断点续传。 */
 for (const language of LANGUAGE_IDS) {
-  runtimeRoutes.get(`/runtime/cq-dev-${language}.wasm`, (c) => serveRuntimeAsset(c, `runtime/cq-dev-${language}.wasm.gz`));
+  runtimeRoutes.get(`/runtime/cq-dev-${language}.wasm`, (c) => serveRuntimeAsset(c, `runtime/cq-dev-${language}.wasm.zst`));
 }

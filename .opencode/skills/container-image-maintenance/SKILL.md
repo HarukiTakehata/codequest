@@ -22,7 +22,7 @@ scripts/containers/inspector/            # cq-inspector Go daemon
 scripts/build-inspector-daemon.mjs       # 构建 daemon + Web gzip 资源
 scripts/c2w-browser-assets.mjs           # Worker 改写、缓存、下载进度
 scripts/patch-c2w-workers.mjs            # 构建后修补 Vite 产物
-runtime/                                 # 生成的 wasm.gz 与清单（不入库）
+runtime/                                 # 生成的 wasm.zst 与清单（不入库）
 apps/web/public/container-environments.json
 ```
 
@@ -71,6 +71,8 @@ node scripts/containers/build-c2w.mjs shell --no-build
   - `cq-dev-java:cn`
   - `cq-dev-python:cn`
   - `cq-dev-javascript:cn`
+- 内容裁剪仅限 doc/help/桌面库；必须保留 Vim `syntax`/`autoload`/`ftplugin`/`indent`/`colors`
+  与编译器/构建工具链。`container:test` 会检查语法高亮和裁剪结果。
 - 每个 `Containerfile.*` 必须在 `USER student` 之前：
 
 ```dockerfile
@@ -133,7 +135,7 @@ failed to prepare entrypoint info
   2. 虚拟网下载 daemon gzip（测试端口 9001）
   3. BusyBox `nc` shell agent 回退（测试端口 9000）
 - `checkGoals` 必须串行；BusyBox `nc -e` 同时只可靠处理一个连接。
-- `runtime/cq-dev-*.wasm.gz` 是 gzip 原始字节；R2 路由返回时：
+- `runtime/cq-dev-*.wasm.zst` 是 zstd 原始字节；R2 路由返回时：
   - `Content-Type: application/wasm`
   - 不设置 `Content-Encoding`
   - 保持 COOP/COEP/CORP

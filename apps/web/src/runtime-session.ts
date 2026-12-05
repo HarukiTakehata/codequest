@@ -19,6 +19,8 @@ interface RuntimeTask {
   running: boolean;
   warmed: boolean;
   cancelled: boolean;
+  /** 取消时中止进行中的下载，避免切走后旧语言继续占用带宽。 */
+  controller: AbortController;
 }
 
 const PRELOADABLE = new Set<Lang>(["python", "cpp", "java"]);
@@ -37,7 +39,7 @@ function startTask(lang: PreloadLang, task: RuntimeTask): void {
         await preloadRuntimeAssets(lang, (progress) => {
           task.state = { phase: "downloading", loaded: progress.loaded, total: progress.total };
           notify(task);
-        });
+        }, { signal: task.controller.signal });
       }
       if (task.cancelled || task.listeners.size === 0) {
         task.state = { phase: "ready" };
@@ -54,6 +56,8 @@ function startTask(lang: PreloadLang, task: RuntimeTask): void {
       task.state = { phase: "ready" };
       notify(task);
     } catch (error) {
+      // 主动取消（切换语言）不算失败，不弹错误态。
+      if (task.cancelled || task.controller.signal.aborted) return;
       task.state = {
         phase: "error",
         message: error instanceof Error ? error.message : String(error),
@@ -83,6 +87,7 @@ export function prepareRuntime(lang: Lang, listener: Listener): () => void {
       running: false,
       warmed: false,
       cancelled: false,
+      controller: new AbortController(),
     };
     tasks.set(key, task);
     startTask(key, task);
@@ -101,6 +106,8 @@ export function resetRuntimePreparation(lang: Lang): void {
   if (!task) return;
   tasks.delete(key);
   task.cancelled = true;
+  // 中止仍在进行的下载：否则旧语言会继续占用带宽，新语言看起来像卡死。
+  task.controller.abort();
   task.listeners.clear();
   if (task.warmed) disposeRuntime(lang);
 }

@@ -40,7 +40,10 @@ Set the course id, slug, title, summary, languages, difficulty, and version; mai
 ## Assets and licenses
 
 - Upload images or audio; bytes are stored as data URLs in the local draft.
-- Every media asset needs a license record. The declaration is a separate item: default “no declaration” (ARR), or a common CC license.
+- Every media asset needs a license record. The declaration is a separate item: default “no declaration” (All Rights Reserved), or a common CC license.
+- The asset list supports preview and deletion: click a thumbnail or the eye icon to inspect images, audio, font samples, and license details. Deleting removes the bytes and license record, and clears speaker portraits, dialogue backgrounds, and voice references.
+- Rename and edit assets: changing the media-id moves the file and license record and rewrites every portrait, background, and voice reference. The edit dialog also updates license, author, source, and evidence.
+- Drag an asset row onto a line node’s voice media-id field to replace the id with that asset.
 - Publishing separates media from text: media is written to R2 by sha256, while the pack keeps text and a media manifest.
 - Runtime code never hot-links third-party addresses; missing licenses block validation or publishing.
 

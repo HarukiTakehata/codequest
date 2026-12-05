@@ -109,6 +109,9 @@ describe("同源课程编辑器 /editor 路由", () => {
       const response = await call(path, fetcher);
       expect(response.headers.get("content-security-policy"), path).toContain("script-src 'self'");
       expect(response.headers.get("content-security-policy"), path).not.toContain("unsafe-eval");
+      // 素材预览直接播放 data: URL 音频、字体；两者不能退回 default-src。
+      expect(response.headers.get("content-security-policy"), path).toContain("media-src 'self' data: blob:");
+      expect(response.headers.get("content-security-policy"), path).toContain("font-src 'self' data:");
     }
   });
 

@@ -55,7 +55,7 @@ export function TopBar({ title, saveState, errors, warnings, onValidate, onCours
         <button type="button" className="button button-primary button-small" onClick={onPublish} data-testid="publish">{tx("cx.top.publish")}</button>
         <div className="header-more">
           <button type="button" className="icon-button" onClick={onNewCourse} title={tx("cx.top.newCourse")} aria-label={tx("cx.top.newCourse")} data-testid="new-course">＋</button>
-          <button type="button" className="icon-button" onClick={onReset} title={tx("cx.top.reset")} aria-label={tx("cx.top.reset")}>↺</button>
+          <button type="button" className="icon-button" onClick={onReset} title={tx("cx.top.reset")} aria-label={tx("cx.top.reset")} data-testid="reset-course">↺</button>
           <LanguageSwitcher />
           <ThemeToggle />
         </div>

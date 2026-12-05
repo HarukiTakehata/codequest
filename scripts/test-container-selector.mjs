@@ -101,7 +101,7 @@ await build({
 });
 const runner = readFileSync(`${tmp}/runner.mjs`, "utf8");
 const css = existsSync(`${tmp}/runner.css`) ? readFileSync(`${tmp}/runner.css`) : Buffer.alloc(0);
-const shellBytes = statSync("runtime/cq-dev-shell.wasm.gz").size;
+const shellBytes = statSync("runtime/cq-dev-shell.wasm.zst").size;
 const assets = await loadC2wBrowserWorkerAssets(process.cwd(), { totalBytes: shellBytes });
 const manifest = readFileSync(resolve("apps/web/public/container-environments.json"));
 const html = `<!doctype html><html><head><link rel="stylesheet" href="/runner.css"></head><body><div id="root"></div><pre id="status">starting</pre><script type="module">
@@ -153,7 +153,7 @@ const server = http.createServer(async (req, res) => {
   if (runtime) {
     runtimeRequests.push(req.url);
     console.log("RUNTIME " + req.url);
-    const file = resolve(`runtime/cq-dev-${runtime[1]}.wasm.gz`);
+    const file = resolve(`runtime/cq-dev-${runtime[1]}.wasm.zst`);
     res.writeHead(200, {
       ...headers,
       "Content-Type": "application/wasm",

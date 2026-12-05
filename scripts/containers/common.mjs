@@ -5,6 +5,8 @@ import { ALPINE_IMAGE, ALPINE_MIRROR_IMAGE, resolveLanguage } from "./config.mjs
 
 const here = dirname(fileURLToPath(import.meta.url));
 
+const VIM_SYNTAX_CHECK = `vim --clean -es -c 'syntax on' -c 'set syntax=cpp' -c 'if empty(hlget("Comment")) | cquit | endif' -c 'q'`;
+
 export function run(command, args, options = {}) {
   console.log(`$ ${command} ${args.join(" ")}`);
   const result = spawnSync(command, args, { stdio: "inherit", ...options });
@@ -40,9 +42,17 @@ export function testLanguageContainer(input, imageTag) {
   const language = resolveLanguage(input);
   const image = imageTag || language.image;
   console.log(`冒烟测试: ${language.name} (${image})`);
+  const checks = [
+    "command -v git",
+    "command -v vim",
+    "command -v nano",
+    language.smoke,
+    VIM_SYNTAX_CHECK,
+    language.trimCheck,
+  ];
   const result = spawnSync("podman", [
     "run", "--rm", "--network", "none",
-    "--entrypoint", "/bin/sh", image, "-c", `command -v git && command -v vim && command -v nano && ${language.smoke}`,
+    "--entrypoint", "/bin/sh", image, "-c", checks.join(" && "),
   ], { encoding: "utf8", timeout: 180_000 });
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
   if (result.status !== 0 || !output.includes(language.expect)) {

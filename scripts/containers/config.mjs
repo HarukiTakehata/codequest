@@ -2,6 +2,9 @@ export const ALPINE_IMAGE = "docker.io/library/alpine:3.22";
 export const ALPINE_MIRROR_IMAGE = "docker.1ms.run/library/alpine:3.22";
 export const APK_MIRROR = "https://mirrors.tuna.tsinghua.edu.cn/alpine";
 
+const VIM_DOC_TRIMMED =
+  'test -z "$(find /usr/share/vim -type d -name doc -print -quit 2>/dev/null)"';
+
 export const LANGUAGES = [
   {
     id: "shell",
@@ -11,6 +14,7 @@ export const LANGUAGES = [
     packages: ["bash", "coreutils", "findutils", "grep", "sed", "git", "vim", "nano", "procps", "iproute2"],
     command: ["/bin/bash"],
     smoke: "command -v bash && command -v sort && command -v find && command -v ps && command -v ss && command -v ip && bash -c 'printf \"CQ_SHELL_OK\\n\"'",
+    trimCheck: VIM_DOC_TRIMMED,
     expect: "CQ_SHELL_OK",
   },
   {
@@ -24,7 +28,10 @@ export const LANGUAGES = [
 #include <iostream>
 int main() { std::cout << "CQ_CPP_OK\\n"; }
 EOF
-g++ -std=c++17 /tmp/main.cpp -o /tmp/main && /tmp/main`,
+g++ -std=c++17 /tmp/main.cpp -o /tmp/main && /tmp/main \
+&& command -v ctest && command -v cpack && command -v lto-dump \
+&& ctest --version >/dev/null && cpack --version >/dev/null && lto-dump --version >/dev/null`,
+    trimCheck: `${VIM_DOC_TRIMMED} && test ! -d /usr/share/cmake/Help`,
     expect: "CQ_CPP_OK",
   },
   {
@@ -37,7 +44,9 @@ g++ -std=c++17 /tmp/main.cpp -o /tmp/main && /tmp/main`,
     smoke: `cat >/tmp/Main.java <<'EOF'
 public class Main { public static void main(String[] args) { System.out.println("CQ_JAVA_OK"); } }
 EOF
-javac /tmp/Main.java && java -cp /tmp Main`,
+javac --release 17 /tmp/Main.java && java -cp /tmp Main \
+&& jlink --version && test -d "$JAVA_HOME/jmods" && test -f "$JAVA_HOME/lib/ct.sym"`,
+    trimCheck: `${VIM_DOC_TRIMMED} && test ! -e /usr/lib/jvm/java-21-openjdk/lib/libawt_xawt.so && test ! -e /usr/lib/jvm/java-21-openjdk/lib/libfontmanager.so && test ! -e /usr/lib/libX11.so.6`,
     expect: "CQ_JAVA_OK",
   },
   {
@@ -47,7 +56,9 @@ javac /tmp/Main.java && java -cp /tmp Main`,
     memoryMb: 256,
     packages: ["python3", "py3-pip", "python3-dev", "build-base", "git", "vim", "nano"],
     command: ["/bin/sh"],
-    smoke: "python3 -c 'print(\"CQ_PYTHON_OK\")' && python3 -m pip --version",
+    smoke: `python3 -c 'print("CQ_PYTHON_OK")' && python3 -m pip --version \
+&& command -v gcc && test -f "$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["include"])')/Python.h"`,
+    trimCheck: VIM_DOC_TRIMMED,
     expect: "CQ_PYTHON_OK",
   },
   {
@@ -58,6 +69,7 @@ javac /tmp/Main.java && java -cp /tmp Main`,
     packages: ["nodejs", "npm", "git", "vim", "nano"],
     command: ["/bin/sh"],
     smoke: "node -e 'console.log(\"CQ_JS_OK\")' && npm --version",
+    trimCheck: VIM_DOC_TRIMMED,
     expect: "CQ_JS_OK",
   },
 ];

@@ -3,35 +3,35 @@
     "id": "shell",
     "name": "Shell",
     "image": "cq-dev-shell:cn",
-    "bytes": 60746188,
-    "sha256": "b9c009e23578b45a83252e28b2a65ea35f877c12b3f1f8bb8ad27b2d784ae37e"
+    "bytes": 32724747,
+    "sha256": "c51488bb7c4a6707a76b623c7307ce67a5935c24b895056792c87c742847052e"
   },
   {
     "id": "cpp",
     "name": "C/C++",
     "image": "cq-dev-cpp:cn",
-    "bytes": 183464870,
-    "sha256": "21a83e4a7de995c9b6019d71d520828e5dbb855d71f53a6b3ebfbd56a6d4fdc5"
+    "bytes": 101823164,
+    "sha256": "3111722e88f56496ade9582d188548f108bf0b8780e17baabaceefc2555654fc"
   },
   {
     "id": "java",
     "name": "Java",
     "image": "cq-dev-java:cn",
-    "bytes": 216926766,
-    "sha256": "6db595f57e8359deabd8f127415f54bccb8a9ed3c13743861b1ef6a721859ffb"
+    "bytes": 163198825,
+    "sha256": "f874893ccc11002dd8d7d9c3e798ae0fe24f025136249b0f55e8c41ac4d7d0ac"
   },
   {
     "id": "python",
     "name": "Python",
     "image": "cq-dev-python:cn",
-    "bytes": 178662886,
-    "sha256": "f39133f99e7e1df5bc0b38551c5183455a73b406b2d5ca98d64800e7bcac2550"
+    "bytes": 107050242,
+    "sha256": "2e8ac19dfdd2fc3cacdde4477347cc75fc2326b938abe2788c33eda360b73f4c"
   },
   {
     "id": "javascript",
     "name": "JavaScript",
     "image": "cq-dev-javascript:cn",
-    "bytes": 84910375,
-    "sha256": "a2f4075fc6a61c9b8a4f211f85faca5ef464d2a31668be8eddaf6e5e69362284"
+    "bytes": 51860566,
+    "sha256": "21711b55d60cb20905b1cbd893384b8b7451011eef88886d80205f85ad6f40ab"
   }
 ]

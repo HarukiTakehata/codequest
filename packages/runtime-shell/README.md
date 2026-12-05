@@ -8,7 +8,7 @@
 |---|---|
 | `src/container-runtime.ts` | 包入口；交互/自动会话、初始化、执行协议与 goals 探测 |
 | `src/container-runtime-assets.ts` | 读取环境清单并补充工件 SHA-256、字节数等校验参数 |
-| `src/container-runtime-cache.ts` | c2w VM Worker 的运行时下载包装：Cache API、SHA-256、gzip 解压、下载锁与进度 |
+| `src/container-runtime-cache.ts` | c2w VM Worker 的运行时下载包装：Cache API、SHA-256、zstd/gzip 解压、下载锁与进度 |
 
 各模块的主要 API：
 
@@ -29,8 +29,8 @@
 
 ## 工件与缓存
 
-- 五语言 Alpine 镜像由 `scripts/build-language-container.mjs` 构建，`scripts/containers/build-c2w.mjs` 转换并生成 `runtime/cq-dev-<language>.wasm.gz` 与 `apps/web/public/container-environments.json`。
-- 工件超过 Workers Assets 单文件限制，存于 R2，经 `/runtime/cq-dev-<language>.wasm` 返回 gzip 原始字节；响应不设置 `Content-Encoding`。
+- 五语言 Alpine 镜像由 `scripts/build-language-container.mjs` 构建，`scripts/containers/build-c2w.mjs` 转换并生成 `runtime/cq-dev-<language>.wasm.zst` 与 `apps/web/public/container-environments.json`。
+- 工件超过 Workers Assets 单文件限制，存于 R2，经 `/runtime/cq-dev-<language>.wasm` 返回 zstd 原始字节；响应不设置 `Content-Encoding`，Worker 按 zstd magic 用原生流或 `fzstd` 解压；工件必须用 `--long=26` 压缩以兼容 `fzstd 0.1.1`。
 - 缓存键只保留工件路径。命中缓存和网络下载都按清单校验完整 SHA-256 与压缩字节数，然后才解压并实例化 WASM。
 - 缓存损坏时删除并重下；Cache API 不可用或写入失败时降级为网络下载。Web Locks 合并同一工件的首次下载。
 
@@ -39,7 +39,7 @@
 - 当前 c2w 工件是纯 WASI，没有运行时 PTY resize 通道；TTY 尺寸只在启动前设置，窗口缩放后需重启容器。
 - 当前构建默认禁网；恢复外网前必须先提供 `container.net` 对端。
 - `@webvirt/c2w@0.1.0` 未暴露 VM/ring Worker 的 `terminate()`；关闭路径会取消流，但不能把浏览器 GC 当作强制销毁保证。
-- 需要 SharedArrayBuffer、`DecompressionStream("gzip")` 与跨源隔离头；c2w 工件使用 WasmGC 时还需浏览器支持 WasmGC。
+- 需要 SharedArrayBuffer、`DecompressionStream("gzip")`（兼容旧工件）或 zstd 解压能力（原生流或内置 `fzstd`）与跨源隔离头；c2w 工件使用 WasmGC 时还需浏览器支持 WasmGC。
 
 ## 测试
 

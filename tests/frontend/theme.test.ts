@@ -59,12 +59,11 @@ describe("深色模式", () => {
     expect(zIndex(".app-header")).toBeGreaterThan(zIndex(".classic-head-actions"));
     expect(zIndex(".modal")).toBeGreaterThan(zIndex(".app-header"));
     const html = read("apps/web/index.html");
-    const themeInit = read("apps/web/public/theme-init.js");
-    expect(html).toContain('<script src="/theme-init.js"></script>');
-    expect(html).not.toContain("localStorage.getItem");
-    expect(themeInit).toContain('localStorage.getItem("ui-theme")');
-    expect(themeInit).toContain("classList.toggle");
-    expect(html.indexOf('src="/theme-init.js"')).toBeLessThan(html.indexOf("/src/main.tsx"));
+    // 主题脚本已内联，避免首帧多一个脚本请求；CSP 使用 hash 放行。
+    expect(html).toContain('localStorage.getItem("ui-theme")');
+    expect(html).toContain("classList.toggle");
+    expect(html).not.toContain('src="/theme-init.js"');
+    expect(html.indexOf('localStorage.getItem("ui-theme")')).toBeLessThan(html.indexOf("/src/main.tsx"));
   });
 
   it("品牌链接与 strong/small tagline 都不继承锚点下划线", () => {

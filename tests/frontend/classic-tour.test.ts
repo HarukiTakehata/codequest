@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ClassicDialogue } from "../../apps/web/src/api";
 import { CLASSIC_GUIDE_TARGETS } from "../../src/lib/classic/format";
-import { getClassicGuideStep, getClassicTourSteps, nextClassicGuideState } from "../../apps/web/src/tour";
+import { getClassicGuideStep, getClassicTourSteps, nextClassicGuideState, type ActiveGuideState } from "../../apps/web/src/tour";
 import { builtin } from "../helpers/sqlite-d1";
 
 const fs = builtin<{ readFileSync(path: URL, encoding: string): string }>("node:fs");
@@ -74,7 +74,7 @@ describe("classic editable driver.js guide", () => {
   it("clears an active guide once playback advances to a node without guide metadata", () => {
     const handled = new Set<string>();
     const step = { nodeId: "n2", element: '[data-tour="classic-levels"]', title: "选择关卡", description: "先选择关卡" };
-    const current = { nodeId: "n2", step, key: "n2-key", chain: [step], index: 0, finishing: true };
+    const current: ActiveGuideState = { nodeId: "n2", step, key: "n2-key", chain: [step], index: 0, finishing: "next" };
     expect(nextClassicGuideState(current, "n3", null, null, handled)).toBeNull();
     expect(handled.size).toBe(0);
   });
@@ -84,7 +84,7 @@ describe("classic editable driver.js guide", () => {
     const step = { nodeId: "n2", element: '[data-tour="classic-levels"]', title: "选择关卡", description: "先选择关卡" };
     const nextStep = { nodeId: "n3", element: '[data-tour="classic-problem"]', title: "题目", description: "先阅读题目" };
     const chain = [step, nextStep];
-    const current = { nodeId: "n2", step, key: "n2-key", chain, index: 0, finishing: false };
+    const current: ActiveGuideState = { nodeId: "n2", step, key: "n2-key", chain, index: 0, finishing: false };
     expect(nextClassicGuideState(current, "n2", step, "n2-key", handled, chain)).toBe(current);
     const next = nextClassicGuideState(current, "n3", nextStep, "n3-key", handled, chain);
     expect(next).toEqual({ nodeId: "n3", step: nextStep, key: "n3-key", chain, index: 1, finishing: false });
@@ -97,7 +97,7 @@ describe("classic editable driver.js guide", () => {
     const handled = new Set<string>();
     const step = { nodeId: "n2", element: '[data-tour="classic-levels"]', title: "选择关卡", description: "先选择关卡" };
     const nextStep = { nodeId: "n3", element: '[data-tour="classic-problem"]', title: "题目", description: "先阅读题目" };
-    const current = { nodeId: "n2", step, key: "n2-key", chain: [step], index: 0, finishing: false };
+    const current: ActiveGuideState = { nodeId: "n2", step, key: "n2-key", chain: [step], index: 0, finishing: false };
     expect(nextClassicGuideState(current, "n2", step, "n2-key", handled, [step, nextStep])).toEqual({
       nodeId: "n2", step, key: "n2-key", chain: [step, nextStep], index: 0, finishing: false,
     });

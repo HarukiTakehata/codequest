@@ -116,6 +116,20 @@ describe("独立 Docusaurus 文档站", () => {
     }
   });
 
+  it("文档站为 Docusaurus 内联脚本生成 CSP 哈希并静态登记资源路由", () => {
+    const packageDocs = readRepositoryFile("scripts/package-docs.mjs");
+    expect(packageDocs).toContain("inlineScriptHashes");
+    expect(packageDocs).toContain('createHash("sha256")');
+    expect(packageDocs).toContain("https://static.cloudflareinsights.com");
+    expect(packageDocs).toContain("https://cloudflareinsights.com");
+    expect(packageDocs).toContain("font-src 'self' data:");
+    expect(packageDocs).toContain("! Content-Security-Policy");
+    expect(packageDocs).toContain("assetPrefixes");
+    // 动态 /docs/assets/* 会先被 /docs/* 404 回退命中，资源必须生成为静态规则。
+    expect(packageDocs).not.toMatch(/\/docs\/(?:en\/)?(?:assets|img)\/\*/);
+    expect(packageDocs).not.toContain("script-src 'unsafe-inline'");
+  });
+
   it("学习端旧文档实现已删除，导航只保留静态站入口", () => {
     for (const path of [
       "apps/web/src/docs", "apps/web/src/components/DocsPage.tsx",

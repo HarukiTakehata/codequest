@@ -20,24 +20,30 @@
 - `scripts/build-language-container.mjs`：统一选择器；`scripts/containers/` 下五个独立脚本与
   Alpine 3.22 Containerfile 构建 `cq-dev-<language>:cn`，全部包含 git/vim/nano。
 - `scripts/containers/build-c2w.mjs`：调用 c2w v0.8.5 转换并生成
-  `runtime/cq-dev-<language>.wasm.gz` 与 `apps/web/public/container-environments.json`。
-- 当前五种工件均已生成、通过 gzip/SHA-256 校验、上传本地 R2，并在 Edge 中完成对应语言冒烟：
+  `runtime/cq-dev-<language>.wasm.zst` 与 `apps/web/public/container-environments.json`。
+- 构建机需要 `zstd` CLI（实测 1.6.0）。压缩必须从 raw `.wasm` 文件输入并执行
+  `zstd -T0 --ultra -22 --long=26`，再用 `zstd -t` 校验；不要经 stdin/pipe，否则浏览器端 `fzstd`
+  解压会慢 40–50 倍。窗口必须限制在 `--long=26`（64 MiB）：`fzstd 0.1.1` 对 27/31 会静默解出错字节。
+- 当前五种工件均已生成并通过 zstd/SHA-256 校验；上传 R2 后即可供线上路由读取：
 
-| 环境 | gzip 字节 | SHA-256 |
+| 环境 | zstd 字节 | SHA-256 |
 |---|---:|---|
-| Shell | 59,341,603 | `460591eeb47bbf4dc948b16a562acb734c233d63eed31899881746c43083bd4d` |
-| C/C++ | 180,765,212 | `1a7a2b5c707265ee1991224cc315f2a6eecc80770108343dde15249bee495f4e` |
-| Java | 214,346,872 | `83aec7c380cdd50b6f141427543c5c6727a57235ed1aa06b23a9f95c44112df1` |
-| Python | 176,050,296 | `bae5701222fdcabe78deed0fc5d0a74a0d91b4f6a982867bc0fd996b5b6c6489` |
-| JavaScript | 82,317,852 | `4acb17d7e341011b41e34526ce8b8c5f2ee97bdefcba838183c73178d2848ecb` |
+| Shell | 32,724,747 | `c51488bb7c4a6707a76b623c7307ce67a5935c24b895056792c87c742847052e` |
+| C/C++ | 101,823,164 | `3111722e88f56496ade9582d188548f108bf0b8780e17baabaceefc2555654fc` |
+| Java | 163,198,825 | `f874893ccc11002dd8d7d9c3e798ae0fe24f025136249b0f55e8c41ac4d7d0ac` |
+| Python | 107,050,242 | `2e8ac19dfdd2fc3cacdde4477347cc75fc2326b938abe2788c33eda360b73f4c` |
+| JavaScript | 51,860,566 | `21711b55d60cb20905b1cbd893384b8b7451011eef88886d80205f85ad6f40ab` |
 
-- 运行时统一使用 `cq-dev-<language>.wasm.gz`，不再提供旧 `cq-minimal` 兼容工件或路由。
+- 运行时统一使用 `cq-dev-<language>.wasm.zst`，不再提供旧 `cq-minimal` 兼容工件或路由。
   工件超过 Workers Assets 单文件 25MiB 上限，因此存 R2，由 `GET /runtime/cq-dev-<language>.wasm`
-  返回 gzip 原始字节。路由不主动设置 `Content-Encoding`，VM Worker 也不依赖该头，而是按 gzip magic
-  校验并解压后再交给 `WebAssembly.instantiateStreaming`，避免浏览器自动解压导致 SHA 与缓存表示不一致。
+  返回 zstd 原始字节。路由不主动设置 `Content-Encoding`，VM Worker 也不依赖该头，而是按 zstd magic
+  识别；浏览器支持原生 `DecompressionStream("zstd")` 时走流式解压，否则回退 `fzstd`，解压后再交给
+  `WebAssembly.instantiateStreaming`，避免浏览器自动解压导致 SHA 与缓存表示不一致。
 - 上传：`npm run runtime:upload`（本地 R2）/ `npm run runtime:upload:remote`（线上 R2）。上传命令只设置
   `application/wasm` MIME，不写 R2 `Content-Encoding` 元数据，确保浏览器收到的压缩表示可被稳定校验。
 - 跨源隔离头（`apps/web/public/_headers` + vite + R2 路由）提供 SharedArrayBuffer，满足 c2w 运行时要求。
+- 镜像内容裁剪仅限 doc/help/桌面库，必须保留 Vim 语法高亮与开发工具链；c2w 基础系统/内核裁剪、
+  native/wizer 与 zstd 最终打包的实测分析见 [Container-镜像优化分析](./Container-镜像优化分析.md)。
 
 ## 执行路径
 
@@ -55,8 +61,8 @@ session.close(stdinWriter, { stdout, stderr }) → 退出 guest、取消 reader/
 
 - 所有 Shell 入口（独立终端、课程探索、自动判题、自由模式）统一从 `container-environments.json`
   补充完整 `sha256` 与压缩 `bytes`；清单请求在页面内共享一次。
-- VM Worker 在 gzip 解压前读取原始压缩字节，按工件路径写入 Cache API 的
-  `codequest-c2w-runtime-v1`。`requestId`、进度参数与版本查询参数不进入缓存键。
+- VM Worker 在 zstd 解压前读取原始压缩字节，按工件路径写入 Cache API 的
+  `codequest-c2w-runtime-v2`。`requestId`、进度参数与版本查询参数不进入缓存键。
 - 每次命中缓存都会重新计算 SHA-256 并校验字节数；不一致时删除旧条目、重新下载。网络响应
   也必须通过完整 SHA-256 校验后才写入缓存，校验失败不会启动容器。
 - Web Locks 按工件路径合并多个 VM Worker 的首次下载，避免快速重置或严格模式重放产生重复费用。
@@ -92,10 +98,13 @@ session.close(stdinWriter, { stdout, stderr }) → 退出 guest、取消 reader/
 - `tests/frontend/c2w-worker-bundle.test.ts`：验证 worker 进度上报、总大小注入、缓存包装顺序与禁网 patch。
 - `tests/frontend/c2w-runtime-cache.test.ts`：验证冷/热缓存、损坏缓存重下、SHA/字节数不符拒绝加载、配额降级与跨 Worker 下载锁。
 - `tests/backend/runtime-assets.test.ts`：验证 R2 路由头部与 `Content-Length`。
-- 真实 Edge + 生产 worker：Shell gzip 59,341,603 字节完成 `downloading → starting` 切换，
-  新 Shell 工件浏览器冒烟通过。
-- `npm run container:test`：五个 Alpine 语言镜像真实编译/运行，并检查 git/vim/nano；Shell 额外检查 procps/iproute2。
-- 真实 `wrangler dev`：`GET /runtime/cq-dev-<language>.wasm` 返回 200 + WASM MIME + 跨源隔离头，响应体为 gzip 原始字节；`node scripts/test-r2-runtime.mjs` 在 Edge 中校验 gzip magic、字节数/SHA-256 与清单一致，并按 worker 路径解压后得到 WASM magic。
+- 真实 Edge + 生产 worker：Shell zstd 工件完成 `downloading → starting` 切换；
+  `test-terminal-vim` 通过 zstd 工件完成 `stty size`、DECRQM、真实 vim 编辑，页面无异常。
+- `test-container-selector` 通过 zstd 的 Shell 与 JavaScript 工件完成首屏、语言切换与同环境缓存复用，
+  服务端每个环境只请求一次。
+- 五个 `.wasm.zst` 均用 `fzstd 0.1.1` 解压并与 `zstd -d` 输出逐字节比对，全部一致。
+- `npm run container:test`：五个 Alpine 语言镜像真实编译/运行，并检查 git/vim/nano、语法高亮与保留工具链；Shell 额外检查 procps/iproute2。
+- 真实 `wrangler dev`：`GET /runtime/cq-dev-<language>.wasm` 返回 200 + WASM MIME + 跨源隔离头，响应体为 zstd 原始字节；`node scripts/test-r2-runtime.mjs` 在 Edge 中校验 zstd magic、字节数/SHA-256 与清单一致，并用 `fzstd` 解压后得到 WASM magic。
 - `node scripts/test-shell-container.mjs /tmp/opencode/cq-dev-shell.wasm /opt/microsoft/msedge/msedge`：真实浏览器验证预设文件、会话持久、重置、stdin、交互终端、stderr/非零退出、动态 goals、超时后恢复、后台输出隔离与 1 MiB 输出上限；三次会话共用一次工件请求。
 - `node scripts/test-c2w-environment.mjs <lang> /tmp/opencode/cq-dev-<lang>.wasm`：五种语言均通过 Edge 冒烟；Java 的 `javac/java` 步骤明显慢于 Shell 启动。
 - `node scripts/test-container-selector.mjs`：真实 Edge 验证五种选项全部启用、首次请求新 Shell 工件、切换 JavaScript 后请求对应工件并恢复提示符，且不请求 legacy 工件；同环境重启后服务端请求次数仍为 1。

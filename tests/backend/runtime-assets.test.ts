@@ -53,7 +53,7 @@ describe("container2wasm 运行时工件路由（R2）", () => {
     expect(await response.text()).toContain("runtime:upload");
   });
 
-  it("已上传工件以 application/wasm 返回 gzip 原始字节，并带跨源隔离头", async () => {
+  it("已上传工件以 application/wasm 返回 zstd 原始字节，并带跨源隔离头", async () => {
     const response = await fixture(true).fetch("/runtime/cq-dev-shell.wasm");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/wasm");
@@ -114,7 +114,7 @@ describe("container2wasm 运行时工件路由（R2）", () => {
     const app = fixture(true);
     const response = await app.fetch("/runtime/cq-dev-java.wasm?bytes=123");
     expect(response.status).toBe(200);
-    expect(app.keys).toEqual(["runtime/cq-dev-java.wasm.gz"]);
+    expect(app.keys).toEqual(["runtime/cq-dev-java.wasm.zst"]);
     expect(response.headers.get("cache-control")).toContain("immutable");
   });
 

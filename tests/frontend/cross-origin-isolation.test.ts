@@ -14,7 +14,7 @@ describe("Container Shell 跨源隔离（SharedArrayBuffer 前提）", () => {
 
   it("学习端静态资源同步 CSP、XFO 与 Referrer 策略，预览页允许同源嵌入", () => {
     const headers = read("apps/web/public/_headers");
-    expect(headers).toContain("Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval';");
+    expect(headers).toContain("Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'");
     expect(headers).toContain("worker-src 'self' blob:");
     expect(headers).toContain("font-src 'self'");
     expect(headers).toContain("frame-ancestors 'self'");

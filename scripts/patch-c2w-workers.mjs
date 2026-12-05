@@ -2,6 +2,7 @@
 // @webvirt/c2w 的 worker 被 Vite 作为原始资产输出，保留裸模块名 comlink /
 // @bjorn3/browser_wasi_shim；module worker 没有 import map，必须改写成可访问的绝对 URL。
 import { cpSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { instrumentC2wWorkerCache, instrumentC2wWorkerProgress, patchC2wWorkerSource } from "./c2w-browser-assets.mjs";
 
@@ -13,13 +14,14 @@ if (!existsSync(dist)) {
 }
 
 const vendor = resolve(dist, "vendor");
-const runtimeBytes = statSync(resolve(root, "runtime/cq-dev-shell.wasm.gz")).size;
+const runtimeBytes = statSync(resolve(root, "runtime/cq-dev-shell.wasm.zst")).size;
 mkdirSync(vendor, { recursive: true });
 cpSync(resolve(root, "node_modules/comlink/dist/esm"), resolve(vendor, "comlink"), { recursive: true, force: true });
 // 与 @webvirt/c2w 的实际依赖保持一致；根目录可能安装了另一个 shim 版本。
 cpSync(resolve(root, "node_modules/@webvirt/c2w/node_modules/@bjorn3/browser_wasi_shim/dist"), resolve(vendor, "browser_wasi_shim"), { recursive: true, force: true });
 
 let patched = 0;
+const workerQueries = new Map();
 const assetDirectories = [resolve(dist, "assets"), resolve(dist, "editor/assets")]
   .filter((directory) => existsSync(directory));
 for (const directory of assetDirectories) {
@@ -38,6 +40,23 @@ for (const directory of assetDirectories) {
       : source;
     if (source !== workerPatched) changed = true;
     if (changed) { writeFileSync(path, source); patched++; console.log(`patched ${file}`); }
+    workerQueries.set(file, createHash("sha256").update(source).digest("hex").slice(0, 8));
+  }
+}
+// c2w 上游把 worker URL 的 ?hash= 固定写死；patch 后内容已变，必须同步替换查询参数，
+// 否则浏览器会继续命中旧 worker 的 immutable 缓存。
+for (const directory of assetDirectories) {
+  for (const file of readdirSync(directory).filter((name) => name.endsWith(".js"))) {
+    const path = resolve(directory, file);
+    const source = readFileSync(path, "utf8");
+    const updated = source.replace(
+      /((?:ring-buffer-worker|vm-worker)-[A-Za-z0-9_-]+\.js)\?hash=[a-f0-9]+/g,
+      (match, worker) => {
+        const hash = workerQueries.get(worker);
+        return hash ? `${worker}?hash=${hash}` : match;
+      },
+    );
+    if (updated !== source) writeFileSync(path, updated);
   }
 }
 // 硬校验：任何未改写的 comlink 引用都会在 module worker 中解析失败，

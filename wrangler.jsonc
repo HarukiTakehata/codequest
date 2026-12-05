@@ -54,7 +54,8 @@
 		{
 			"binding": "DB",
 			"database_name": "codequest_local",
-			"migrations_dir": "migrations"
+			"migrations_dir": "migrations",
+			"database_id": "b61cd34c-eba8-440e-a7e7-ec0509453ec3"
 		}
 	],
 	"r2_buckets": [

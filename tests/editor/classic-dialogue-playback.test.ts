@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   applyPlaybackWrites,
   evaluatePlaybackCondition,
+  resolveGuideSkipTarget,
   resolvePlaybackTarget,
   visiblePlaybackOptions,
   type DialoguePlaybackDialogue,
+  type DialoguePlaybackNode,
 } from "../../packages/classic-dialogue-ui/src/playback";
 import { evaluateCondition } from "../../src/lib/classic/conditions";
 
@@ -51,5 +53,50 @@ describe("classic dialogue playback", () => {
     expect(applyPlaybackWrites({ score: 1 }, [{ key: "score", op: "add", value: 2 }])).toEqual({ score: 3 });
     expect(() => applyPlaybackWrites({}, [{ key: "missing", op: "set", value: 1 }])).toThrow(/变量未声明/);
     expect(() => applyPlaybackWrites({ score: 1 }, [{ key: "score", op: "add", value: "x" }])).toThrow(/数字变量/);
+  });
+
+  it("skips every consecutive guide line and resolves hidden set/branch nodes", () => {
+    const guided: DialoguePlaybackDialogue = {
+      id: "guided",
+      startNodeId: "n1",
+      typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 },
+      nodes: [
+        { id: "n1", type: "line", text: "一", next: "n2" },
+        { id: "n2", type: "line", text: "二", next: "set" },
+        { id: "set", type: "set", writes: [{ key: "score", op: "add", value: 1 }], next: "n3" },
+        { id: "n3", type: "line", text: "三", next: "n4" },
+        { id: "n4", type: "line", text: "四", next: "end" },
+        { id: "end", type: "end" },
+      ],
+    };
+    const guideIds = new Set(["n1", "n2", "n3"]);
+    const isGuideNode = (node: DialoguePlaybackNode) => guideIds.has(node.id);
+    expect(resolveGuideSkipTarget(guided, "n2", { score: 0 }, [], () => false, isGuideNode)).toMatchObject({
+      nodeId: "n4", done: false, variables: { score: 1 },
+    });
+    expect(resolveGuideSkipTarget(guided, "n3", { score: 0 }, [], () => false, isGuideNode)).toMatchObject({
+      nodeId: "n4", done: false,
+    });
+  });
+
+  it("stops guide skipping at the first non-guide line or dialogue end", () => {
+    const guided: DialoguePlaybackDialogue = {
+      id: "guided",
+      startNodeId: "n1",
+      typewriter: { enabled: false, charsPerSecond: 30, autoAdvanceMs: 0 },
+      nodes: [
+        { id: "n1", type: "line", text: "一", next: "n2" },
+        { id: "n2", type: "line", text: "二", next: "n3" },
+        { id: "n3", type: "line", text: "三", next: "end" },
+        { id: "end", type: "end" },
+      ],
+    };
+    const isGuideNode = (node: DialoguePlaybackNode) => node.id === "n2";
+    expect(resolveGuideSkipTarget(guided, "n2", {}, [], () => false, isGuideNode)).toMatchObject({
+      nodeId: "n3", done: false,
+    });
+    expect(resolveGuideSkipTarget(guided, "n3", {}, [], () => false, () => true)).toMatchObject({
+      nodeId: "end", done: true,
+    });
   });
 });

@@ -152,6 +152,32 @@ export function resolvePlaybackTarget(
   throw new DialoguePlaybackError("对话引用了不存在的节点");
 }
 
+/**
+ * Skips the contiguous guided line segment that starts after `startId`.
+ * Invisible set/branch nodes are resolved by `resolvePlaybackTarget`; traversal stops at the
+ * first line/choice/end that is no longer part of the guide segment.
+ */
+export function resolveGuideSkipTarget(
+  dialogue: DialoguePlaybackDialogue,
+  startId: string | undefined,
+  variables: Record<string, unknown>,
+  trace: DialogueTraceEntry[],
+  isCompleted: (levelId: string) => boolean,
+  isGuideNode: (node: DialoguePlaybackNode) => boolean,
+): DialoguePlaybackTarget {
+  const nodes = new Map(dialogue.nodes.map((node) => [node.id, node]));
+  const visited = new Set<string>();
+  let target = resolvePlaybackTarget(dialogue, startId, variables, trace, isCompleted);
+  while (!target.done) {
+    const node = nodes.get(target.nodeId);
+    if (!node || node.type !== "line" || !isGuideNode(node)) break;
+    if (visited.has(node.id)) throw new DialoguePlaybackError("引导片段形成循环");
+    visited.add(node.id);
+    target = resolvePlaybackTarget(dialogue, node.next, target.variables, target.trace, isCompleted);
+  }
+  return target;
+}
+
 export function dialogueText(node: DialoguePlaybackNode | undefined): string {
   if (node?.type === "line") return node.text ?? "";
   if (node?.type === "choice") return node.prompt ?? "";

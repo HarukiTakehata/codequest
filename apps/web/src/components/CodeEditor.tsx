@@ -10,15 +10,19 @@ export interface CodeEditorProps {
   onChange: (value: string) => void;
   diagnostics?: { line: number; message: string }[];
   readOnly?: boolean;
+  /** Monaco 实例创建完成、可以接受输入时通知调用方。 */
+  onReady?: () => void;
 }
 
-export function CodeEditor({ value, language, onChange, diagnostics = [], readOnly = false }: CodeEditorProps) {
+export function CodeEditor({ value, language, onChange, diagnostics = [], readOnly = false, onReady }: CodeEditorProps) {
   const { t } = useI18n();
   const { theme } = useTheme();
   const container = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
 
   useEffect(() => {
     if (!container.current) return;
@@ -37,6 +41,7 @@ export function CodeEditor({ value, language, onChange, diagnostics = [], readOn
     });
     instance.onDidChangeModelContent(() => changeRef.current(instance.getValue()));
     editor.current = instance;
+    readyRef.current?.();
     return () => { instance.dispose(); editor.current = null; };
     // 仅在挂载时创建；语言/值变化通过下方 effect 同步。
     // eslint-disable-next-line react-hooks/exhaustive-deps

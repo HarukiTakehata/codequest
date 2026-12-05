@@ -20,7 +20,7 @@ Classic courses mainly use two media types:
 ## Uploading in the editor
 
 1. Choose image or audio upload in the classic editor's asset explorer.
-2. Fill in the license declaration: default “no declaration” (ARR), or CC0, CC-BY/SA/NC/ND with author, source, and evidence.
+2. Fill in the license declaration: default “no declaration” (All Rights Reserved), or CC0, CC-BY/SA/NC/ND with author, source, and evidence.
 3. Uploaded bytes are stored as data URLs in the local draft; publishing writes them to R2 by sha256.
 4. Assets without author, source, or a usable license stay disabled and cannot be published.
 

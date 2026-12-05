@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // Keep the docs namespace out of the learner SPA fallback without routing docs through the Worker.
-import { copyFile, mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { copyFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const distRoot = resolve(repositoryRoot, "apps/web/dist");
 const docsRoot = resolve(distRoot, "docs");
+const docsHeadersBegin = "# BEGIN generated docs security headers";
+const docsHeadersEnd = "# END generated docs security headers";
 
 async function htmlFiles(root) {
   const entries = await readdir(root, { withFileTypes: true });
@@ -18,6 +21,22 @@ async function htmlFiles(root) {
   return nested.flat();
 }
 
+async function assetFiles(root) {
+  let entries;
+  try {
+    entries = await readdir(root, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  }
+  const nested = await Promise.all(entries.map(async (entry) => {
+    const path = resolve(root, entry.name);
+    if (entry.isDirectory()) return assetFiles(path);
+    return entry.isFile() ? [path] : [];
+  }));
+  return nested.flat();
+}
+
 function routeForHtml(file) {
   const path = relative(docsRoot, file).split(sep).join("/");
   if (path === "index.html") return "/docs/";
@@ -25,6 +44,33 @@ function routeForHtml(file) {
   if (path === "en/404.html") return "/docs/en/404/";
   if (path.endsWith("/index.html")) return `/docs/${path.slice(0, -"index.html".length)}`;
   return `/docs/${path.replace(/\.html$/, "")}/`;
+}
+
+const executableScriptTypes = new Set([
+  "",
+  "module",
+  "text/javascript",
+  "application/javascript",
+  "text/ecmascript",
+  "application/ecmascript",
+]);
+
+/**
+ * Inline scripts emitted by Docusaurus (theme bootstrap and the baseUrl banner) cannot carry a
+ * nonce, so CSP must allow their exact contents by hash. JSON-LD blocks are not executed and must
+ * not be added to script-src.
+ */
+async function inlineScriptHashes(files) {
+  const hashes = new Set();
+  for (const file of files) {
+    const html = await readFile(file, "utf8");
+    for (const match of html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)) {
+      const type = match[1].match(/\btype\s*=\s*["']([^"']*)["']/)?.[1]?.trim().toLowerCase() ?? "";
+      if (!executableScriptTypes.has(type)) continue;
+      hashes.add(`'sha256-${createHash("sha256").update(match[2]).digest("base64")}'`);
+    }
+  }
+  return [...hashes].sort();
 }
 
 const files = (await htmlFiles(docsRoot)).sort();
@@ -58,12 +104,62 @@ for (const source of ["404.html", "en/404.html"]) {
   await copyFile(resolve(docsRoot, source), target);
 }
 
-for (const prefix of ["/docs/en/assets", "/docs/en/img", "/docs/assets", "/docs/img"]) {
-  rules.push(`${prefix}/* ${prefix}/:splat 200`);
+// Cloudflare matches the dynamic `/docs/*` fallback before the dynamic asset splat rules,
+// which makes every CSS/JS/font request render the docs 404 page. Static rules are matched
+// before dynamic rules, so register each built asset explicitly.
+const assetPrefixes = ["docs/en/assets", "docs/en/img", "docs/assets", "docs/img"];
+for (const prefix of assetPrefixes) {
+  for (const file of (await assetFiles(resolve(distRoot, prefix))).sort()) {
+    const route = `/${relative(distRoot, file).split(sep).join("/")}`;
+    rules.push(`${route} ${route} 200`);
+  }
 }
 rules.push("/docs/en/* /docs/en/404/ 200");
 rules.push("/docs/* /docs/404/ 200");
+if (rules.length > 2_100) {
+  throw new Error(`文档 Static Assets 规则超过 Cloudflare 上限（2,100 条）：${rules.length}`);
+}
 
 const redirectsPath = resolve(distRoot, "_redirects");
 await writeFile(redirectsPath, `${rules.join("\n")}\n`, "utf8");
 console.log(`文档路由清单已生成：${routes.length} 个页面，${rules.length} 条 Static Assets 规则；未知 /docs/* 路径回退到 Docusaurus 404。`);
+
+const scriptSources = ["'self'", ...(await inlineScriptHashes(files)), "https://static.cloudflareinsights.com"];
+const docsCsp = [
+  "default-src 'self'",
+  `script-src ${scriptSources.join(" ")}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://cloudflareinsights.com",
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+// `_headers` rules are additive: the global learner CSP in `/*` would apply alongside this block.
+// Detach it first, then set the docs CSP so inline theme scripts get hashes instead of
+// 'unsafe-inline', while Cloudflare Web Analytics' injected beacon remains allowed.
+const headersPath = resolve(distRoot, "_headers");
+let headers = "";
+try {
+  headers = await readFile(headersPath, "utf8");
+} catch (error) {
+  if (error?.code !== "ENOENT") throw error;
+}
+const generatedStart = headers.indexOf(docsHeadersBegin);
+if (generatedStart !== -1) headers = headers.slice(0, generatedStart);
+headers = headers.trimEnd();
+const docsHeaders = [
+  docsHeadersBegin,
+  "/docs/*",
+  "  ! Content-Security-Policy",
+  `  Content-Security-Policy: ${docsCsp}`,
+  docsHeadersEnd,
+].join("\n");
+await writeFile(headersPath, `${headers}\n\n${docsHeaders}\n`, "utf8");
+console.log(`文档站 CSP 已生成：${scriptSources.length - 2} 个内联脚本哈希，已放行 Cloudflare Web Analytics。`);

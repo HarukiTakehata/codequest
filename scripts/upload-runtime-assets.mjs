@@ -13,16 +13,16 @@ if (args.some((arg) => arg !== "--remote")) {
 }
 const remote = args.includes("--remote");
 const runtimeDir = resolve(process.cwd(), "runtime");
-const files = readdirSync(runtimeDir).filter((name) => /^cq-dev-.+\.wasm\.gz$/.test(name)).sort();
+const files = readdirSync(runtimeDir).filter((name) => /^cq-dev-.+\.wasm\.zst$/.test(name)).sort();
 if (!files.length) {
-  console.error("没有可上传的运行时工件；请先运行 c2w 转换并 gzip");
+  console.error("没有可上传的运行时工件；请先运行 c2w 转换并 zstd 压缩");
   process.exit(1);
 }
 const manifest = JSON.parse(readFileSync(resolve(runtimeDir, "container-environments.json"), "utf8"));
 for (const name of files) {
   const file = resolve(runtimeDir, name);
   if (name.startsWith("cq-dev-")) {
-    const id = name.slice("cq-dev-".length, -".wasm.gz".length);
+    const id = name.slice("cq-dev-".length, -".wasm.zst".length);
     const item = manifest.find((entry) => entry.id === id);
     const bytes = readFileSync(file);
     const sha256 = createHash("sha256").update(bytes).digest("hex");

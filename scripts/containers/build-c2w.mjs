@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 将语言开发镜像转换为 container2wasm WASM，并生成 gzip 工件与浏览器清单。
+// 将语言开发镜像转换为 container2wasm WASM，并生成 zstd 工件与浏览器清单。
 import { spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LANGUAGES, resolveLanguage } from "./config.mjs";
@@ -43,7 +43,7 @@ function parseArgs(argv) {
 
 function updateManifest() {
   const items = LANGUAGES.map((language) => {
-    const file = resolve(root, `runtime/cq-dev-${language.id}.wasm.gz`);
+    const file = resolve(root, `runtime/cq-dev-${language.id}.wasm.zst`);
     return {
       id: language.id,
       name: language.name,
@@ -84,26 +84,21 @@ async function convert(language, options) {
     }
     if (!converted) throw new Error(`${language.id} c2w 转换失败`);
   }
-  const gzip = resolve(root, `runtime/cq-dev-${language.id}.wasm.gz`);
-  const temporary = `${gzip}.tmp`;
-  const output = openSync(temporary, "w");
+  const zstd = resolve(root, `runtime/cq-dev-${language.id}.wasm.zst`);
+  const temporary = `${zstd}.tmp`;
   try {
-    const result = spawnSync("gzip", ["-9", "-c", raw], { stdio: ["ignore", output, "inherit"] });
-    if (result.status !== 0) throw new Error(`gzip ${language.id} 失败`);
+    // 必须从 raw 文件输入；经 stdin/pipe 生成的 zstd 会让浏览器端 fzstd 解压慢 40–50 倍。
+    // --long=26（64 MiB 窗口）是 fzstd 0.1.1 可正确解码的上限；27/31 会产生静默损坏。
+    const result = spawnSync("zstd", ["-T0", "--ultra", "-22", "--long=26", "-f", raw, "-o", temporary], { stdio: "inherit" });
+    if (result.error) throw new Error(`需要安装 zstd CLI：${result.error.message}`);
+    if (result.status !== 0) throw new Error(`zstd ${language.id} 失败`);
+    run("zstd", ["-t", temporary]);
+    renameSync(temporary, zstd);
   } catch (error) {
-    try { unlinkSync(temporary); } catch { /* 临时文件可能尚未创建 */ }
-    throw error;
-  } finally {
-    closeSync(output);
-  }
-  try {
-    run("gzip", ["-t", temporary]);
-    renameSync(temporary, gzip);
-  } catch (error) {
-    try { unlinkSync(temporary); } catch { /* 临时文件可能已发布 */ }
+    try { unlinkSync(temporary); } catch { /* 临时文件可能尚未创建或已发布 */ }
     throw error;
   }
-  console.log(`转换完成: ${language.id} -> ${gzip} (${statSync(gzip).size} bytes)`);
+  console.log(`转换完成: ${language.id} -> ${zstd} (${statSync(zstd).size} bytes)`);
 }
 
 const options = parseArgs(process.argv.slice(2));

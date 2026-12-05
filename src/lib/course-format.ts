@@ -230,6 +230,15 @@ export const LICENSE_NAMES = [
   "ARR",
 ] as const;
 
+const LICENSE_DISPLAY_NAMES: Record<string, string> = {
+  ARR: "All Rights Reserved",
+};
+
+/** Human-readable label for a license identifier; unknown or custom licenses are returned as-is. */
+export function licenseDisplayName(license: string): string {
+  return LICENSE_DISPLAY_NAMES[license] ?? license;
+}
+
 export const licenseSchema = z.object({
   schemaVersion: z.literal(1),
   id: idSchema,

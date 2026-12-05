@@ -137,10 +137,10 @@ npm run validate:course          # courses/classic-demo
 > 完整镜像 / Inspector 流程见 `container-image-maintenance` skill。
 
 - 五个 Alpine 3.22 镜像：`cq-dev-shell:cn`、`cq-dev-cpp:cn`、`cq-dev-java:cn`、`cq-dev-python:cn`、`cq-dev-javascript:cn`；均含 git/vim/nano。
-- 五个工件：`runtime/cq-dev-shell.wasm.gz`、`cq-dev-cpp.wasm.gz`、`cq-dev-java.wasm.gz`、`cq-dev-python.wasm.gz`、`cq-dev-javascript.wasm.gz`。
+- 五个工件：`runtime/cq-dev-shell.wasm.zst`、`cq-dev-cpp.wasm.zst`、`cq-dev-java.wasm.zst`、`cq-dev-python.wasm.zst`、`cq-dev-javascript.wasm.zst`。
 - `npm run container:list` 列表；`npm run container -- all --test` 构建并冒烟；`npm run container:c2w -- all --no-build` 转换；`npm run runtime:upload` 校验清单后上传本地 R2。
 - `build-c2w.mjs` 同步 `runtime/container-environments.json` 与 `apps/web/public/container-environments.json`。
-- R2 路由返回 gzip 原始字节，`Content-Type: application/wasm`，**不设置 `Content-Encoding`**；Worker 按 gzip magic 校验并解压。缓存键与 SHA-256 都针对压缩字节。
+- R2 路由返回 zstd 原始字节，`Content-Type: application/wasm`，**不设置 `Content-Encoding`**；Worker 按 zstd magic 用原生 `DecompressionStream("zstd")` 或 `fzstd` 解压，并兼容旧 gzip。缓存键与 SHA-256 都针对压缩字节。
 - 默认构建移除 `--net socket`；只有 inspector 会话按 `__CQ_NETWORK__` 启用内部虚拟网。不要恢复无条件 `--net`，guest 会等没有对端的 DHCP。
 
 ## 9. 命令矩阵与验收
@@ -177,7 +177,7 @@ ADMIN_SMOKE_ALLOW_WRITE=1 npm run smoke:admin
 
 - 数据库：唯一 `0001_init.sql`，不回改已发布基线；旧库一律 `db:reset` 重建。
 - 课程：只接受 `classic/course.json`；根 `course.json` / `start.txt` / WebGAL 剧本 / RPGJS `project.json` 全部 422 并提示迁移或已移 dev。
-- 运行时：只有 `cq-dev-<language>.wasm.gz`，不提供旧 `cq-minimal` 兼容工件或路由。
+- 运行时：只有 `cq-dev-<language>.wasm.zst`，不提供旧 `cq-minimal` 兼容工件或路由。
 - 前端：RPGJS 路由、播放器、编辑器与 `@rpgjs/*` 依赖不在 main；不要为旧链接保留隐藏兼容页。
 - 旧文档已移 dev 或压缩进本 skill；main 不再维护历史状态文档。
 

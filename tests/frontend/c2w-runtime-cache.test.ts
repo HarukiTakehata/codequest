@@ -12,6 +12,11 @@ import {
 const origin = "https://codequest.test";
 const shellUrl = `${origin}/runtime/cq-dev-shell.wasm`;
 const payload = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+// zstd -19 of payload; 浏览器不支持原生 DecompressionStream("zstd") 时必须由 fzstd 解出相同字节。
+const zstdPayload = new Uint8Array([
+  0x28, 0xb5, 0x2f, 0xfd, 0x04, 0x68, 0x41, 0x00, 0x00,
+  0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x14, 0x6e, 0x64, 0x29,
+]);
 
 async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -77,6 +82,7 @@ describe("c2w 运行时本地缓存与 SHA-256 校验", () => {
     const first = await fetchContainerRuntime(runtimeUrl("first"), undefined, fetchImpl);
     const second = await fetchContainerRuntime(runtimeUrl("second"), undefined, fetchImpl);
 
+    expect(C2W_RUNTIME_CACHE).toBe("codequest-c2w-runtime-v2");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(open).toHaveBeenCalledWith(C2W_RUNTIME_CACHE);
     expect(containerRuntimeCacheKey(runtimeUrl("first"))).toBe(shellUrl);
@@ -88,6 +94,17 @@ describe("c2w 运行时本地缓存与 SHA-256 校验", () => {
     expect(second.headers.get("Content-Encoding")).toBeNull();
     expect(second.headers.get("Content-Length")).toBeNull();
     expect(new Uint8Array(await cache.entries.get(shellUrl)!.arrayBuffer())).toEqual(compressedPayload);
+  });
+
+  it("zstd 工件按 magic 识别并解压为原始 WASM 字节", async () => {
+    const zstdSha = await sha256(zstdPayload);
+    const fetchImpl = vi.fn(async () => networkResponse(zstdPayload));
+
+    const response = await fetchContainerRuntime(runtimeUrl("zstd", zstdSha, zstdPayload.byteLength), undefined, fetchImpl);
+
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(payload);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(new Uint8Array(await cache.entries.get(shellUrl)!.arrayBuffer())).toEqual(zstdPayload);
   });
 
   it("缓存字节损坏时删除旧条目并重新下载", async () => {

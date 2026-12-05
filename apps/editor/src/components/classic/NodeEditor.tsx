@@ -57,6 +57,8 @@ export function NodeEditor({ doc, node, onPatch, onRename }: NodeEditorProps) {
         {node.guide && <Field label={tx("cx.classic.guideTitle")} value={node.guide.title ?? ""} testId={`classic-node-guide-title-${node.id}`}
           onChange={(title) => onPatch({ guide: { ...node.guide, title: title.trim() || undefined } })} />}
         <Field label={tx("cx.classic.voice")} value={node.voiceMediaId ?? ""} testId={`classic-node-voice-${node.id}`}
+          hint={tx("cx.asset.dropHint")}
+          onMediaDrop={(voiceMediaId) => onPatch({ voiceMediaId })}
           onChange={(voiceMediaId) => onPatch({ voiceMediaId: voiceMediaId.trim() || undefined })} />
         {nextField(node.next, "next")}
       </>}

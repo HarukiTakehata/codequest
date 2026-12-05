@@ -13,8 +13,8 @@ export interface ActiveGuideState {
   chain: TourStep[];
   /** Index of `step` inside `chain`. */
   index: number;
-  /** The tour closed; keep the dialogue hidden until the playback advances. */
-  finishing: boolean;
+  /** The tour closed; `next` advances one line, `skip` exits the whole guide segment. */
+  finishing: false | "next" | "skip";
 }
 
 function sameStep(left: TourStep, right: TourStep): boolean {
@@ -125,12 +125,19 @@ export function createTour(
     showButtons?: AllowedButtons[];
     /** Treat Next/Done as "close this guide and advance the dialogue". */
     closeOnNext?: boolean;
+    /** Reports why the tour closed so dialogue guides can distinguish next-step from skip-segment. */
+    onFinish?: (mode: "next" | "skip") => void;
   },
 ): Driver {
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const markSeen = opts?.markSeen !== false;
   const driveSteps: DriveStep[] = steps.map((s) => ({ element: s.element, popover: { title: s.title, description: s.description, side: "bottom", align: "start", popoverClass: "codequest-tour-popover" } }));
   let instance: Driver | null = null;
+  let finishReason: "next" | "skip" | null = null;
+  const finish = (mode: "next" | "skip") => {
+    finishReason = mode;
+    opts?.onFinish?.(mode);
+  };
   const d = driver({
     showProgress: true,
     animate: !reduced,
@@ -143,7 +150,8 @@ export function createTour(
     prevBtnText: t("tour.prev"),
     doneBtnText: t("tour.done"),
     ...(opts?.showButtons ? { showButtons: opts.showButtons } : {}),
-    ...(opts?.closeOnNext ? { onNextClick: () => instance?.destroy() } : {}),
+    ...(opts?.closeOnNext ? { onNextClick: () => { finish("next"); instance?.destroy(); } } : {}),
+    ...(opts?.onFinish ? { onCloseClick: () => { finish("skip"); instance?.destroy(); } } : {}),
     steps: driveSteps,
     onPopoverRender: (popover) => {
       const noShow = document.createElement("button");
@@ -151,17 +159,22 @@ export function createTour(
       noShow.className = "driver-popover-btn driver-tour-noshow";
       noShow.textContent = t("tour.noShowAgain");
       noShow.dataset.testid = "tour-noshow";
-      noShow.onclick = () => { markTourSeen(name); d.destroy(); };
+      noShow.onclick = () => { finish("skip"); markTourSeen(name); d.destroy(); };
       if (markSeen) popover.footerButtons.insertBefore(noShow, popover.footerButtons.firstChild);
       const skip = document.createElement("button");
       skip.type = "button";
       skip.className = "driver-popover-btn driver-tour-skip";
       skip.textContent = t("tour.skip");
       skip.dataset.testid = "tour-skip";
-      skip.onclick = () => { if (markSeen) markTourSeen(name); d.destroy(); };
+      skip.onclick = () => { finish("skip"); if (markSeen) markTourSeen(name); d.destroy(); };
       popover.footerButtons.insertBefore(skip, popover.footerButtons.firstChild);
     },
-    onDestroyed: () => { if (markSeen) markTourSeen(name); opts?.onDestroyed?.(); },
+    onDestroyed: () => {
+      // X / overlay / keyboard dismissal has no explicit finish hook; treat it as skipping the segment.
+      if (!finishReason) finish("skip");
+      if (markSeen) markTourSeen(name);
+      opts?.onDestroyed?.();
+    },
   });
   instance = d;
   return d;

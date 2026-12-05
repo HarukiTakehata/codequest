@@ -36,6 +36,8 @@ export function ClassicDialoguePlayer({
   const tourRef = useRef<ReturnType<typeof createTour> | null>(null);
   const handledGuides = useRef(new Set<string>());
   const nodeMap = useMemo(() => new Map(dialogue.nodes.map((node) => [node.id, node])), [dialogue.nodes]);
+  const guideNodeIds = useMemo(() => new Set(getClassicTourSteps(dialogue, t).map((step) => step.nodeId)), [dialogue, t]);
+  const isGuideNode = useCallback((node: DialoguePlaybackNode) => guideNodeIds.has(node.id), [guideNodeIds]);
 
   const resolvePortraits = useCallback(
     (mediaId: string) => mediaUrls?.images[mediaId]
@@ -73,13 +75,13 @@ export function ClassicDialoguePlayer({
     handledGuides.current.add(guide.key);
     const tour = createTour("classic", t, guide.chain, {
       markSeen: false,
-      // The dialogue cannot rewind, so only expose forward/close actions. Next
-      // closes this guide and lets the existing finishing skip advance the line.
+      // The dialogue cannot rewind, so only expose forward/close actions. Next advances one
+      // guided line; skip/close exits the whole contiguous guide segment.
       showButtons: ["next", "close"],
       closeOnNext: true,
-      onDestroyed: () => {
+      onFinish: (mode) => {
         if (disposed) return;
-        setGuide((current) => current?.nodeId === guide.nodeId ? { ...current, finishing: true } : current);
+        setGuide((current) => current?.nodeId === guide.nodeId ? { ...current, finishing: mode } : current);
       },
     });
     tourRef.current = tour;
@@ -93,7 +95,8 @@ export function ClassicDialoguePlayer({
 
   useLayoutEffect(() => {
     if (!guide?.finishing || !controls?.canSkip) return;
-    controls.skip();
+    if (guide.finishing === "skip" && controls.skipGuide) controls.skipGuide();
+    else controls.skip();
   }, [controls, guide?.finishing]);
 
   return (
@@ -114,11 +117,13 @@ export function ClassicDialoguePlayer({
         next: t("classic.dialogueNext"),
         manualHint: t("classic.dialogueManualHint"),
         choice: t("classic.dialogueChoice"),
+        replayVoice: t("classic.dialogueReplayVoice"),
       }}
       testId="classic-dialogue-frame"
       placeholder={placeholder}
       onControls={handleControls}
       onNodeChange={handleNodeChange}
+      isGuideNode={isGuideNode}
       hideFrame={Boolean(guide)}
       paused={Boolean(guide)}
     />

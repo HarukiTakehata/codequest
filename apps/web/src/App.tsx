@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { api, type CourseInfo, type User } from "./api";
+import { api, type CourseInfo, type SetupStatus, type User } from "./api";
 import { canOpenView } from "./features";
 import { ChangePasswordPage, CourseList, ForgotPasswordPage, LoginPage, ResetPasswordPage, SetupWizard } from "./components/Screens";
 import { AppShell } from "./components/AppShell";
@@ -7,6 +7,7 @@ import { EntryTransition } from "./components/EntryTransition";
 import { ProfilePanel } from "./components/ProfilePanel";
 import type { MessageKey } from "./i18n";
 import { useI18n } from "./i18n/I18nProvider";
+import { BootStatus } from "./components/BootStatus";
 import {
   isProtectedRoute, isPublicRoute, LEARNER_PATHS, locationForRoute, pathForRoute, useLearnerRoute,
   type NavigableLearnerRoute,
@@ -15,6 +16,11 @@ import "./fonts.css";
 import "./styles.css";
 
 type AuthView = "loading" | "setup" | "login" | "password" | "ready";
+/** index.html 的内联脚本会在主 JS 下载期间提前发出鉴权探测。 */
+type BootProbe = Promise<[
+  PromiseSettledResult<SetupStatus>,
+  PromiseSettledResult<{ user: User }>,
+]>;
 
 const FreeMode = lazy(() => import("./components/FreeMode").then((module) => ({ default: module.FreeMode })));
 const ContainerShell = lazy(() => import("./components/ContainerShell").then((module) => ({ default: module.ContainerShell })));
@@ -23,7 +29,7 @@ const ClassicPreviewHost = lazy(() => import("./components/ClassicPreviewHost").
 
 function RouteFallback() {
   const { t } = useI18n();
-  return <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("app.connecting")}</p></div>;
+  return <BootStatus label={t("app.connecting")} />;
 }
 
 export default function App() {
@@ -75,28 +81,27 @@ function CodeQuestApp() {
     if (previewOnly) return;
     let cancelled = false;
     void (async () => {
-      try {
-        const setup = await api.setupStatus();
-        if (cancelled) return;
+      // 两个探测互不依赖：优先复用 HTML 内联脚本提前发出的结果，
+      // 没有预取时再并行发出，弱网下至少省掉一个 RTT。
+      const boot = (window as typeof window & { __cqBoot?: BootProbe }).__cqBoot;
+      const [setupResult, meResult] = await (boot ?? Promise.allSettled([api.setupStatus(), api.me()]));
+      if (cancelled) return;
+      if (setupResult.status === "fulfilled") {
+        const setup = setupResult.value;
         if (setup.instance_name) setInstanceName(setup.instance_name);
         setAdminUrl(setup.admin_url || "/admin/");
         if (setup.needs_setup) {
           setView("setup");
           return;
         }
-      } catch {
-        // 后端不可达时继续尝试会话，最终退到登录页。
       }
-      try {
-        const me = await api.me();
-        if (cancelled) return;
-        setUser(me.user);
-        setView(me.user.must_change_password ? "password" : "ready");
-      } catch {
-        if (!cancelled) {
-          setUser(null);
-          setView("login");
-        }
+      // 后端不可达时继续尝试会话，最终退到登录页。
+      if (meResult.status === "fulfilled") {
+        setUser(meResult.value.user);
+        setView(meResult.value.user.must_change_password ? "password" : "ready");
+      } else {
+        setUser(null);
+        setView("login");
       }
     })();
     return () => { cancelled = true; };
@@ -282,7 +287,7 @@ function CodeQuestApp() {
           onDone={() => goToLogin("reset.success")}
         />
       )}
-      {!publicRoute && view === "loading" && <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("app.connecting")}</p></div>}
+      {!publicRoute && view === "loading" && <BootStatus label={t("app.connecting")} />}
       {!publicRoute && view === "setup" && <SetupWizard onDone={onAuthDone} />}
       {!publicRoute && view === "login" && (
         <LoginPage onDone={onAuthDone} notice={authNotice ?? undefined} onForgot={() => navigate({ name: "forgot" })} />
@@ -317,7 +322,7 @@ function CodeQuestApp() {
               </Suspense>
             )}
             {route.name === "course" && courseLoading && (
-              <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("courses.loading")}</p></div>
+              <BootStatus label={t("courses.loading")} />
             )}
             {route.name === "course" && courseError && (
               <NotFoundPage title={t("courses.loadFailed")} description={t("routes.notFoundDescription")} onBack={() => navigate({ name: "courses" })} />

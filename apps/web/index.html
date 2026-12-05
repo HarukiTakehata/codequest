@@ -5,11 +5,89 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="codequest-app" content="learner" />
     <meta name="theme-color" content="#ffffff" />
-    <script src="/theme-init.js"></script>
+    <script>
+      (function () {
+        var mode = "light";
+        try {
+          var saved = localStorage.getItem("ui-theme");
+          mode = saved === "light" || saved === "dark"
+            ? saved
+            : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        } catch (_) {}
+        var root = document.documentElement;
+        root.classList.toggle("dark", mode === "dark");
+        root.dataset.theme = mode;
+        root.style.colorScheme = mode;
+        function enableDeferredCss() {
+          var links = document.querySelectorAll("link[data-defer-css]");
+          for (var i = 0; i < links.length; i++) {
+            var link = links[i];
+            if (link.sheet) link.media = "all";
+            else link.addEventListener("load", function () { this.media = "all"; }, { once: true });
+          }
+        }
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", enableDeferredCss, { once: true });
+        else enableDeferredCss();
+        // 鉴权探测在 HTML 解析时就发出，和主 JS 下载并行，避免 JS 就绪后才开始付 RTT。
+        try {
+          if (window.fetch && location.pathname.indexOf("/preview/classic") !== 0) {
+            function probe(path) {
+              return fetch(path, {
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+              }).then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (body) {
+                  if (!response.ok) throw new Error((body.error && body.error.message) || response.statusText);
+                  return body;
+                });
+              });
+            }
+            window.__cqBoot = Promise.allSettled([
+              probe("/api/v1/setup/status"),
+              probe("/api/v1/me"),
+            ]);
+          }
+        } catch (_) {}
+      })();
+    </script>
     <title>CodeQuest · Learn by playing</title>
+    <style>
+      /* 首帧骨架：HTML 到达即绘制，覆盖 JS 下载/解析期间的白屏。
+         React 挂载会清空 #root 子节点，因此这里无需手动移除。 */
+      .cq-boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 18px;
+        background: #ffffff;
+        color: #64748b;
+        font: 600 13px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        letter-spacing: 0.18em;
+      }
+      html.dark .cq-boot { background: #0b1120; color: #94a3b8; }
+      .cq-boot-ring {
+        width: 34px;
+        height: 34px;
+        border: 3px solid rgba(99, 102, 241, 0.18);
+        border-top-color: #6366f1;
+        border-radius: 50%;
+        animation: cq-boot-spin 800ms linear infinite;
+      }
+      @keyframes cq-boot-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .cq-boot-ring { animation-duration: 2400ms; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="cq-boot" role="status" aria-live="polite">
+        <span class="cq-boot-ring" aria-hidden="true"></span>
+        <span>CodeQuest</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

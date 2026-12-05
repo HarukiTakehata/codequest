@@ -118,6 +118,7 @@ function cachedResponse(bytes: Uint8Array<ArrayBuffer>, url: string): Response {
 export async function preloadRuntimeAssets(
   lang: PreloadLang,
   onProgress: (progress: RuntimeAssetProgress) => void,
+  options: { signal?: AbortSignal } = {},
 ): Promise<void> {
   const assets = await loadAssets(lang);
   const total = assets.reduce((sum, asset) => sum + asset.bytes, 0);
@@ -135,13 +136,16 @@ export async function preloadRuntimeAssets(
   const cache = await openRuntimeCache();
 
   for (const asset of assets) {
+    // 用户切换语言时立刻停下：旧语言的下载继续跑会占满弱网带宽，
+    // 让新语言的下载看起来"卡住"。已下载的分块仍留在 IndexedDB，下次可续传。
+    options.signal?.throwIfAborted();
     // Worker 脚本不能使用合成的 Response 写入缓存：Service Worker 返回无原始 URL 的合成响应时，
     // 浏览器会把 Java Worker 当作不可用脚本。这里强制删除旧条目并从网络缓存真实响应。
     if (lang === "java" && isJavaWorkerAsset(asset.url)) {
       if (cache) {
         try { await cache.delete(asset.url); } catch { /* 旧合成响应可能已被清理 */ }
       }
-      const response = await fetch(asset.url, { cache: "reload" });
+      const response = await fetch(asset.url, { cache: "reload", signal: options.signal });
       if (!response.ok) {
         throw new Error(`运行时资源加载失败 (HTTP ${response.status}): ${asset.url}`);
       }
@@ -173,6 +177,7 @@ export async function preloadRuntimeAssets(
     const bytes = await downloadResumable(asset.url, {
       expectedBytes: asset.bytes || undefined,
       expectedSha256: asset.sha256,
+      signal: options.signal,
       onProgress: (assetLoaded) => report(completed + assetLoaded),
     });
     completed += bytes.byteLength;

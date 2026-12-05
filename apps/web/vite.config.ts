@@ -1,8 +1,27 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
+/**
+ * 主样式表不阻塞首帧：先让 index.html 里的内联骨架绘制，CSS 加载完成后再切回 all。
+ * 内联主题脚本负责在 DOMContentLoaded 时启用带 data-defer-css 的样式表。
+ */
+function deferMainCss(): Plugin {
+  return {
+    name: "codequest-defer-main-css",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const html = bundle["index.html"];
+      if (!html || html.type !== "asset") return;
+      html.source = String(html.source).replace(
+        /<link rel="stylesheet"([^>]*?)>/g,
+        '<link rel="stylesheet"$1 media="print" data-defer-css>',
+      );
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), deferMainCss()],
   // container2wasm 常驻会话需要 SharedArrayBuffer → 跨源隔离。
   // 生产由 public/_headers 提供，本地 vite dev/preview 在此提供同一组头。
   server: {

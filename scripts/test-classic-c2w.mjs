@@ -11,13 +11,13 @@ import { loadC2wBrowserWorkerAssets } from "./c2w-browser-assets.mjs";
 
 const root = process.cwd();
 const tmp = "/tmp/opencode/classic-c2w-test";
-const wasmGz = resolve(root, "runtime/cq-dev-shell.wasm.gz");
+const wasmZst = resolve(root, "runtime/cq-dev-shell.wasm.zst");
 const rawArg = process.argv[2] ?? process.env.C2W_CLASSIC_WASM;
 const wasm = rawArg ? resolve(rawArg) : resolve(tmp, "cq.wasm");
 await mkdir(tmp, { recursive: true });
 if (!rawArg && !existsSync(wasm)) {
   console.log("decompressing shell runtime...");
-  spawnSync("gunzip", ["-c", wasmGz], { stdio: ["ignore", openSync(wasm, "w"), "inherit"] });
+  spawnSync("zstd", ["-d", "-c", wasmZst], { stdio: ["ignore", openSync(wasm, "w"), "inherit"] });
 }
 const wasmStat = await stat(wasm);
 const assets = await loadC2wBrowserWorkerAssets(root, { totalBytes: wasmStat.size });

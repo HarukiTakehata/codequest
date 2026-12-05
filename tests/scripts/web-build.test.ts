@@ -34,6 +34,7 @@ async function fixture(adminHtml: string, editorHtml = adminHtml.replaceAll("/ad
     writeFile(join(root, "docs/en/guide/start/index.html"), docsHtml),
     writeFile(join(root, "docs/404/index.html"), docsHtml),
     writeFile(join(root, "docs/en/404/index.html"), docsHtml),
+    writeFile(join(root, "_headers"), docsHeaders),
     writeFile(join(root, "_redirects"), docsRedirects),
   ]);
   return root;
@@ -51,8 +52,20 @@ const docsHtml = `<!doctype html><div id="__docusaurus"></div>
 
 const docsRedirects = `/docs /docs/ 307
 /docs/guide/editor/ /docs/guide/editor/ 200
+/docs/assets/js/main.js /docs/assets/js/main.js 200
+/docs/assets/css/styles.css /docs/assets/css/styles.css 200
 /docs/en/* /docs/en/404/ 200
 /docs/* /docs/404/ 200
+`;
+
+const docsHeaders = `/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'
+
+# BEGIN generated docs security headers
+/docs/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; frame-ancestors 'self'
+# END generated docs security headers
 `;
 
 async function writeAssets(root: string, app: "admin" | "editor") {
@@ -163,6 +176,24 @@ describe("admin/editor 嵌入产物上传前校验", () => {
     await writeAssets(missingRedirects, "editor");
     await rm(join(missingRedirects, "_redirects"));
     await expect(verifyWebBuild(missingRedirects)).rejects.toThrow(/_redirects/);
+
+    const missingHeaders = await fixture(validHtml);
+    await writeAssets(missingHeaders, "admin");
+    await writeAssets(missingHeaders, "editor");
+    await rm(join(missingHeaders, "_headers"));
+    await expect(verifyWebBuild(missingHeaders)).rejects.toThrow(/_headers/);
+
+    const dynamicAssetRule = await fixture(validHtml);
+    await writeAssets(dynamicAssetRule, "admin");
+    await writeAssets(dynamicAssetRule, "editor");
+    await writeFile(join(dynamicAssetRule, "_redirects"), `${docsRedirects}/docs/assets/* /docs/assets/:splat 200\n`);
+    await expect(verifyWebBuild(dynamicAssetRule)).rejects.toThrow(/动态 \/docs\/assets\/\*/);
+
+    const missingAssetRule = await fixture(validHtml);
+    await writeAssets(missingAssetRule, "admin");
+    await writeAssets(missingAssetRule, "editor");
+    await writeFile(join(missingAssetRule, "_redirects"), docsRedirects.replace("/docs/assets/css/styles.css /docs/assets/css/styles.css 200\n", ""));
+    await expect(verifyWebBuild(missingAssetRule)).rejects.toThrow(/静态路由规则/);
   });
 
   it("Wrangler 在 deploy/dev 前执行完整构建、监听 docs/editor，并让 Worker 先处理 /editor", async () => {
@@ -298,7 +329,9 @@ describe("admin/editor 嵌入产物上传前校验", () => {
     const html = readFileSync(new URL("../../apps/web/index.html", import.meta.url), "utf8");
     expect(html).not.toMatch(/https?:\/\//);
     expect(html).not.toContain("fonts.googleapis.com");
-    expect(html).toContain('<script src="/theme-init.js"></script>');
+    // 主题脚本已内联（CSP hash 放行），不再为首帧额外发一个脚本请求。
+    expect(html).toContain('localStorage.getItem("ui-theme")');
+    expect(html).not.toContain('src="/theme-init.js"');
     for (const asset of [
       "apps/web/public/theme-init.js",
       "apps/web/public/fonts/quicksand-latin.woff2",

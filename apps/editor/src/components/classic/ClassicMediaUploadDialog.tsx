@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Upload } from "lucide-react";
 import { describeEditorError, editorApi, type MediaLicenseInput } from "../../api";
-import { LICENSE_NAMES } from "../../../../../src/lib/course-format";
+import { LICENSE_NAMES, licenseDisplayName } from "../../../../../src/lib/course-format";
 import type { ClassicMediaUpload } from "../../classic/media";
 import { useEditorI18n } from "../../i18n/editorStrings";
 
@@ -131,7 +131,7 @@ export function ClassicMediaUploadDialog({ onClose, onUploaded }: Props) {
               <label className="upload-field">
                 <span>{tx("cx.asset.licenseName")}</span>
                 <select className="field" value={license} onChange={(event) => setLicense(event.target.value)} data-testid="classic-media-license">
-                  {LICENSE_NAMES.map((item) => <option key={item} value={item}>{item}</option>)}
+                  {LICENSE_NAMES.map((item) => <option key={item} value={item}>{licenseDisplayName(item)}</option>)}
                   <option value="custom">{tx("cx.asset.customLicense")}</option>
                 </select>
               </label>

@@ -3,21 +3,33 @@
    大文件不在这里 install 时一次性预取：应用进入对应语言页签时会主动写入同一缓存并显示进度。 */
 const CACHE = "codequest-runtime-v1";
 // c2w VM Worker 直接使用 Cache API；Service Worker 更新时不得清掉这份持久工件缓存。
-const C2W_CACHE = "codequest-c2w-runtime-v1";
+const C2W_CACHE = "codequest-c2w-runtime-v2";
 const CORE = [
   "/", "/index.html", "/shell-applets.txt", "/container-environments.json",
   "/pyodide/asset-receipts.json", "/clang/asset-receipts.json", "/java/asset-receipts.json", "/java/manifest.json",
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    await Promise.allSettled(CORE.map(async (url) => {
-      const response = await fetch(url, { cache: "reload" });
-      if (response.ok) await cache.put(url, response.clone());
-    }));
-    await self.skipWaiting();
-  })());
+  // 不再在 install 阶段拉取 CORE：那会与首屏的 JS/CSS/字体抢同一条弱网带宽。
+  event.waitUntil(self.skipWaiting());
+});
+
+/**
+ * 小入口文件的预取，由应用在首屏渲染完成后 postMessage 触发。
+ * 运行时大文件仍不在此预取：进入语言页签时由应用带进度下载。
+ */
+async function prefetchCore() {
+  const cache = await caches.open(CACHE);
+  await Promise.allSettled(CORE.map(async (url) => {
+    const existing = await cache.match(url);
+    if (existing) return;
+    const response = await fetch(url, { cache: "reload" });
+    if (response.ok) await cache.put(url, response.clone());
+  }));
+}
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "prefetch-core") event.waitUntil(prefetchCore());
 });
 
 self.addEventListener("activate", (event) => {

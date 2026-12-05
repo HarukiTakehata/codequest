@@ -26,6 +26,7 @@
 | RPGJS v5（`@rpgjs/client@5.5.1`、`@rpgjs/server@5.4.1`、`@rpgjs/tiledmap@5.0.3`、`@rpgjs/script@5.3.0`、`@rpgjs/vite@5.0.6`） | MIT | 2D 游戏客户端/服务端、Tiled 地图、沙箱脚本与构建工具；通过 npm 固定版本安装，不 fork |
 | CanvasEngine / PixiJS | MIT | RPGJS v5 的客户端渲染、组件、纹理与精灵运行时 |
 | container2wasm | Apache-2.0 | shell 容器会话路线（M4 spike 使用其 `c2w` 工具，不改源码） |
+| fzstd | MIT | 浏览器 Worker 内解压 c2w 的 zstd 工件；原生 `DecompressionStream("zstd")` 不可用时回退 |
 | Pyodide | MPL-2.0 | Python 运行时 |
 | Monaco Editor | MIT | 代码编辑器 |
 | React / Vite / Hono / zod / ulid | MIT | 前端与后端框架 |

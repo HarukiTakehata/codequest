@@ -11,6 +11,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import type { MessageKey } from "../i18n";
 import { errorMessageKey, localizeError } from "../i18n/errors";
 import { validateEmail, validateNewPassword } from "../password";
+import { HeroCodeCard } from "./HeroCodeCard";
 
 const LANGUAGE_LABELS: Record<string, string> = {
   javascript: "JavaScript", python: "Python", java: "Java", cpp: "C / C++", shell: "Shell",
@@ -373,13 +374,7 @@ export function CourseList({ user, onOpen, onFree, onContainer, onContentReady }
           <h1>{t("courses.welcome", { name })}<span className="gradient-text">.</span></h1>
           <p>{t("courses.subtitle")}</p>
         </div>
-        <div className="hero-code-card" aria-hidden="true">
-          <div className="hero-code-dots"><i /><i /><i /></div>
-          <code><span>const</span> journey = <em>"start"</em>;</code>
-          <code><span>while</span> (curious) &#123;</code>
-          <code>&nbsp;&nbsp;learn(<b>build</b>(idea));</code>
-          <code>&#125;</code>
-        </div>
+        <HeroCodeCard />
       </section>
 
       <section className="mode-section" aria-labelledby="mode-heading">

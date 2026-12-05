@@ -195,6 +195,30 @@ try {
     }
     await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "NOT_FOUND" } }) });
   });
+  // The learner preview probes audio candidates for a voice media-id; return a valid silent WAV
+  // so local-draft drag/drop tests do not rely on published course file routes.
+  const silentWav = (() => {
+    const dataSize = 800;
+    const wav = Buffer.alloc(44 + dataSize);
+    wav.write("RIFF", 0, "ascii");
+    wav.writeUInt32LE(36 + dataSize, 4);
+    wav.write("WAVE", 8, "ascii");
+    wav.write("fmt ", 12, "ascii");
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(8000, 24);
+    wav.writeUInt32LE(8000, 28);
+    wav.writeUInt16LE(1, 32);
+    wav.writeUInt16LE(8, 34);
+    wav.write("data", 36, "ascii");
+    wav.writeUInt32LE(dataSize, 40);
+    wav.fill(128, 44);
+    return wav;
+  })();
+  await page.route("**/api/v1/courses/**/files/**", (route) => route.fulfill({
+    status: 200, contentType: "audio/wav", body: silentWav,
+  }));
   await page.route("**/api/v1/admin/courses", async (route) => {
     const request = route.request();
     if (request.method() !== "POST") {
@@ -231,6 +255,81 @@ try {
   await page.getByTestId("classic-level-l_intro").waitFor({ state: "visible" });
   await page.getByTestId("classic-dialogue-d01_intro").waitFor({ state: "visible" });
   console.log("PASS /editor/ 默认进入 classic 工作区");
+
+  // 素材浏览器：上传后可编辑/重命名、拖拽填充语音 media-id，并删除素材与许可。
+  const pixelPng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64",
+  );
+  await page.getByTestId("classic-media-import").click();
+  await page.getByTestId("classic-media-upload-dialog").waitFor({ state: "visible" });
+  await page.getByTestId("classic-media-file").setInputFiles({ name: "pixel.png", mimeType: "image/png", buffer: pixelPng });
+  await page.getByTestId("classic-media-upload-submit").click();
+  await page.getByTestId("classic-media-upload-success").waitFor({ state: "visible" });
+  await page.getByTestId("classic-media-upload-dialog").getByRole("button", { name: "关闭" }).first().click();
+  await page.getByTestId("classic-media-upload-dialog").waitFor({ state: "detached" });
+
+  await page.getByTestId("classic-media-edit-media/pixel.png").click();
+  await page.getByTestId("classic-media-edit-dialog").waitFor({ state: "visible" });
+  await page.getByTestId("classic-media-edit-id").fill("Bad ID");
+  await page.getByTestId("classic-media-edit-save").click();
+  await page.getByTestId("classic-media-edit-error").waitFor({ state: "visible" });
+  await page.getByTestId("classic-media-edit-id").fill("pixel-renamed");
+  await page.getByTestId("classic-media-edit-license").selectOption("CC-BY-4.0");
+  await page.getByTestId("classic-media-edit-author").fill("E2E Author");
+  await page.getByTestId("classic-media-edit-source").fill("https://example.test/pixel");
+  await page.getByTestId("classic-media-edit-save").click();
+  await page.getByTestId("classic-media-edit-dialog").waitFor({ state: "detached" });
+  await page.getByTestId("classic-media-preview-media/pixel-renamed.png").waitFor({ state: "visible" });
+  await page.getByTestId("classic-media-preview-media/pixel.png").waitFor({ state: "detached" });
+
+  await page.getByTestId("classic-tab-dialogues").click();
+  await page.getByTestId("classic-dialogue-d01_intro").click();
+  await page.getByTestId("classic-node-select-n1").click();
+  await page.getByTestId("classic-node-voice-n1").waitFor({ state: "visible" });
+  await page.getByTestId("classic-media-row-media/pixel-renamed.png").dragTo(page.getByTestId("classic-node-voice-n1"));
+  assert.equal(await page.getByTestId("classic-node-voice-n1").inputValue(), "pixel-renamed");
+  await waitSaved();
+  assert.equal(await page.evaluate(() => {
+    const raw = localStorage.getItem("codequest-classic-draft-v1");
+    const nodes = raw ? JSON.parse(raw)?.document?.dialogues?.d01_intro?.nodes ?? [] : [];
+    return nodes.find((node) => node.id === "n1")?.voiceMediaId;
+  }), "pixel-renamed", "dropping an asset should fill the voice media-id");
+
+  const previewFrame = page.frameLocator('[data-testid="classic-preview-frame"]');
+  await page.getByTestId("classic-play-node-n1").click();
+  const replayVoice = previewFrame.getByTestId("classic-dialogue-replay");
+  await replayVoice.waitFor({ state: "visible" });
+  assert.equal(await previewFrame.locator(".classic-dialogue-voice").count(), 0);
+  assert.equal(await previewFrame.locator(".classic-dialogue-text").filter({ hasText: "pixel-renamed" }).count(), 0);
+  await replayVoice.click();
+
+  await page.getByTestId("classic-media-preview-media/pixel-renamed.png").click();
+  await page.getByTestId("classic-media-preview-dialog").waitFor({ state: "visible" });
+  assert.match(await page.getByTestId("classic-media-preview-image").getAttribute("src") ?? "", /^data:image\/png;base64,/);
+  assert.match(await page.getByTestId("classic-media-preview-dialog").innerText(), /media\/pixel-renamed\.png/);
+  assert.match(await page.getByTestId("classic-media-preview-dialog").innerText(), /CC-BY-4\.0/);
+  await page.getByTestId("classic-media-preview-delete").click();
+  await page.getByTestId("classic-media-delete-dialog").waitFor({ state: "visible" });
+  assert.match(await page.getByTestId("classic-media-delete-dialog").innerText(), /media\/pixel-renamed\.png/);
+  assert.match(await page.getByTestId("classic-media-delete-dialog").innerText(), /pixel-renamed/);
+  await page.getByTestId("classic-media-delete-confirm").click();
+  await page.getByTestId("classic-media-delete-dialog").waitFor({ state: "detached" });
+  await page.getByTestId("classic-media-preview-media/pixel-renamed.png").waitFor({ state: "detached" });
+  assert.equal(await page.getByTestId("classic-node-voice-n1").inputValue(), "");
+  await waitSaved();
+  await page.waitForFunction(() => {
+    const raw = localStorage.getItem("codequest-classic-draft-v1");
+    const document = raw ? JSON.parse(raw)?.document : null;
+    const files = document?.files ?? {};
+    const nodes = document?.dialogues?.d01_intro?.nodes ?? [];
+    const file = Object.keys(files).some((path) => path === "media/pixel-renamed.png" || path.endsWith("lic-pixel-renamed.json"));
+    const voice = nodes.find((node) => node.id === "n1")?.voiceMediaId ?? null;
+    return !file && voice === null;
+  }, { timeout: 10000 });
+  await page.getByTestId("classic-tab-course").click();
+  await page.getByTestId("classic-course-title").waitFor({ state: "visible" });
+  console.log("PASS classic 素材浏览器：编辑/重命名、拖拽填充语音 media-id、预览与删除");
 
   // 课程信息与章节编辑。
   await page.getByTestId("classic-course-title").fill("E2E 经典课程");
@@ -338,6 +437,18 @@ try {
   await player.locator(".driver-popover-next-btn").click();
   await player.locator(".driver-popover").waitFor({ state: "detached" });
   console.log("PASS classic 真实播放器 iframe：postMessage 实时更新预览台词，新增引导节点不破坏 driver.js 链");
+
+  // 跳过按钮应退出整个连续引导片段，落到之后的第一句普通台词。
+  await page.getByTestId("classic-add-node-line").click();
+  await page.getByTestId("classic-node-select-n03").waitFor();
+  await page.getByTestId("classic-node-text-n03").fill("引导结束后的普通台词");
+  await page.getByTestId("classic-play-dialogue").click();
+  await player.locator(".driver-popover").waitFor();
+  await player.getByTestId("tour-skip").click();
+  await player.locator(".driver-popover").waitFor({ state: "detached" });
+  await player.locator(".classic-dialogue-text").filter({ hasText: "引导结束后的普通台词" }).waitFor();
+  assert.equal(await player.locator(".classic-dialogue-voice").count(), 0);
+  console.log("PASS classic 跳过引导会退出整个连续教程片段");
 
   // 校验通过后自动保存，刷新后恢复课程/关卡/对话/UI 状态。
   await page.getByTestId("validate").click();
@@ -482,6 +593,20 @@ try {
   await page.getByTestId("course-selector-close").click();
   await page.getByTestId("course-browser").waitFor({ state: "detached" });
   console.log("PASS classic 发布原始包与删除已发布课程（同步清理本机草稿）");
+
+  // 恢复示例需要二次确认，取消时不修改课程。
+  await page.getByTestId("classic-tab-course").click();
+  const beforeResetTitle = await page.getByTestId("classic-course-title").inputValue();
+  await page.getByTestId("reset-course").click();
+  await page.getByTestId("reset-course-dialog").waitFor({ state: "visible" });
+  await page.getByTestId("reset-course-dialog").getByRole("button", { name: "取消" }).click();
+  await page.getByTestId("reset-course-dialog").waitFor({ state: "detached" });
+  assert.equal(await page.getByTestId("classic-course-title").inputValue(), beforeResetTitle);
+  await page.getByTestId("reset-course").click();
+  await page.getByTestId("reset-course-confirm").click();
+  await page.getByTestId("reset-course-dialog").waitFor({ state: "detached" });
+  await page.getByTestId("classic-level-l_intro").waitFor({ state: "visible" });
+  console.log("PASS classic 恢复示例需要二次确认，取消不修改课程");
 
   // 窄屏无横向溢出。
   await page.setViewportSize({ width: 390, height: 844 });

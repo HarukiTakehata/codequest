@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Fail before deployment when embedded admin/editor HTML references missing assets.
+import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,10 +71,11 @@ async function verifyDocsBuild(root) {
   const englishPath = resolve(docsRoot, "en/guide/start/index.html");
   // Read the entry first so a missing docs tree always reports its root cause.
   const entry = await readFile(entryPath, "utf8");
-  const [deep, english, redirects, notFound, englishNotFound] = await Promise.all([
+  const [deep, english, redirects, headers, notFound, englishNotFound] = await Promise.all([
     readFile(deepPath, "utf8"),
     readFile(englishPath, "utf8"),
     readFile(resolve(root, "_redirects"), "utf8"),
+    readFile(resolve(root, "_headers"), "utf8"),
     readFile(resolve(docsRoot, "404/index.html"), "utf8"),
     readFile(resolve(docsRoot, "en/404/index.html"), "utf8"),
   ]);
@@ -93,6 +95,35 @@ async function verifyDocsBuild(root) {
   if (redirects.indexOf("/docs/en/*") > redirects.lastIndexOf("/docs/*")) {
     throw new Error("Docusaurus 英文 404 规则必须先于中文通配规则");
   }
+  if (/^\/docs\/(?:en\/)?(?:assets|img)\/\* /m.test(redirects)) {
+    throw new Error("Docusaurus 资源不能使用动态 /docs/assets/* 规则：会先被 /docs/* 404 回退命中");
+  }
+
+  const docsBlocks = headers.split(/\n(?=\/)/).filter((block) => block.startsWith("/docs/*"));
+  if (docsBlocks.length !== 1) throw new Error("Docusaurus 文档站缺少唯一的 /docs/* 安全头规则");
+  const docsBlock = docsBlocks[0];
+  if (!docsBlock.includes("! Content-Security-Policy")) {
+    throw new Error("Docusaurus /docs/* 必须先 detach 全局 CSP，否则两条 CSP 会叠加");
+  }
+  const docsCsp = docsBlock.match(/\n\s*Content-Security-Policy: (.+)/)?.[1];
+  if (!docsCsp) throw new Error("Docusaurus 文档站缺少 Content-Security-Policy");
+  if (!docsCsp.includes("https://static.cloudflareinsights.com")) {
+    throw new Error("Docusaurus CSP 未放行 Cloudflare Web Analytics beacon");
+  }
+  if (/script-src[^;]*'unsafe-inline'/.test(docsCsp)) {
+    throw new Error("Docusaurus CSP 不得使用 script-src 'unsafe-inline'");
+  }
+  const executableTypes = new Set([
+    "", "module", "text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript",
+  ]);
+  for (const html of [entry, deep, english, notFound, englishNotFound]) {
+    for (const match of html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)) {
+      const type = match[1].match(/\btype\s*=\s*["']([^"']*)["']/)?.[1]?.trim().toLowerCase() ?? "";
+      if (!executableTypes.has(type)) continue;
+      const hash = `'sha256-${createHash("sha256").update(match[2]).digest("base64")}'`;
+      if (!docsCsp.includes(hash)) throw new Error(`Docusaurus CSP 缺少内联脚本哈希：${hash}`);
+    }
+  }
 
   const references = [...new Set([...entry.matchAll(/\b(?:src|href)=["']([^"']+)["']/g)]
     .map((match) => match[1])
@@ -106,6 +137,10 @@ async function verifyDocsBuild(root) {
 
   const checked = [];
   for (const reference of references) {
+    const path = reference.split(/[?#]/)[0];
+    if (!redirects.split("\n").includes(`${path} ${path} 200`)) {
+      throw new Error(`Docusaurus 资源缺少静态路由规则：${path}`);
+    }
     const target = resolve(root, reference.slice(1));
     if (!inside(docsRoot, target)) throw new Error(`Docusaurus 资源路径逃逸：${reference}`);
     let info;

@@ -1,5 +1,6 @@
+import { decompress as decompressZstd } from "fzstd";
 import { downloadResumable, clearPartialDownload, RuntimeAssetHttpError } from "./resumable-download";
-export const C2W_RUNTIME_CACHE = "codequest-c2w-runtime-v1";
+export const C2W_RUNTIME_CACHE = "codequest-c2w-runtime-v2";
 export const C2W_PROGRESS_CHANNEL = "codequest-c2w-progress";
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
@@ -76,12 +77,31 @@ function isGzip(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): boolean {
   return view[0] === 0x1f && view[1] === 0x8b;
 }
 
+function isZstd(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): boolean {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  return view[0] === 0x28 && view[1] === 0xb5 && view[2] === 0x2f && view[3] === 0xfd;
+}
+
+let zstdStreamSupport: boolean | undefined;
+
+function supportsZstdStream(): boolean {
+  if (zstdStreamSupport !== undefined) return zstdStreamSupport;
+  if (typeof DecompressionStream === "undefined") return (zstdStreamSupport = false);
+  try {
+    // Chromium 的部分版本已支持原生 zstd；不支持时构造函数会抛错，回退到 fzstd。
+    new DecompressionStream("zstd" as unknown as CompressionFormat);
+    return (zstdStreamSupport = true);
+  } catch {
+    return (zstdStreamSupport = false);
+  }
+}
+
 function wasmHeaders(): Headers {
   return new Headers({ "Content-Type": "application/wasm" });
 }
 
 function cachedResponse(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): Response {
-  // 缓存保存校验过的原始传输字节（运行时通常为 gzip），但不带 Content-Encoding，避免再次自动解压。
+  // 缓存保存校验过的原始传输字节（运行时通常为 zstd），但不带 Content-Encoding，避免再次自动解压。
   return new Response(bytes, {
     status: 200,
     headers: { "Content-Type": "application/wasm", "Content-Length": String(bytes.byteLength) },
@@ -89,10 +109,24 @@ function cachedResponse(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): Response 
 }
 
 function instantiateResponse(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): Response {
-  if (!isGzip(bytes)) return new Response(bytes, { status: 200, headers: wasmHeaders() });
-  if (typeof DecompressionStream === "undefined") throw new Error("当前浏览器无法解压容器运行时工件");
-  const body = new Response(bytes).body!.pipeThrough(new DecompressionStream("gzip"));
-  return new Response(body, { status: 200, headers: wasmHeaders() });
+  if (isGzip(bytes)) {
+    if (typeof DecompressionStream === "undefined") throw new Error("当前浏览器无法解压容器运行时工件");
+    const body = new Response(bytes).body!.pipeThrough(new DecompressionStream("gzip"));
+    return new Response(body, { status: 200, headers: wasmHeaders() });
+  }
+  if (isZstd(bytes)) {
+    if (supportsZstdStream()) {
+      const body = new Response(bytes).body!.pipeThrough(
+        new DecompressionStream("zstd" as unknown as CompressionFormat),
+      );
+      return new Response(body, { status: 200, headers: wasmHeaders() });
+    }
+    const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    // fzstd 总是分配普通 ArrayBuffer；避免为 Java 这类大工件再复制一份解压结果。
+    const output = decompressZstd(view) as unknown as Uint8Array<ArrayBuffer>;
+    return new Response(output, { status: 200, headers: wasmHeaders() });
+  }
+  return new Response(bytes, { status: 200, headers: wasmHeaders() });
 }
 
 function validateBytes(bytes: ArrayBuffer, runtime: RuntimeUrl): void {
@@ -165,7 +199,8 @@ async function loadRuntime(
 
 /**
  * VM Worker 的运行时下载入口：命中缓存先校验，失效后重下；只有校验通过的响应才持久化。
- * 缓存与 SHA 都针对 gzip 原始字节；返回给 WebAssembly 的始终是不带 Content-Encoding 的 WASM。
+ * 缓存与 SHA 都针对压缩原始字节（zstd；兼容旧 gzip）；返回给 WebAssembly 的始终是不带
+ * Content-Encoding 的 WASM。
  * 第三个参数仅用于测试，浏览器全局 fetch 包装调用时使用模块初始化时捕获的 nativeFetch。
  */
 export async function fetchContainerRuntime(

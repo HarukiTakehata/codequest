@@ -37,12 +37,17 @@ describe("c2w worker 裸模块改写", () => {
     expect(script).toContain("instrumentC2wWorkerProgress");
     expect(script).toContain("instrumentC2wWorkerCache");
     expect(script).toContain("runtimeBytes");
-    expect(script).toContain("runtime/cq-dev-shell.wasm.gz");
+    expect(script).toContain("runtime/cq-dev-shell.wasm.zst");
+    expect(script).toContain("workerQueries");
+    expect(script).toContain("createHash");
+    expect(script).toContain("?hash=");
     expect(script).not.toContain("runtime/cq-minimal.wasm.gz");
     expect(script).toMatch(/ring-buffer-worker\|vm-worker/);
     expect(script).toContain("instrumentC2wWorkerCache");
     expect(script).not.toContain("DecompressionStream");
     expect(read("packages/runtime-shell/src/container-runtime-cache.ts")).toContain("DecompressionStream");
+    expect(read("packages/runtime-shell/src/container-runtime-cache.ts")).toContain("fzstd");
+    expect(read("packages/runtime-shell/src/container-runtime-cache.ts")).toContain("isZstd");
     expect(read("packages/runtime-shell/src/container-runtime-cache.ts")).toContain("application/wasm");
     expect(script).toContain("node_modules/@webvirt/c2w/node_modules/@bjorn3/browser_wasi_shim/dist");
   });
@@ -52,13 +57,13 @@ describe("c2w worker 裸模块改写", () => {
     expect(vmWorker).toContain(C2W_RUNTIME_CACHE_MARKER);
     expect(vmWorker).toContain(`requestedTotal || ${runtimeBytes}`);
     expect(vmWorker).not.toContain("__C2W_TOTAL_BYTES__");
-    expect(vmWorker).toContain("codequest-c2w-runtime-v1");
+    expect(vmWorker).toContain("codequest-c2w-runtime-v2");
     expect(vmWorker).toContain("SHA-256");
     expect(vmWorker).toContain("navigator.locks");
     expect(vmWorker).toContain("content-range");
     expect(vmWorker.indexOf("codequest-c2w-progress")).toBeLessThan(vmWorker.indexOf(C2W_RUNTIME_CACHE_MARKER));
     expect(ringWorker).not.toContain(C2W_RUNTIME_CACHE_MARKER);
-    expect(ringWorker).not.toContain("codequest-c2w-runtime-v1");
+    expect(ringWorker).not.toContain("codequest-c2w-runtime-v2");
   });
 
   it("生成的 VM Worker 是语法合法的 ES module", async () => {
@@ -86,7 +91,7 @@ describe("c2w worker 裸模块改写", () => {
       if (file.startsWith("vm-worker-")) {
         expect(source).toContain("codequest-c2w-progress");
         expect(source).toContain(C2W_RUNTIME_CACHE_MARKER);
-        expect(source).toContain("codequest-c2w-runtime-v1");
+        expect(source).toContain("codequest-c2w-runtime-v2");
         expect(source).toContain("SHA-256");
         expect(source).toContain("DecompressionStream");
         expect(source).toMatch(new RegExp(`requestedTotal\\s*\\|\\|\\s*${runtimeBytes}\\b`));

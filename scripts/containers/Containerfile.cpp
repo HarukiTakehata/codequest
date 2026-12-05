@@ -6,6 +6,10 @@ RUN sed -i 's|https://dl-cdn.alpinelinux.org/alpine|https://mirrors.tuna.tsinghu
     && mkdir -p /workspace \
     && chown student:student /workspace
 
+# 仅裁剪文档/帮助/桌面库；保留语法高亮所需的 syntax/autoload/ftplugin/indent/colors。
+RUN find /usr/share/vim -type d -name doc -prune -exec rm -rf {} + \
+    && rm -rf /usr/share/cmake/Help
+
 COPY inspector/cq-inspector-linux-amd64 /opt/cq-inspector/bin/cq-inspector
 RUN chmod 755 /opt/cq-inspector/bin/cq-inspector
 

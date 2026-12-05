@@ -48,7 +48,7 @@ npm run test:web                          # 学习端路由 Chromium 验收；�
 ```bash
 npm run container:list
 npm run container:test                    # Podman 中五语言镜像真实编译/运行冒烟
-npm run container:c2w -- all --no-build   # 转换为 runtime/cq-dev-<lang>.wasm.gz
+npm run container:c2w -- all --no-build   # 转换为 runtime/cq-dev-<lang>.wasm.zst
 npm run runtime:upload                    # 校验清单后上传本地 R2
 
 npm run build:web

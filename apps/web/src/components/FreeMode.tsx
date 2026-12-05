@@ -53,6 +53,8 @@ export function FreeMode({ onBack, onContentReady }: Props) {
   const [runtimeState, setRuntimeState] = useState<RuntimePreparationState | null>(null);
   const [runtimeReady, setRuntimeReady] = useState(true);
   const [editorReady, setEditorReady] = useState(false);
+  const [editorMounted, setEditorMounted] = useState(false);
+  const [draftSettled, setDraftSettled] = useState(false);
   const [containerReady, setContainerReady] = useState(false);
   const shellSessionRef = useRef<AutomatedContainerSession | null>(null);
   const progressChannelRef = useRef<BroadcastChannel | null>(null);
@@ -196,6 +198,7 @@ export function FreeMode({ onBack, onContentReady }: Props) {
   useEffect(() => {
     let alive = true;
     setLoadedLang(null);
+    setDraftSettled(false);
     setCode(""); setStdin(""); setCases([]); setResult(null); setLastRun(null); setDiagnostics([]); setMessage(null);
     void freeform.get(lang).then(({ draft }) => {
       if (!alive) return;
@@ -207,9 +210,15 @@ export function FreeMode({ onBack, onContentReady }: Props) {
       )));
       setLoadedLang(lang);
     }).catch(() => { if (alive) setMessage("errors.network"); })
-      .finally(() => { if (alive) onContentReadyRef.current?.(); });
+      .finally(() => { if (alive) setDraftSettled(true); });
     return () => { alive = false; };
   }, [lang]);
+
+  // 遮罩只关心页面是否完整：草稿与 Monaco 实例都就绪后才移除；wasm 预取独立进行，不参与判定。
+  useEffect(() => {
+    if (!draftSettled || !editorMounted) return;
+    onContentReadyRef.current?.();
+  }, [draftSettled, editorMounted]);
 
   const selectLanguage = (next: Lang) => {
     if (next === lang) return;
@@ -313,8 +322,14 @@ export function FreeMode({ onBack, onContentReady }: Props) {
             <div className="panel-heading"><h2>{t("free.code")}</h2><span>.{LANG_IDS[lang]}</span></div>
             <div className="editor-wrap editor-wrap-large">
               {editorReady
-                ? <LazyCodeEditor value={code} language={lang} onChange={setCode} diagnostics={diagnostics} />
+                ? <LazyCodeEditor value={code} language={lang} onChange={setCode} diagnostics={diagnostics} onReady={() => setEditorMounted(true)} />
                 : <div className="code-editor code-editor-loading" aria-hidden="true" />}
+              {loadedLang !== lang && (
+                <div className="editor-loading-veil" role="status">
+                  <span className="loading-orbit" aria-hidden="true" />
+                  <p>{t("free.draftLoading")}</p>
+                </div>
+              )}
             </div>
             <div className="controls">
               <button className="button button-secondary" onClick={() => void doRun()} disabled={disabled}><Play size={15} />{busy ? t("workbench.running") : t("workbench.run")}</button>

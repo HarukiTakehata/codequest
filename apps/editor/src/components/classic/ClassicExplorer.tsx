@@ -1,11 +1,16 @@
 import { useState, type DragEvent } from "react";
-import { File, GripVertical, Music2, Upload } from "lucide-react";
+import { Eye, File, GripVertical, Music2, Pencil, Trash2, Upload } from "lucide-react";
 import { useEditorI18n } from "../../i18n/editorStrings";
 import {
   addDialogue, addLevel, moveLevel, removeDialogue, removeLevel, reorderDialogue, reorderLevel, type ClassicDocument, type ClassicUi,
 } from "../../classic/model";
-import { addClassicMedia, type ClassicMediaUpload } from "../../classic/media";
+import {
+  addClassicMedia, CLASSIC_MEDIA_DRAG_TYPE, mediaIdForPath, removeClassicMedia, type ClassicMediaUpload,
+} from "../../classic/media";
 import { ClassicMediaUploadDialog } from "./ClassicMediaUploadDialog";
+import { ClassicMediaPreviewDialog } from "./ClassicMediaPreviewDialog";
+import { ClassicMediaDeleteDialog } from "./ClassicMediaDeleteDialog";
+import { ClassicMediaEditDialog } from "./ClassicMediaEditDialog";
 
 interface Props {
   doc: ClassicDocument;
@@ -19,6 +24,10 @@ export function ClassicExplorer({ doc, ui, onDoc, onUi }: Props) {
   const mediaFiles = Object.keys(doc.files).filter((p) => /^(media|sounds)\//.test(p)).sort();
   const dialogueIds = Object.keys(doc.dialogues);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [previewPath, setPreviewPath] = useState<string | null>(null);
+  const [editPath, setEditPath] = useState<string | null>(null);
+  const [deletePath, setDeletePath] = useState<string | null>(null);
+  const [draggingMedia, setDraggingMedia] = useState<string | null>(null);
   const [dragging, setDragging] = useState<{ kind: "level" | "dialogue"; id: string } | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
 
@@ -131,14 +140,51 @@ export function ClassicExplorer({ doc, ui, onDoc, onUi }: Props) {
               {mediaFiles.map((path) => {
                 const content = doc.files[path];
                 const image = /\.(?:png|jpe?g|webp|svg|gif)$/i.test(path) && content?.startsWith("data:image/");
-                return <li key={path} className="classic-media-file">
-                  {image ? <img src={content} alt="" loading="lazy" /> : <span className="classic-media-file-icon" aria-hidden="true">{path.startsWith("sounds/") ? <Music2 size={13} /> : <File size={13} />}</span>}
-                  <code>{path}</code>
+                const mediaId = mediaIdForPath(path);
+                return <li key={path} className={`classic-media-file${draggingMedia === path ? " is-dragging" : ""}`}
+                  draggable title={tx("cx.asset.dragHint")}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "copy";
+                    event.dataTransfer.setData(CLASSIC_MEDIA_DRAG_TYPE, mediaId);
+                    event.dataTransfer.setData("text/plain", mediaId);
+                    setDraggingMedia(path);
+                  }}
+                  onDragEnd={() => setDraggingMedia(null)}
+                  data-testid={`classic-media-row-${path}`}>
+                  <button type="button" className="classic-media-thumb" onClick={() => setPreviewPath(path)}
+                    aria-label={tx("cx.asset.preview")} title={tx("cx.asset.preview")}>
+                    {image ? <img src={content} alt="" loading="lazy" /> : <span className="classic-media-file-icon" aria-hidden="true">{path.startsWith("sounds/") ? <Music2 size={13} /> : <File size={13} />}</span>}
+                  </button>
+                  <button type="button" className="classic-media-name" onClick={() => setPreviewPath(path)} title={path}>
+                    <code>{path}</code>
+                  </button>
+                  <span className="classic-media-file-actions">
+                    <button type="button" className="icon-button classic-media-action" aria-label={tx("cx.asset.preview")}
+                      title={tx("cx.asset.preview")} onClick={() => setPreviewPath(path)} data-testid={`classic-media-preview-${path}`}>
+                      <Eye size={13} aria-hidden="true" />
+                    </button>
+                    <button type="button" className="icon-button classic-media-action" aria-label={tx("cx.asset.edit")}
+                      title={tx("cx.asset.edit")} onClick={() => setEditPath(path)} data-testid={`classic-media-edit-${path}`}>
+                      <Pencil size={13} aria-hidden="true" />
+                    </button>
+                    <button type="button" className="icon-button classic-media-action is-danger" aria-label={tx("cx.asset.delete")}
+                      title={tx("cx.asset.delete")} onClick={() => setDeletePath(path)} data-testid={`classic-media-delete-${path}`}>
+                      <Trash2 size={13} aria-hidden="true" />
+                    </button>
+                  </span>
                 </li>;
               })}
             </ul>}
       </div>
       {uploadOpen && <ClassicMediaUploadDialog onClose={() => setUploadOpen(false)} onUploaded={storeUploadedMedia} />}
+      {previewPath && doc.files[previewPath] !== undefined && <ClassicMediaPreviewDialog doc={doc} path={previewPath}
+        onClose={() => setPreviewPath(null)}
+        onRequestDelete={() => { const path = previewPath; setPreviewPath(null); setDeletePath(path); }} />}
+      {editPath && doc.files[editPath] !== undefined && <ClassicMediaEditDialog doc={doc} path={editPath}
+        onClose={() => setEditPath(null)} onSave={onDoc} />}
+      {deletePath && <ClassicMediaDeleteDialog doc={doc} path={deletePath}
+        onCancel={() => setDeletePath(null)}
+        onConfirm={() => { onDoc(removeClassicMedia(doc, deletePath)); setDeletePath(null); }} />}
     </div>
   );
 }

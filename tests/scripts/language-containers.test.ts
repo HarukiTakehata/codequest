@@ -27,9 +27,31 @@ describe("语言开发容器构建脚本", () => {
     }
   });
 
-  it("冒烟测试强制检查 git/vim/nano", () => {
+  it("冒烟测试强制检查 git/vim/nano、语法高亮与裁剪结果", () => {
     const common = read("scripts/containers/common.mjs");
-    expect(common).toContain("command -v git && command -v vim && command -v nano");
+    expect(common).toContain("command -v git");
+    expect(common).toContain("command -v vim");
+    expect(common).toContain("command -v nano");
+    expect(common).toContain("VIM_SYNTAX_CHECK");
+    expect(common).toContain("language.trimCheck");
+    expect(common).toContain('hlget("Comment")');
+  });
+
+  it("镜像裁剪只允许 doc/help/桌面库，保留语法高亮与开发工具链", () => {
+    for (const language of ["shell", "cpp", "java", "python", "javascript"]) {
+      const source = read(`scripts/containers/Containerfile.${language}`);
+      expect(source).toContain("find /usr/share/vim -type d -name doc");
+      expect(source).not.toMatch(/rm\s+-rf[^\n]*syntax/);
+      expect(source).not.toMatch(/rm\s+-rf[^\n]*\/spell/);
+      expect(source).not.toContain("/jmods");
+      expect(source).not.toContain("lto-dump");
+      expect(source).not.toContain("ctest");
+      expect(source).not.toContain("cpack");
+      expect(source).not.toContain("apk del");
+    }
+
+    expect(read("scripts/containers/Containerfile.cpp")).toContain("rm -rf /usr/share/cmake/Help");
+    expect(read("scripts/containers/Containerfile.java")).toContain("libawt_xawt.so");
   });
 
   it("Shell 镜像包含设计与进程/网络检查所需工具", () => {
@@ -52,10 +74,14 @@ describe("语言开发容器构建脚本", () => {
     expect(build).toContain("VM_MEMORY_SIZE_MB=${language.memoryMb}");
   });
 
-  it("gzip 先校验临时文件再发布，浏览器冒烟要求真实成功退出码", () => {
+  it("zstd 从 raw 文件压缩，先校验临时文件再发布，浏览器冒烟要求真实成功退出码", () => {
     const build = read("scripts/containers/build-c2w.mjs");
-    expect(build).toContain('run("gzip", ["-t", temporary])');
-    expect(build.indexOf('run("gzip", ["-t", temporary])')).toBeLessThan(build.indexOf("renameSync(temporary, gzip)"));
+    expect(build).toContain('spawnSync("zstd", ["-T0", "--ultra", "-22", "--long=26", "-f", raw, "-o", temporary]');
+    expect(build).toContain('run("zstd", ["-t", temporary])');
+    expect(build.indexOf('run("zstd", ["-t", temporary])')).toBeLessThan(build.indexOf("renameSync(temporary, zstd)"));
+    expect(build).not.toContain("gzip -dc");
+    expect(build).toContain(".wasm.zst");
+    expect(build).toContain("--long=26");
     const smoke = read("scripts/test-c2w-environment.mjs");
     expect(smoke).toContain("set -e");
     expect(smoke).toContain("parsed.result?.code === 0");
@@ -68,5 +94,6 @@ describe("语言开发容器构建脚本", () => {
     expect(upload).toContain("item.sha256 !== sha256");
     expect(upload).not.toContain("--content-encoding");
     expect(upload).not.toContain("cq-minimal.wasm.gz");
+    expect(upload).toContain(".wasm.zst");
   });
 });

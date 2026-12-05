@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  dialogueText, resolvePlaybackTarget, visiblePlaybackOptions,
-  type DialoguePlaybackDialogue, type DialoguePlaybackMode, type DialoguePlaybackPhase,
-  type DialoguePlaybackTarget, type DialogueTraceEntry,
+  dialogueText, resolveGuideSkipTarget, resolvePlaybackTarget, visiblePlaybackOptions,
+  type DialoguePlaybackDialogue, type DialoguePlaybackMode, type DialoguePlaybackNode,
+  type DialoguePlaybackPhase, type DialoguePlaybackTarget, type DialogueTraceEntry,
 } from "./playback";
 
 interface Options {
@@ -13,6 +13,8 @@ interface Options {
   keyboard?: boolean;
   /** Freeze auto-advance and keyboard shortcuts while an external guide is shown. */
   paused?: boolean;
+  /** Identifies lines that belong to the contiguous driver.js guide segment. */
+  isGuideNode?: (node: DialoguePlaybackNode) => boolean;
 }
 
 function safeTarget(
@@ -30,7 +32,7 @@ function safeTarget(
 }
 
 export function useClassicDialoguePlayback({
-  dialogue, initialVariables, isCompleted, onComplete, keyboard = false, paused = false,
+  dialogue, initialVariables, isCompleted, onComplete, keyboard = false, paused = false, isGuideNode,
 }: Options) {
   const completed = useCallback((levelId: string) => isCompleted?.(levelId) ?? false, [isCompleted]);
   const [nodeId, setNodeId] = useState(() => safeTarget(dialogue, dialogue.startNodeId, initialVariables, [], completed).nodeId);
@@ -178,6 +180,21 @@ export function useClassicDialoguePlayback({
     transition(() => commitTarget(target), true);
   }, [completed, dialogue, finish, node, trace, transition, transitioning, variables]);
 
+  /** Escape the whole contiguous guide segment instead of advancing one guided line. */
+  const skipGuide = useCallback(() => {
+    if (finished.current || transitioning || node?.type !== "line") return;
+    let target: DialoguePlaybackTarget;
+    try {
+      target = isGuideNode
+        ? resolveGuideSkipTarget(dialogue, node.next, variables, trace, completed, isGuideNode)
+        : safeTarget(dialogue, node.next, variables, trace, completed);
+    } catch {
+      target = safeTarget(dialogue, node.next, variables, trace, completed);
+    }
+    if (target.done) { finish(target.trace); return; }
+    transition(() => commitTarget(target), true);
+  }, [commitTarget, completed, dialogue, finish, isGuideNode, node, trace, transition, transitioning, variables]);
+
   useEffect(() => {
     const target = safeTarget(dialogue, dialogue.startNodeId, initialVariables, [], completed);
     pendingCommit.current = null;
@@ -222,6 +239,6 @@ export function useClassicDialoguePlayback({
 
   return {
     node, nodeId, variables, trace, shown, typing, phase, mode, setMode, done,
-    options, transitioning, reduced, advance, choose, skip, completePhase,
+    options, transitioning, reduced, advance, choose, skip, skipGuide, completePhase,
   };
 }
