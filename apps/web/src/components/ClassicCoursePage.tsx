@@ -11,6 +11,7 @@ import { runCode, disposeRuntime } from "../runners";
 import { prepareRuntime, resetRuntimePreparation, type RuntimePreparationState } from "../runtime-session";
 import { useI18n } from "../i18n/I18nProvider";
 import { LazyCodeEditor } from "./LazyCodeEditor";
+import { BootStatus } from "./BootStatus";
 import { ContainerStartupProgress, type ContainerStartupProgressState } from "./ContainerStartupProgress";
 import { GoalPanel } from "./GoalPanel";
 import { JudgePanel } from "./JudgePanel";
@@ -646,7 +647,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
     return () => clearTimeout(timer);
   }, [code, detail?.challenge, judge?.results, lastRun]);
 
-  if (loading) return <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("classic.loading")}</p></div>;
+  if (loading) return <BootStatus label={t("classic.loading")} />;
   if (error || !outline) return <div className="page-container"><section className="empty-state"><h1>{t("classic.loadFailed")}</h1><p>{error}</p><button type="button" className="button button-primary" onClick={onBack}>{t("stage.back")}</button></section></div>;
 
   const goalsAllDone = goals.length === 0 || goals.every((goal) => goal.done);
@@ -822,7 +823,7 @@ export function ClassicCoursePage({ course, levelId, onBack, onLevelChange, prev
 
         <main className="classic-main">
           {!levelId && <section className="empty-state"><p>{t("classic.selectLevel")}</p></section>}
-          {detailLoading && <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("classic.loading")}</p></div>}
+          {detailLoading && <BootStatus label={t("classic.loading")} inline />}
           {!detailLoading && detailError && <section className="empty-state" data-testid="classic-level-error"><h2>{t("classic.levelLocked")}</h2><p>{detailError}</p></section>}
           {!detailLoading && detail && (
             <>

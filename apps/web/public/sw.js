@@ -10,14 +10,26 @@ const CORE = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    await Promise.allSettled(CORE.map(async (url) => {
-      const response = await fetch(url, { cache: "reload" });
-      if (response.ok) await cache.put(url, response.clone());
-    }));
-    await self.skipWaiting();
-  })());
+  // 不再在 install 阶段拉取 CORE：那会与首屏的 JS/CSS/字体抢同一条弱网带宽。
+  event.waitUntil(self.skipWaiting());
+});
+
+/**
+ * 小入口文件的预取，由应用在首屏渲染完成后 postMessage 触发。
+ * 运行时大文件仍不在此预取：进入语言页签时由应用带进度下载。
+ */
+async function prefetchCore() {
+  const cache = await caches.open(CACHE);
+  await Promise.allSettled(CORE.map(async (url) => {
+    const existing = await cache.match(url);
+    if (existing) return;
+    const response = await fetch(url, { cache: "reload" });
+    if (response.ok) await cache.put(url, response.clone());
+  }));
+}
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "prefetch-core") event.waitUntil(prefetchCore());
 });
 
 self.addEventListener("activate", (event) => {

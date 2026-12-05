@@ -7,6 +7,7 @@ import { EntryTransition } from "./components/EntryTransition";
 import { ProfilePanel } from "./components/ProfilePanel";
 import type { MessageKey } from "./i18n";
 import { useI18n } from "./i18n/I18nProvider";
+import { BootStatus } from "./components/BootStatus";
 import {
   isProtectedRoute, isPublicRoute, LEARNER_PATHS, locationForRoute, pathForRoute, useLearnerRoute,
   type NavigableLearnerRoute,
@@ -23,7 +24,7 @@ const ClassicPreviewHost = lazy(() => import("./components/ClassicPreviewHost").
 
 function RouteFallback() {
   const { t } = useI18n();
-  return <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("app.connecting")}</p></div>;
+  return <BootStatus label={t("app.connecting")} />;
 }
 
 export default function App() {
@@ -75,28 +76,25 @@ function CodeQuestApp() {
     if (previewOnly) return;
     let cancelled = false;
     void (async () => {
-      try {
-        const setup = await api.setupStatus();
-        if (cancelled) return;
+      // 两个探测互不依赖：并行发出，弱网下省掉一个完整 RTT 的空白等待。
+      const [setupResult, meResult] = await Promise.allSettled([api.setupStatus(), api.me()]);
+      if (cancelled) return;
+      if (setupResult.status === "fulfilled") {
+        const setup = setupResult.value;
         if (setup.instance_name) setInstanceName(setup.instance_name);
         setAdminUrl(setup.admin_url || "/admin/");
         if (setup.needs_setup) {
           setView("setup");
           return;
         }
-      } catch {
-        // 后端不可达时继续尝试会话，最终退到登录页。
       }
-      try {
-        const me = await api.me();
-        if (cancelled) return;
-        setUser(me.user);
-        setView(me.user.must_change_password ? "password" : "ready");
-      } catch {
-        if (!cancelled) {
-          setUser(null);
-          setView("login");
-        }
+      // 后端不可达时继续尝试会话，最终退到登录页。
+      if (meResult.status === "fulfilled") {
+        setUser(meResult.value.user);
+        setView(meResult.value.user.must_change_password ? "password" : "ready");
+      } else {
+        setUser(null);
+        setView("login");
       }
     })();
     return () => { cancelled = true; };
@@ -282,7 +280,7 @@ function CodeQuestApp() {
           onDone={() => goToLogin("reset.success")}
         />
       )}
-      {!publicRoute && view === "loading" && <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("app.connecting")}</p></div>}
+      {!publicRoute && view === "loading" && <BootStatus label={t("app.connecting")} />}
       {!publicRoute && view === "setup" && <SetupWizard onDone={onAuthDone} />}
       {!publicRoute && view === "login" && (
         <LoginPage onDone={onAuthDone} notice={authNotice ?? undefined} onForgot={() => navigate({ name: "forgot" })} />
@@ -317,7 +315,7 @@ function CodeQuestApp() {
               </Suspense>
             )}
             {route.name === "course" && courseLoading && (
-              <div className="loading-screen" role="status"><span className="loading-orbit" /><p>{t("courses.loading")}</p></div>
+              <BootStatus label={t("courses.loading")} />
             )}
             {route.name === "course" && courseError && (
               <NotFoundPage title={t("courses.loadFailed")} description={t("routes.notFoundDescription")} onBack={() => navigate({ name: "courses" })} />

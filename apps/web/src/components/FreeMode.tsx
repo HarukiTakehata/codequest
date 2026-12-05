@@ -315,6 +315,12 @@ export function FreeMode({ onBack, onContentReady }: Props) {
               {editorReady
                 ? <LazyCodeEditor value={code} language={lang} onChange={setCode} diagnostics={diagnostics} />
                 : <div className="code-editor code-editor-loading" aria-hidden="true" />}
+              {loadedLang !== lang && (
+                <div className="editor-loading-veil" role="status">
+                  <span className="loading-orbit" aria-hidden="true" />
+                  <p>{t("free.draftLoading")}</p>
+                </div>
+              )}
             </div>
             <div className="controls">
               <button className="button button-secondary" onClick={() => void doRun()} disabled={disabled}><Play size={15} />{busy ? t("workbench.running") : t("workbench.run")}</button>

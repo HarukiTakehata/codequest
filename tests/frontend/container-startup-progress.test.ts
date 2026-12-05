@@ -3,7 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   ContainerStartupProgress,
+  estimateRemainingMs,
+  estimateSpeed,
   formatRuntimeBytes,
+  formatSpeed,
   startupPercent,
   type ContainerStartupProgressState,
 } from "../../apps/web/src/components/ContainerStartupProgress";
@@ -63,5 +66,27 @@ describe("Container Shell 启动进度计算", () => {
     expect(markup).toContain("Loading the WASM runtime");
     expect(markup).toContain("50%");
     expect(markup).toContain('aria-valuenow="50"');
+  });
+});
+
+describe("弱网下载的速率与剩余时间估算", () => {
+  it("按最近窗口的平均速率换算剩余时间", () => {
+    const samples = [{ at: 0, loaded: 0 }, { at: 2_000, loaded: 2_000_000 }];
+    expect(estimateSpeed(samples)).toBe(1_000_000);
+    expect(estimateRemainingMs(samples, 3_000_000)).toBe(1_000);
+    expect(estimateRemainingMs(samples, 2_000_000)).toBe(0);
+  });
+
+  it("样本不足、跨度过短或没有增量时不给数字，避免抖动显示", () => {
+    expect(estimateSpeed([{ at: 0, loaded: 0 }])).toBe(0);
+    expect(estimateSpeed([{ at: 0, loaded: 100 }, { at: 100, loaded: 900 }])).toBe(0);
+    expect(estimateRemainingMs([{ at: 0, loaded: 0 }, { at: 2_000, loaded: 0 }], 1_000)).toBeNull();
+    expect(estimateRemainingMs([{ at: 0, loaded: 0 }, { at: 2_000, loaded: 2_000 }], 0)).toBeNull();
+  });
+
+  it("速率文本在低于 1 MiB/s 时用 KiB/s 表达", () => {
+    expect(formatSpeed(320 * 1024)).toBe("320 KiB/s");
+    expect(formatSpeed(2.5 * 1024 * 1024)).toBe("2.5 MiB/s");
+    expect(formatSpeed(0)).toBe("0 KiB/s");
   });
 });
